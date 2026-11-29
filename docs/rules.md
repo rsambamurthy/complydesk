@@ -36,3 +36,7 @@ The engine is `server/src/compliance/engine.ts` (pure, unit-tested in `server/te
 
 ## Not when a flag is set
 `applies.notFlags`: the rule applies only when none of these client flags are on. AOC-4 has `notFlags: ['xbrl']` and AOC-4 XBRL (`AOC4_XBRL`) has `flags: ['xbrl']`, so ticking *Files financial statements in XBRL* on a client swaps one for the other (the old filing is marked stale unless work started).
+
+## Tax dates (GST, income tax, TDS/TCS)
+
+Built-ins in `server/src/compliance/taxCatalogue.ts`, spread into `CATALOGUE`. Tracked, not filed. Every rule needs a client flag (`gstRegistered`, `incomeTax`, `tdsDeductor`, `tcsCollector`), with detail flags (`gstMonthly`, `gstComposition`, `gstAnnual`, `gst9c`, `taxAudit`, `transferPricing`, `tdsSalary`, `tdsNonResident`) choosing between variants through `flags` / `notFlags`. `FLAG_PARENT` (lib/validators.ts) hides a detail flag on the client form until its parent is ticked. Monthly rules are `PERIODS` with 12 (PMT-06: 8) periods; `frequencyFor` calls 8+ periods MONTHLY. Income tax follows the Income-tax Act 2025 / Rules 2026 (form numbers 26, 130, 131, 138, 140, 143, 144); FY 2025-26 obligations name the old forms. Tests: `tests/engine.test.ts` ("GST, income tax and TDS").

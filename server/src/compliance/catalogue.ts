@@ -6,6 +6,7 @@
  * which is why these are data and not code.
  */
 import type { RuleDef } from './types.js';
+import { TAX_RULES } from './taxCatalogue.js';
 
 const PER_DAY_100 = { kind: 'PER_DAY', amount: 100, note: 'Additional fee ₹100 per day of delay (Companies (Registration Offices and Fees) Rules).' } as const;
 const MULTIPLE = { kind: 'NOTE', note: 'Additional fee 2×–12× the normal fee depending on the delay.' } as const;
@@ -136,4 +137,6 @@ export const CATALOGUE: RuleDef[] = [
   { code: 'CHG4', form: 'CHG-4', title: 'Satisfaction of charge', law: 'Sec 82', frequency: 'EVENT', event: 'Charge satisfied', applies: {}, due: { kind: 'AFTER_EVENT', days: 30 }, lateFee: MULTIPLE },
   { code: 'INC22', form: 'INC-22', title: 'Change of registered office', law: 'Sec 12(4)', frequency: 'EVENT', event: 'Registered office shifted', applies: {}, due: { kind: 'AFTER_EVENT', days: 30 }, lateFee: MULTIPLE },
   { code: 'DIR3KYC_CHANGE', form: 'DIR-3 KYC', title: 'Director KYC — change in contact details', law: 'Rule 12A', frequency: 'EVENT', event: 'Director’s mobile, email or address changed', applies: {}, due: { kind: 'AFTER_EVENT', days: 30 }, effectiveFrom: '2026-03-31' },
+  // ---- GST, income tax, TDS/TCS (tracked, not filed; switched on per client) -------------------------------
+  ...TAX_RULES,
 ];

@@ -45,7 +45,7 @@ export interface RuleDef {
   form: string;
   title: string;
   law?: string | null;
-  frequency: 'ANNUAL' | 'HALF_YEARLY' | 'QUARTERLY' | 'PER_DIRECTOR' | 'EVENT' | 'ONE_TIME';
+  frequency: 'ANNUAL' | 'MONTHLY' | 'HALF_YEARLY' | 'QUARTERLY' | 'PER_DIRECTOR' | 'EVENT' | 'ONE_TIME';
   applies: Applies;
   due: DueRule;
   lateFee?: LateFee | null;

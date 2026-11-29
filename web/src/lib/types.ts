@@ -42,7 +42,7 @@ export interface Obligation {
 export interface Summary { overdue: number; week: number; month: number; open: number; done: number; review: number; client: number }
 
 export interface Meta {
-  flags: Record<string, string>; designations: string[]; fys: number[];
+  flags: Record<string, string>; flagParent?: Record<string, string>; designations: string[]; fys: number[];
   eventRules: { code: string; form: string; title: string; event: string | null; days: number }[];
   staff: { id: string; name: string }[];
 }

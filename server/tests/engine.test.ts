@@ -104,3 +104,60 @@ describe('events and fees', () => {
     expect(lateFeeEstimate({ kind: 'NOTE', note: 'x' }, '2026-10-30', '2026-11-09')).toBeNull();
   });
 });
+
+describe('GST, income tax and TDS (tracked, switched on per client)', () => {
+  const tax = (flags: Record<string, boolean>) => run({ client: { ...pvt, flags } });
+  const codes = (l: ReturnType<typeof run>) => [...new Set(l.map((o) => o.ruleCode))];
+  it('adds nothing unless the client is switched on', () => {
+    expect(codes(run({})).some((c) => /^(GSTR|PMT|CMP|TDS|TCS|ITR|ADVANCE|TAX_AUDIT|TP_)/.test(c))).toBe(false);
+  });
+  it('a QRMP GST filer gets quarterly GSTR-1 / 3B and PMT-06 for the first two months of each quarter', () => {
+    const l = tax({ gstRegistered: true });
+    expect(byCode(l, 'GSTR1_QRMP').map((o) => o.dueDate)).toEqual(['2025-07-13', '2025-10-13', '2026-01-13', '2026-04-13']);
+    expect(byCode(l, 'GSTR3B_QRMP').map((o) => o.dueDate)).toEqual(['2025-07-22', '2025-10-22', '2026-01-22', '2026-04-22']);
+    expect(byCode(l, 'PMT06').map((o) => o.dueDate)).toEqual(['2025-05-25', '2025-06-25', '2025-08-25', '2025-09-25', '2025-11-25', '2025-12-25', '2026-02-25', '2026-03-25']);
+    expect(byCode(l, 'GSTR1_MONTHLY')).toHaveLength(0);
+    expect(byCode(l, 'GSTR9')).toHaveLength(0);
+  });
+  it('a monthly filer gets 12 GSTR-1 (11th) and GSTR-3B (20th), and GSTR-9 / 9C when ticked', () => {
+    const l = tax({ gstRegistered: true, gstMonthly: true, gstAnnual: true, gst9c: true });
+    const g1 = byCode(l, 'GSTR1_MONTHLY').map((o) => o.dueDate);
+    expect(g1).toHaveLength(12);
+    expect(g1.at(0)).toBe('2025-05-11');
+    expect(g1.at(8)).toBe('2026-01-11'); // December's
+    expect(g1.at(-1)).toBe('2026-04-11'); // March's
+    expect(byCode(l, 'GSTR3B_MONTHLY').at(-1)!.dueDate).toBe('2026-04-20');
+    expect(byCode(l, 'GSTR9')[0].dueDate).toBe('2026-12-31');
+    expect(byCode(l, 'GSTR9C')[0].dueDate).toBe('2026-12-31');
+    expect(byCode(l, 'PMT06')).toHaveLength(0);
+  });
+  it('composition dealers get CMP-08 and GSTR-4 only', () => {
+    const l = tax({ gstRegistered: true, gstComposition: true, gstAnnual: true });
+    expect(codes(l).filter((c) => /GSTR|CMP|PMT/.test(c)).sort()).toEqual(['CMP08', 'GSTR4']);
+    expect(byCode(l, 'CMP08').map((o) => o.dueDate)).toEqual(['2025-07-18', '2025-10-18', '2026-01-18', '2026-04-18']);
+  });
+  it('income tax: advance tax, return 31 Oct, tax audit 30 Sep; transfer pricing moves both', () => {
+    const l = tax({ incomeTax: true, taxAudit: true });
+    expect(byCode(l, 'ADVANCE_TAX').map((o) => o.dueDate)).toEqual(['2025-06-15', '2025-09-15', '2025-12-15', '2026-03-15']);
+    expect(byCode(l, 'ITR_COMPANY')[0].dueDate).toBe('2026-10-31');
+    expect(byCode(l, 'TAX_AUDIT')[0].dueDate).toBe('2026-09-30');
+    const tp = tax({ incomeTax: true, taxAudit: true, transferPricing: true });
+    expect(byCode(tp, 'ITR_COMPANY')).toHaveLength(0);
+    expect(byCode(tp, 'ITR_COMPANY_TP')[0].dueDate).toBe('2026-11-30');
+    expect(byCode(tp, 'TAX_AUDIT_TP')[0].dueDate).toBe('2026-10-31');
+    expect(byCode(tp, 'TP_REPORT')[0].dueDate).toBe('2026-10-31');
+  });
+  it('TDS: deposits on the 7th (March by 30 April), returns and certificates', () => {
+    const l = tax({ tdsDeductor: true, tdsSalary: true, tcsCollector: true });
+    const dep = byCode(l, 'TDS_DEPOSIT').map((o) => o.dueDate);
+    expect(dep).toHaveLength(12);
+    expect(dep.at(0)).toBe('2025-05-07');
+    expect(dep.at(-1)).toBe('2026-04-30');
+    expect(byCode(l, 'TDS_RETURN_140').map((o) => o.dueDate)).toEqual(['2025-07-31', '2025-10-31', '2026-01-31', '2026-05-31']);
+    expect(byCode(l, 'TDS_RETURN_138')).toHaveLength(4);
+    expect(byCode(l, 'TCS_RETURN_143').at(0)!.dueDate).toBe('2025-07-31');
+    expect(byCode(l, 'TDS_CERT_131').map((o) => o.dueDate)).toEqual(['2025-08-15', '2025-11-15', '2026-02-15', '2026-06-15']);
+    expect(byCode(l, 'TDS_CERT_130')[0].dueDate).toBe('2026-06-15');
+    expect(byCode(l, 'TDS_RETURN_144')).toHaveLength(0);
+  });
+});

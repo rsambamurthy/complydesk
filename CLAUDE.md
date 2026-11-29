@@ -6,7 +6,7 @@ Secretarial compliance for CS firms and in-house CS: Private Ltd + OPC (MVP). Sa
 Build once, use everywhere. Before writing a helper, component or rule, look for an existing one and extend it.
 
 ### Where the shared pieces live
-- **Compliance rules are data**: built-ins in `server/src/compliance/catalogue.ts` (seeded to `rules`, tenant_id null); a workspace overrides by code (Administration → Compliance rules). Never hard-code a due date elsewhere.
+- **Compliance rules are data**: built-ins in `server/src/compliance/catalogue.ts` (GST / income-tax / TDS dates in `compliance/taxCatalogue.ts`, tracked not filed, switched on by client flags with `FLAG_PARENT` detail flags) (seeded to `rules`, tenant_id null); a workspace overrides by code (Administration → Compliance rules). Never hard-code a due date elsewhere.
 - **Rule changes** only through `services/rules.ts` (shared validator `ruleInput`, Integrata's built-in rules, a firm's own versions and rules, history). Layers: catalogue.ts → Integrata (source PLATFORM; deploys don't overwrite) → workspace. UI: `components/RuleEditor.tsx` (editor, history, wording) on one `pages/admin/Rules.tsx` for both firm and platform. Documented in `docs/rules.md` and `components/RulesGuide.tsx` — keep both in step with the engine.
 - **Engine** (pure, tested): `server/src/compliance/engine.ts` — `obligationsFor`, `nextKycFy`, `eventObligation`, `lateFeeEstimate`. Date helpers `compliance/dates.ts` (FY, first FY, AGM last date).
 - **Sync**: `compliance/sync.ts` — `syncClient` / `syncTenant` store engine output; status/SRN/notes are never overwritten; nightly job `jobs.ts`.

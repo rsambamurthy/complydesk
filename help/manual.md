@@ -6,7 +6,7 @@ ComplyDesk keeps every client company's Companies Act / MCA compliance on one ca
 
 What it does for a firm:
 
-- Works out every filing and meeting each client owes (AOC-4, MGT-7/7A, DIR-3 KYC, DPT-3, MSME-1, board meetings, AGM…) with due dates and late-fee estimates.
+- Works out every filing and meeting each client owes (AOC-4, MGT-7/7A, DIR-3 KYC, DPT-3, MSME-1, board meetings, AGM…) with due dates and late-fee estimates — and, when you switch them on for a client, GST, income-tax and TDS/TCS due dates too (tracked, not filed).
 
 - Runs each filing through a fixed path: prepare → review → client approval (optional) → file → MCA approval.
 
@@ -130,7 +130,26 @@ The CIN must match the company type (PTC for private, OPC for one person compani
 
 - **Auditor** — firm, FRN, appointment date, term (first and last FY). ADT-1 follows the term.
 
-- **Details** — registered office, RoC, email, capital, and the applicability ticks (owes MSME suppliers \> 45 days → MSME-1; outstanding loans / money received → DPT-3).
+- **Details** — registered office, RoC, email, capital, and the applicability ticks (owes MSME suppliers \> 45 days → MSME-1; outstanding loans / money received → DPT-3), plus the tax ticks below.
+
+#### GST, income-tax and TDS dates (tracked, not filed)
+
+ComplyDesk can put a client's tax due dates on the same calendar, with reminders, assignees and status — the returns themselves are still prepared and filed in your tax software or on the GST and income-tax portals. Nothing is added until you tick it on the client's **Details**:
+
+| Tick | Adds |
+| --- | --- |
+| **GST: registered** | Quarterly GSTR-1 (13th) and GSTR-3B (22nd; 24th in Category Y states) and PMT-06 (25th) under QRMP |
+| … **files monthly** | Monthly GSTR-1 (11th) and GSTR-3B (20th) instead |
+| … **composition scheme** | CMP-08 (18th after each quarter) and GSTR-4 (30 April) instead |
+| … **GSTR-9** / **GSTR-9C** | Annual return / reconciliation (31 December) |
+| **Income tax: track** | Advance tax (15 June, September, December, March) and the return (31 October) |
+| … **tax audit** | Form 26 (30 September; Forms 3CA/3CB/3CD up to FY 2025-26) |
+| … **transfer pricing** | Accountant's report and tax audit by 31 October, return by 30 November |
+| **TDS: deducts tax** | Deposit by the 7th (March: 30 April), Form 140 returns (31 July, 31 October, 31 January, 31 May), Form 131 certificates |
+| … **salaries** / **non-residents** | Form 138 returns and Form 130 certificates (15 June) / Form 144 returns |
+| **TCS: collects tax** | Form 143 returns (same dates as TDS) |
+
+The detail ticks appear once the main tick is on. Income-tax forms follow the Income-tax Act, 2025 from tax year 2026-27; the form names show the old form for earlier years. When a date is extended by notification, change it under **Administration → Compliance rules**.
 
 - **Registers** — the statutory registers (section 4, Statutory registers).
 
@@ -550,7 +569,7 @@ Reminders are emailed 30, 7 and 1 day before the end date and the day after. A s
 | Question                                  | Answer                                                                                                                                                                                                                                 |
 |-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | A due date shows "est."                   | It depends on a date not recorded yet — usually the AGM. Record it (client → Compliance → FY button) or mark the AGM held in Meetings.                                                                                                 |
-| A filing I expected isn't on the calendar | Check the client's Details: company type, small company, and the MSME-1 / DPT-3 ticks decide which rules apply. The Compliance tab lists forms that don't apply. Event filings are added by hand, from a meeting or from board papers. |
+| A filing I expected isn't on the calendar | Check the client's Details: company type, small company, and the MSME-1 / DPT-3 / GST / income-tax / TDS ticks decide which rules apply. The Compliance tab lists forms that don't apply. Event filings are added by hand, from a meeting or from board papers. |
 | I can't approve a filing                  | You prepared it (someone else must review), or the pre-filing check has red items (fix them, or a Partner approves with a reason).                                                                                                     |
 | "Uploaded on MCA" says the SRN is wrong   | An SRN has 9 letters and digits, e.g. AB1234567.                                                                                                                                                                                       |
 | The workspace is read-only                | The trial has ended or a payment is due — write to info@integratatech.ai.                                                                                                                                                              |

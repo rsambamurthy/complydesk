@@ -67,7 +67,7 @@ export function frequencyFor(due: DueRule, applies: RuleDef['applies'] = {}): Ru
   switch (due.kind) {
     case 'AFTER_EVENT': return 'EVENT';
     case 'KYC_CYCLE': return 'PER_DIRECTOR';
-    case 'PERIODS': return due.periods.length === 4 ? 'QUARTERLY' : due.periods.length === 2 ? 'HALF_YEARLY' : 'ANNUAL';
+    case 'PERIODS': return due.periods.length >= 8 ? 'MONTHLY' : due.periods.length === 4 ? 'QUARTERLY' : due.periods.length === 2 ? 'HALF_YEARLY' : 'ANNUAL';
     case 'AFTER_ANCHOR': return due.anchor === 'INCORPORATION' || applies.conditions?.includes('FIRST_FY') ? 'ONE_TIME' : 'ANNUAL';
     default: return 'ANNUAL';
   }

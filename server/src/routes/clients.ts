@@ -4,7 +4,7 @@ import { and, asc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { db, schema, h, audit, HttpError } from '../lib/core.js';
 import { requirePerm, clientScope, assertClientVisible } from '../auth/session.js';
 import { parse } from '../lib/parse.js';
-import { auditorInput, clientInput, eventInput, personInput, shareholderInput, yearInput, FLAGS, DESIGNATIONS } from '../lib/validators.js';
+import { auditorInput, clientInput, eventInput, personInput, shareholderInput, yearInput, FLAGS, FLAG_PARENT, OPT_IN_FLAGS, DESIGNATIONS } from '../lib/validators.js';
 import { closeDocRequest, createDocRequest, docRequestClient, docRequestInput, docRequests } from '../services/messaging.js';
 import { buildReport, recipientsFor, reportLog, sendReport } from '../services/clientReport.js';
 import { createClient, updateClient, clientDetail, peopleSvc, shareholdersSvc, auditorsSvc, setYear } from '../services/clients.js';
@@ -22,7 +22,7 @@ const tid = (req: any) => req.staff.tenant.id as string;
 clientsRouter.get('/meta', view, h(async (req, res) => {
   const rules = await rulesFor(tid(req));
   res.json({
-    flags: FLAGS, designations: DESIGNATIONS, fys: activeFys(),
+    flags: FLAGS, flagParent: FLAG_PARENT, designations: DESIGNATIONS, fys: activeFys(),
     eventRules: rules.filter((r) => r.due.kind === 'AFTER_EVENT' && r.active !== false).map((r) => ({ code: r.code, form: r.form, title: r.title, event: r.event, days: (r.due as any).days })),
     staff: await db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.tenantId, tid(req)), eq(users.status, 'ACTIVE'))).orderBy(users.name),
   });
@@ -66,7 +66,9 @@ clientsRouter.get('/:id', view, h(async (req, res) => {
   const rules = await rulesFor(tid(req));
   const aud = d.auditors.find((a) => a.current);
   const fy = activeFys()[1];
-  const ruleView = rules.filter((r) => r.due.kind !== 'AFTER_EVENT').map((r) => ({
+  // Tax rules behind a switch that is off (GST, income tax, TDS, TCS) aren't listed at all.
+  const optedOut = (r: (typeof rules)[number]) => (r.applies.flags ?? []).some((f) => (OPT_IN_FLAGS as string[]).includes(f) && !d.client.flags[f]);
+  const ruleView = rules.filter((r) => r.due.kind !== 'AFTER_EVENT' && !optedOut(r)).map((r) => ({
     code: r.code, form: r.form, title: r.title,
     applies: applies(r, { client: { ...d.client, flags: d.client.flags }, auditorTermToFy: aud?.termToFy ?? null, fy }),
   }));

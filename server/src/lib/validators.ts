@@ -17,7 +17,31 @@ export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 export const COMPANY_TYPES = ['PRIVATE', 'OPC'] as const;
 export const DESIGNATIONS = ['DIRECTOR', 'MANAGING_DIRECTOR', 'WHOLE_TIME_DIRECTOR', 'NOMINEE_DIRECTOR', 'INDEPENDENT_DIRECTOR', 'CEO', 'CFO', 'CS'] as const;
 export const DESIGNATION_LABEL: Record<string, string> = { DIRECTOR: 'Director', MANAGING_DIRECTOR: 'Managing Director', WHOLE_TIME_DIRECTOR: 'Whole-time Director', NOMINEE_DIRECTOR: 'Nominee Director', INDEPENDENT_DIRECTOR: 'Independent Director', CEO: 'CEO', CFO: 'CFO', CS: 'Company Secretary' };
-export const FLAGS = { msmeDues: 'Owes MSME suppliers for more than 45 days (MSME-1)', depositsOrLoans: 'Has outstanding loans / money received (DPT-3)', xbrl: 'Files financial statements in XBRL (AOC-4 XBRL)' } as const;
+export const FLAGS = {
+  msmeDues: 'Owes MSME suppliers for more than 45 days (MSME-1)',
+  depositsOrLoans: 'Has outstanding loans / money received (DPT-3)',
+  xbrl: 'Files financial statements in XBRL (AOC-4 XBRL)',
+  // Tax dates (tracked, not filed) — compliance/taxCatalogue.ts
+  gstRegistered: 'GST: registered — track GST return dates',
+  gstMonthly: 'GST: files GSTR-1 and GSTR-3B monthly (turnover above ₹5 crore or not in QRMP)',
+  gstComposition: 'GST: composition scheme (CMP-08, GSTR-4)',
+  gstAnnual: 'GST: files the GSTR-9 annual return (turnover above ₹2 crore)',
+  gst9c: 'GST: files GSTR-9C (turnover above ₹5 crore)',
+  incomeTax: 'Income tax: track advance tax and the company’s return',
+  taxAudit: 'Income tax: tax audit applies (Form 26)',
+  transferPricing: 'Income tax: transfer pricing report needed (return due 30 November)',
+  tdsDeductor: 'TDS: deducts tax at source — track deposits, returns and certificates',
+  tdsSalary: 'TDS: deducts tax on salaries (Form 138, Form 130)',
+  tdsNonResident: 'TDS: pays non-residents (Form 144)',
+  tcsCollector: 'TCS: collects tax at source (Form 143)',
+} as const;
+/** Switches for optional tracking (tax dates): while off, their rules aren't listed as "not applicable" either. */
+export const OPT_IN_FLAGS: (keyof typeof FLAGS)[] = ['gstRegistered', 'incomeTax', 'tdsDeductor', 'tcsCollector'];
+/** A flag shown on the client form only when its parent is ticked (e.g. GST details only for GST-registered companies). */
+export const FLAG_PARENT: Partial<Record<keyof typeof FLAGS, keyof typeof FLAGS>> = {
+  gstMonthly: 'gstRegistered', gstComposition: 'gstRegistered', gstAnnual: 'gstRegistered', gst9c: 'gstRegistered',
+  taxAudit: 'incomeTax', transferPricing: 'incomeTax', tdsSalary: 'tdsDeductor', tdsNonResident: 'tdsDeductor',
+};
 
 export const clientInput = z.object({
   cin: z.string().trim().toUpperCase().regex(CIN_RE, 'CIN should look like U72900TN2015PTC123456'),

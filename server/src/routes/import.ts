@@ -27,7 +27,9 @@ const SHEETS: { name: string; cols: Col[]; example: (string | number)[] }[] = [
     { header: 'Registered office', key: 'registeredOffice', width: 40 }, { header: 'Email', key: 'email', width: 26 },
     { header: 'Authorised capital', key: 'authorisedCapital', type: 'number' }, { header: 'Paid-up capital', key: 'paidUpCapital', type: 'number' },
     { header: 'MSME dues > 45 days (Y/N)', key: 'flags.msmeDues', type: 'bool' }, { header: 'Loans / deposits outstanding (Y/N)', key: 'flags.depositsOrLoans', type: 'bool' },
-  ], example: ['U72900TN2015PTC123456', 'Example Technologies Private Limited', 'PRIVATE', 'N', '2015-06-10', 'RoC Chennai', 'Chennai', 'cs@example.com', 1000000, 500000, 'N', 'Y'] },
+    { header: 'GST registered (Y/N)', key: 'flags.gstRegistered', type: 'bool' }, { header: 'GST monthly filer (Y/N)', key: 'flags.gstMonthly', type: 'bool' },
+    { header: 'Track income tax (Y/N)', key: 'flags.incomeTax', type: 'bool' }, { header: 'Tax audit (Y/N)', key: 'flags.taxAudit', type: 'bool' }, { header: 'TDS deductor (Y/N)', key: 'flags.tdsDeductor', type: 'bool' },
+  ], example: ['U72900TN2015PTC123456', 'Example Technologies Private Limited', 'PRIVATE', 'N', '2015-06-10', 'RoC Chennai', 'Chennai', 'cs@example.com', 1000000, 500000, 'N', 'Y', 'Y', 'N', 'Y', 'N', 'Y'] },
   { name: 'Directors & KMP', cols: [
     { header: 'CIN', key: 'cin', required: true, width: 26 }, { header: 'Name', key: 'name', required: true, width: 26 },
     { header: 'Designation', key: 'designation', required: true, width: 22 }, { header: 'DIN', key: 'din' }, { header: 'PAN', key: 'pan' },

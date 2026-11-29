@@ -264,7 +264,7 @@ function FinancialsReview({ read, existing, meta, onDone, onCancel }: { read: Re
   const items: Change[] = [
     ...(v.paidUpCapital && Number(v.paidUpCapital) !== Number(c.paidUpCapital) ? [{ key: 'paidUpCapital', label: 'Paid-up capital', was: c.paidUpCapital ? money(c.paidUpCapital) : null, now: money(v.paidUpCapital), value: v.paidUpCapital }] : []),
     ...(v.smallCompany !== null && v.smallCompany !== c.smallCompany ? [{ key: 'smallCompany', label: 'Small company (s.2(85))', was: yn(c.smallCompany), now: yn(v.smallCompany), value: v.smallCompany, why: v.smallReason }] : []),
-    ...Object.entries(meta.flags).filter(([k]) => v.flags[k] !== !!c.flags[k]).map(([k, label]) => ({ key: `flag.${k}`, label, was: yn(!!c.flags[k]), now: yn(v.flags[k]), value: v.flags[k] })),
+    ...Object.entries(meta.flags).filter(([k]) => k in v.flags && v.flags[k] !== !!c.flags[k]).map(([k, label]) => ({ key: `flag.${k}`, label, was: yn(!!c.flags[k]), now: yn(v.flags[k]), value: v.flags[k] })),
   ];
   const [on, setOn] = useState<Record<string, boolean>>(Object.fromEntries(items.map((i) => [i.key, true])));
   const s = useSave(onDone);

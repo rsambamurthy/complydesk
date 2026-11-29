@@ -10,7 +10,7 @@ export function RulesGuide() {
         <li><strong>The due date</strong>, by kind:
           <ul>
             <li><em>Fixed date</em> — a day and month, in the FY or the year after it (e.g. DPT-3: 30 June after the FY).</li>
-            <li><em>Several dates</em> — one item per quarter or half-year (board meetings, MSME-1).</li>
+            <li><em>Several dates</em> — one item per month, quarter or half-year (board meetings, MSME-1, GSTR-1, TDS deposits).</li>
             <li><em>Days after the AGM / first board meeting / incorporation</em> — from the date recorded when the meeting is marked held. Until then the date is <strong>estimated</strong> (marked “est.”) from the last permitted AGM date (30 Sep; 31 Dec for the first AGM) or a fixed date.</li>
             <li><em>Last AGM date</em> — 6 months after the FY ends (9 months for the first FY).</li>
             <li><em>Each director, every N years</em> — DIR-3 KYC: counted from the FY of the director’s last filing (+N), else the FY of DIN allotment (+N+1), due by the set date.</li>

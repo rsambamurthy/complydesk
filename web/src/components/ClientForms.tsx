@@ -15,7 +15,11 @@ export const clientFields = (meta: Meta): FieldDef[] => [
   { key: 'ownerId', label: 'Handled by', type: 'select', options: meta.staff.map((s) => ({ value: s.id, label: s.name })) },
   { key: 'registeredOffice', label: 'Registered office', type: 'textarea', wide: true },
   { key: 'smallCompany', label: 'Small company (Sec 2(85))', type: 'checkbox', wide: true, help: 'Two board meetings a year and MGT-7A instead of four meetings and MGT-7.' },
-  ...Object.entries(meta.flags).map(([k, label]) => ({ key: `flag.${k}`, label, type: 'checkbox' as const, wide: true })),
+  // Detail flags (e.g. GST monthly) show only once their parent (GST registered) is ticked.
+  ...Object.entries(meta.flags).map(([k, label]) => {
+    const parent = meta.flagParent?.[k];
+    return { key: `flag.${k}`, label, type: 'checkbox' as const, wide: true, ...(parent ? { show: (v: Record<string, any>) => !!v[`flag.${parent}`] } : {}) };
+  }),
 ];
 
 /** Client values ↔ form values (flags are separate tick boxes on the form). */
