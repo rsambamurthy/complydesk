@@ -8,6 +8,8 @@ export interface Me {
   access: Access;
   platformAdmin: boolean;
   emailVerified: boolean;
+  /** Two-factor authentication: on for this person, required by the firm, must be set up now, can be used on this server. */
+  mfa: { enabled: boolean; required: boolean; setupRequired: boolean; available: boolean };
 }
 
 export type Access =

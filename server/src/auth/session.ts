@@ -22,14 +22,19 @@ export interface StaffCtx {
   permissions: Set<Permission>;
   access: AccessState;
   platformAdmin: boolean;
+  /** The workspace requires two-factor authentication and this staff user hasn't turned it on yet. */
+  mfaSetupRequired: boolean;
+  mfaEnabled: boolean;
 }
 declare global { namespace Express { interface Request { staff?: StaffCtx } } }
 
-export async function createSession(res: Response, tenant: Tenant, userId: string) {
+export async function createSession(res: Response, tenant: Tenant, userId: string, opts: { mfaPending?: boolean } = {}) {
   const token = randomToken();
   const hours = tenant.settings.sessionHours ?? HOURS;
-  await db.insert(sessions).values({ tokenHash: sha256(token), tenantId: tenant.id, userId, expiresAt: new Date(Date.now() + hours * 3600_000) });
-  res.cookie(COOKIE, token, { httpOnly: true, secure: env.isProd, sameSite: 'lax', path: '/', maxAge: hours * 3600_000 });
+  // A session waiting for the two-factor code lives 10 minutes and can only finish signing in.
+  const ms = opts.mfaPending ? 10 * 60_000 : hours * 3600_000;
+  await db.insert(sessions).values({ tokenHash: sha256(token), tenantId: tenant.id, userId, mfaPending: !!opts.mfaPending, expiresAt: new Date(Date.now() + ms) });
+  res.cookie(COOKIE, token, { httpOnly: true, secure: env.isProd, sameSite: 'lax', path: '/', maxAge: ms });
 }
 
 export async function destroySession(res: Response, sessionId?: string) {
@@ -37,14 +42,26 @@ export async function destroySession(res: Response, sessionId?: string) {
   res.clearCookie(COOKIE, { path: '/' });
 }
 
-export async function loadStaff(req: Request): Promise<StaffCtx | null> {
+async function sessionRow(req: Request) {
   const token = req.cookies?.[COOKIE];
   if (!token) return null;
   const [row] = await db.select({ s: sessions, t: tenants, u: users }).from(sessions)
     .innerJoin(tenants, eq(tenants.id, sessions.tenantId)).innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())));
-  if (!row || row.u.status !== 'ACTIVE') return null;
+  return row && row.u.status === 'ACTIVE' ? row : null;
+}
+
+/** The signed-in person; a session still waiting for its two-factor code counts as signed out. */
+export async function loadStaff(req: Request): Promise<StaffCtx | null> {
+  const row = await sessionRow(req);
+  if (!row || row.s.mfaPending) return null;
   return staffFor(row.s.id, row.t, row.u);
+}
+
+/** A session waiting for its two-factor code (password already checked). */
+export async function loadPending(req: Request) {
+  const row = await sessionRow(req);
+  return row?.s.mfaPending ? row : null;
 }
 
 /** The signed-in context for a user (shared by cookie sessions and extension tokens). */
@@ -59,6 +76,8 @@ export async function staffFor(sessionId: string, tenant: Tenant, u: User): Prom
     permissions: new Set(rs.flatMap((r) => r.permissions) as Permission[]),
     access: accessState(row.t, (await getSettings()).trialClientLimit),
     platformAdmin: isPlatformAdmin(row.u.email),
+    mfaEnabled: row.u.mfaEnabled,
+    mfaSetupRequired: !!row.t.settings.requireMfa && !row.u.mfaEnabled && !row.u.clientIds.length,
   };
 }
 
@@ -68,6 +87,7 @@ export async function requireStaff(req: Request, _res: Response, next: NextFunct
     if (!s) return next(new HttpError(401, 'Please sign in'));
     // Pending / suspended workspaces can't be used at all (platform admins excepted).
     if (!s.access.ok && (s.access.state === 'PENDING_APPROVAL' || s.access.state === 'SUSPENDED') && !s.platformAdmin) return next(new HttpError(403, s.access.message));
+    if (s.mfaSetupRequired) return next(new HttpError(403, 'Your firm requires two-factor authentication: turn it on in My account first', undefined, 'MFA_SETUP_REQUIRED'));
     req.staff = s; next();
   } catch (e) { next(e); }
 }

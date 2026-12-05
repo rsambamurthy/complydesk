@@ -1,6 +1,6 @@
 /** The signed-in frame: VendorGate's AppFrame (same sidebar, top bar and groups) with this product's menu. */
 import { useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { HelpAssistant, useHelpIndex } from './HelpAssistant';
 import { api } from '../lib/api';
 import { AppFrame, type FrameEntry, type FrameGroup, type FrameLink } from '@integrata/ui';
@@ -13,6 +13,7 @@ type L = FrameLink & { show: boolean };
 export function Shell() {
   const { me, can, signOut } = useSession();
   const nav = useNavigate();
+  const loc = useLocation();
   const [help, setHelp] = useState(false);
   if (!me) return null;
   const keep = (items: L[]) => items.filter((i) => i.show).map(({ show: _s, ...l }) => l);
@@ -56,11 +57,11 @@ export function Shell() {
       navLabel="Navigation"
       menuLabels={{ open: 'Open menu', close: 'Close menu', collapse: 'Collapse sidebar', expand: 'Expand sidebar' }}
       actions={<><button className="af-hbtn" onClick={() => setHelp((v) => !v)} title="Help — ask a question" aria-label="Help" aria-expanded={help}><NavIcon name="help" size={18} /></button><button className="af-hbtn" onClick={async () => { await signOut(); nav('/login'); }} title="Sign out" aria-label="Sign out"><NavIcon name="logout" size={18} /></button></>}
-      user={{ initials, name: me.user.name, role: me.roles.map((r) => r.name).join(', ') || 'No role' }}
+      user={{ initials, name: me.user.name, role: me.roles.map((r) => r.name).join(', ') || 'No role', to: '/account', title: 'My account' }}
       sideFoot={<PoweredBy />}
     >
       <AccessBar />
-      <Outlet />
+      {me.mfa.setupRequired && loc.pathname !== '/account' ? <Navigate to="/account" replace /> : <Outlet />}
       {help && <HelpDrawer onClose={() => setHelp(false)} />}
     </AppFrame>
   );

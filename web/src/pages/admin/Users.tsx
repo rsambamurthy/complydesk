@@ -6,7 +6,7 @@ import { fmtDateTime } from '../../lib/format';
 import { Alert, Spinner } from '../../components/ui';
 import { RecordModal, type FieldDef } from '../../components/RecordForm';
 
-interface U { id: string; name: string; email: string; status: string; clientIds: string[]; roleIds: string[]; lastLoginAt: string | null; remindersOff: boolean; mobile: string | null; whatsappOptInAt: string | null }
+interface U { id: string; name: string; email: string; status: string; clientIds: string[]; roleIds: string[]; lastLoginAt: string | null; remindersOff: boolean; mobile: string | null; whatsappOptInAt: string | null; mfaEnabled: boolean }
 interface Role { id: string; key: string; name: string; description: string | null }
 
 export function Users() {
@@ -35,12 +35,13 @@ export function Users() {
       <div className="page-head"><div><h1>Users</h1><p className="muted">Your team and your clients’ own users.</p></div>
         <div className="head-actions"><button className="btn btn-primary" onClick={() => setOpen('new')}>Add user</button></div></div>
       <section className="card"><div className="table-wrap"><table className="table">
-        <thead><tr><th>Name</th><th>Roles</th><th>Status</th><th>Last sign-in</th></tr></thead>
+        <thead><tr><th>Name</th><th>Roles</th><th>Status</th><th>Two-factor</th><th>Last sign-in</th></tr></thead>
         <tbody>{users.data.map((u) => (
           <tr key={u.id} onClick={() => setOpen(u)}>
             <td><strong>{u.name}</strong><span className="muted small block">{u.email}</span></td>
             <td>{u.roleIds.map((id) => <span key={id} className="chip">{roleName(id)}</span>)}{u.clientIds.length > 0 && <span className="muted small block">{u.clientIds.length} client compan{u.clientIds.length === 1 ? 'y' : 'ies'}</span>}</td>
             <td>{u.status === 'ACTIVE' ? <span className="badge badge-approved">Active</span> : <span className="badge">Disabled</span>}</td>
+            <td>{u.mfaEnabled ? <span className="badge badge-approved">On</span> : <span className="muted small">Off</span>}</td>
             <td className="small">{fmtDateTime(u.lastLoginAt)}</td>
           </tr>
         ))}</tbody>
@@ -53,6 +54,10 @@ export function Users() {
             await api(open === 'new' ? '/admin/users' : `/admin/users/${open.id}`, { method: open === 'new' ? 'POST' : 'PATCH', body });
             users.reload();
           }}
+          extra={open !== 'new' && open.mfaEnabled ? <p className="small muted">Two-factor authentication is on. <button type="button" className="link-btn" onClick={async () => {
+            if (!confirm(`Turn off two-factor authentication for ${open.name}? They will be signed out and set it up again at their next sign-in.`)) return;
+            await api(`/admin/users/${open.id}/reset-mfa`, { method: 'POST' }); users.reload(); setOpen(undefined);
+          }}>Reset it (lost phone)</button></p> : undefined}
           onClose={() => setOpen(undefined)} />
       )}
     </div>

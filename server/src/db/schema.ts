@@ -23,6 +23,8 @@ export interface TenantSettings {
   monthlyClientReport?: boolean;
   /** WhatsApp messages to client users (approval requests, document requests, reminders) — needs Integrata's WhatsApp set-up. */
   whatsappEnabled?: boolean;
+  /** Every staff user must use two-factor authentication. */
+  requireMfa?: boolean;
   /** The firm's details for tax invoices (services/billing.ts). */
   billing?: BillingProfile;
 }
@@ -120,6 +122,10 @@ export const users = pgTable('users', {
   mobile: text('mobile'),
   /** The person agreed to receive WhatsApp messages (recorded by the firm; WhatsApp requires opt-in). */
   whatsappOptInAt: timestamp('whatsapp_opt_in_at', { withTimezone: true }),
+  /** Two-factor authentication (authenticator app): secret sealed with SECRETS_KEY, sha256 of unused recovery codes. */
+  mfaSecretEnc: text('mfa_secret_enc'),
+  mfaEnabled: boolean('mfa_enabled').notNull().default(false),
+  mfaRecoveryHashes: jsonb('mfa_recovery_hashes').$type<string[]>().notNull().default([]),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('users_tenant_email_uq').on(t.tenantId, t.email)]);
 
@@ -144,6 +150,8 @@ export const sessions = pgTable('sessions', {
   tokenHash: text('token_hash').notNull().unique(),
   tenantId: tenantId(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** Password checked, the two-factor code not yet: the session can only finish signing in. */
+  mfaPending: boolean('mfa_pending').notNull().default(false),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 });

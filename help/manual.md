@@ -525,10 +525,10 @@ Firm Admins run the workspace from the Administration menu; Integrata runs the p
 
 | Page             | What you do there                                                                                                                                                                           |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Settings         | Filing workflow switches, reminder days, preview / send today's email (section 3)                                                                                                           |
+| Settings         | Filing workflow switches, reminder days, preview / send today's email (section 3); require two-factor authentication for every team member                                                  |
 | Plan & payment   | Your ComplyDesk plan, clients and team members used against its limits, pay or renew online, Integrata's tax invoices (below)                                                               |
 | Compliance rules | See every rule (form, law, due date, who it applies to, late fee); make the firm's own version of a built-in rule or add a rule; each change keeps a history; **Built-in** puts a rule back |
-| Users            | Add users, roles, client access for client users, switch off daily email, disable accounts                                                                                                  |
+| Users            | Add users, roles, client access for client users, switch off daily email, disable accounts; see who has two-factor on and reset it for someone who lost their phone                       |
 | Audit log        | Who changed what and when: client records, filings, moves, documents, settings                                                                                                              |
 | MCA form filler  | Download the extension; create or disconnect connection codes (every staff user, for themselves)                                                                                            |
 
@@ -537,6 +537,14 @@ Firm Admins run the workspace from the Administration menu; Integrata runs the p
 *Compliance rules: each form, who it applies to, its due date and late fee.*
 
 Changing a rule re-works every client's calendar at once. The rules guide on that page explains each due-date kind (fixed date, after AGM / first board meeting, per period, after an event, KYC cycle, AGM last date).
+
+### Two-factor authentication (My account)
+
+Click your name at the top right → **My account** → **Set up two-factor authentication**. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password), type the 6-digit code, and save the ten recovery codes it shows once — each signs you in once if you lose your phone. From then on, sign-in asks for the app's code after your password.
+
+A Firm Admin can make it compulsory for the whole team under **Administration → Settings → Sign-in security** (turn it on for yourself first). Team members without it are taken to My account at their next sign-in. Lost phone and no recovery codes? A Firm Admin opens the person under **Administration → Users** and presses **Reset it**; they set it up again at their next sign-in. Client users can turn it on too but are never forced.
+
+Too many wrong passwords or codes for one account make it wait 15 minutes.
 
 ### Plan & payment (your ComplyDesk subscription)
 

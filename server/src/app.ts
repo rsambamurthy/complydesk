@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { HttpError, env, logger, pool } from './lib/core.js';
+import { apiLimit } from './lib/rateLimits.js';
 import { requireStaff, requireWritable } from './auth/session.js';
 import { platformRouter } from './routes/platform.js';
 import { meetingsRouter } from './routes/meetings.js';
@@ -39,7 +40,7 @@ export function createApp() {
 
   app.get('/api/health', healthHandler({ check: () => pool.query('SELECT 1') }));
   // No caching of API answers; CSRF: every write must come from our own page (fetch sets X-Requested-With; forms can't).
-  app.use('/api', noStore, csrfGuard());
+  app.use('/api', apiLimit, noStore, csrfGuard());
   app.use('/api/auth', authRouter);
   app.use('/api/platform/reg-updates', requireStaff, platformRegRouter);
   app.use('/api/platform', requireStaff, platformRouter);

@@ -21,7 +21,7 @@ const tid = (req: any) => req.staff.tenant.id as string;
 adminRouter.get('/users', requirePerm('users.manage'), h(async (req, res) => {
   // ?clientId= → only the users with access to that client (the client's Users tab).
   const clientId = typeof req.query.clientId === 'string' ? req.query.clientId : null;
-  const list = await db.select({ id: users.id, name: users.name, email: users.email, status: users.status, clientIds: users.clientIds, lastLoginAt: users.lastLoginAt, remindersOff: users.remindersOff, mobile: users.mobile, whatsappOptInAt: users.whatsappOptInAt })
+  const list = await db.select({ id: users.id, name: users.name, email: users.email, status: users.status, clientIds: users.clientIds, lastLoginAt: users.lastLoginAt, remindersOff: users.remindersOff, mobile: users.mobile, whatsappOptInAt: users.whatsappOptInAt, mfaEnabled: users.mfaEnabled })
     .from(users).where(and(eq(users.tenantId, tid(req)), clientId ? sql`${users.clientIds} @> ${JSON.stringify([clientId])}::jsonb` : undefined)).orderBy(users.name);
   const links = await db.select({ userId: userRoles.userId, roleId: userRoles.roleId }).from(userRoles).innerJoin(roles, eq(roles.id, userRoles.roleId)).where(eq(roles.tenantId, tid(req)));
   res.json(list.map((u) => ({ ...u, roleIds: links.filter((l) => l.userId === u.id).map((l) => l.roleId) })));
@@ -82,6 +82,16 @@ adminRouter.patch('/users/:id', requirePerm('users.manage'), h(async (req, res) 
 }));
 
 /** Give or take away one client company from a client user (used from the client's Users tab). */
+/** A person lost their phone: turn their two-factor authentication off so they can set it up again. */
+adminRouter.post('/users/:id/reset-mfa', requirePerm('users.manage'), h(async (req, res) => {
+  const [u] = await db.update(users).set({ mfaEnabled: false, mfaSecretEnc: null, mfaRecoveryHashes: [] })
+    .where(and(eq(users.id, req.params.id), eq(users.tenantId, tid(req)))).returning({ id: users.id });
+  if (!u) throw new HttpError(404, 'User not found');
+  await db.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+  await audit(req, 'user.reset_mfa', 'user', u.id);
+  res.json({ ok: true });
+}));
+
 adminRouter.post('/users/:id/client-access', requirePerm('users.manage'), h(async (req, res) => {
   const b = parse(z.object({ clientId: z.string(), grant: z.boolean() }), req.body);
   const [u] = await db.select().from(users).where(and(eq(users.id, req.params.id), eq(users.tenantId, tid(req))));
@@ -107,6 +117,8 @@ adminRouter.get('/whatsapp', requirePerm('tenant.settings'), h(async (req, res) 
 adminRouter.get('/settings', requirePerm('clients.view'), h(async (req, res) => res.json(settingsOf(req.staff!.tenant))));
 adminRouter.put('/settings', requirePerm('tenant.settings'), h(async (req, res) => {
   const b = parse(settingsInput, req.body);
+  // Requiring two-factor for everyone starts with the person switching it on (or they'd lock themselves out).
+  if (b.requireMfa && !req.staff!.tenant.settings.requireMfa && !req.staff!.mfaEnabled) throw new HttpError(409, 'Turn on two-factor authentication for yourself in My account first', { requireMfa: 'Turn it on for yourself first' });
   const [t] = await db.update(schema.tenants).set({ settings: { ...req.staff!.tenant.settings, ...b } }).where(eq(schema.tenants.id, tid(req))).returning();
   await audit(req, 'settings.update', 'tenant', t.id, b);
   res.json(settingsOf(t));
