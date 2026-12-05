@@ -33,7 +33,7 @@ export async function updateClient(tenantId: string, id: string, input: Partial<
     const [dupe] = await db.select({ id: clients.id }).from(clients).where(and(eq(clients.tenantId, tenantId), eq(clients.cin, input.cin)));
     if (dupe && dupe.id !== id) throw new HttpError(409, `A client with CIN ${input.cin} already exists`, { cin: 'Already added' });
   }
-  const [c] = await db.update(clients).set(input).where(eq(clients.id, id)).returning();
+  const [c] = await db.update(clients).set({ ...input, updatedAt: new Date() }).where(eq(clients.id, id)).returning();
   await syncClient(tenantId, id);
   return c;
 }

@@ -54,10 +54,17 @@ export function Users() {
             await api(open === 'new' ? '/admin/users' : `/admin/users/${open.id}`, { method: open === 'new' ? 'POST' : 'PATCH', body });
             users.reload();
           }}
-          extra={open !== 'new' && open.mfaEnabled ? <p className="small muted">Two-factor authentication is on. <button type="button" className="link-btn" onClick={async () => {
-            if (!confirm(`Turn off two-factor authentication for ${open.name}? They will be signed out and set it up again at their next sign-in.`)) return;
-            await api(`/admin/users/${open.id}/reset-mfa`, { method: 'POST' }); users.reload(); setOpen(undefined);
-          }}>Reset it (lost phone)</button></p> : undefined}
+          extra={open !== 'new' ? <div className="stack small muted">
+            {open.mfaEnabled && <p style={{ margin: 0 }}>Two-factor authentication is on. <button type="button" className="link-btn" onClick={async () => {
+              if (!confirm(`Turn off two-factor authentication for ${open.name}? They will be signed out and set it up again at their next sign-in.`)) return;
+              await api(`/admin/users/${open.id}/reset-mfa`, { method: 'POST' }); users.reload(); setOpen(undefined);
+            }}>Reset it (lost phone)</button></p>}
+            <p style={{ margin: 0 }}>Personal data (DPDP Act): <a href={`/api/admin/users/${open.id}/personal-data`} download>Download</a>
+              {open.status === 'DISABLED' && <>{' · '}<button type="button" className="link-btn danger" onClick={async () => {
+                if (!confirm(`Erase ${open.name}? Their name, email, mobile and sign-in details are removed for good; their past actions stay in the audit log as “Former user”.`)) return;
+                await api(`/admin/users/${open.id}/erase`, { method: 'POST' }); users.reload(); setOpen(undefined);
+              }}>Erase this person (left the firm)</button></>}</p>
+          </div> : undefined}
           onClose={() => setOpen(undefined)} />
       )}
     </div>

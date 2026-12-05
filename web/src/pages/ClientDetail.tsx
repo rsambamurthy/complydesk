@@ -193,6 +193,7 @@ function ChildList<T extends { id: string }>({ title, path, clientId, rows, cols
         <RecordModal title={open === 'new' ? `Add — ${title}` : `Edit — ${title}`} fields={fields} initial={open === 'new' ? initial : open}
           onSave={async (v) => { await api(open === 'new' ? `/clients/${clientId}/${path}` : `/clients/${path}/${open.id}`, { method: open === 'new' ? 'POST' : 'PATCH', body: clean(v) }); reload(); }}
           danger={open === 'new' ? undefined : { label: 'Delete', onClick: async () => { await api(`/clients/${path}/${open.id}`, { method: 'DELETE' }); reload(); } }}
+          extra={open !== 'new' && path !== 'auditors' ? <p className="small muted">Asked for their data under the DPDP Act? <a href={`/api/clients/${path}/${open.id}/personal-data`} download>Download their personal data</a> (every client where the same PAN or DIN appears). Register entries are kept as the Companies Act requires.</p> : undefined}
           onClose={() => setOpen(undefined)} />
       )}
     </>

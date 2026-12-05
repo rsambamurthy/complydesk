@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { and, asc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { db, schema, h, audit, HttpError } from '../lib/core.js';
 import { requirePerm, clientScope, assertClientVisible } from '../auth/session.js';
+import { emit } from '../services/integrations.js';
+import { exportPerson } from '../services/privacy.js';
 import { parse } from '../lib/parse.js';
 import { auditorInput, clientInput, clientShape, eventInput, personInput, personShape, shareholderInput, yearInput, FLAGS, FLAG_PARENT, OPT_IN_FLAGS, DESIGNATIONS } from '../lib/validators.js';
 import { closeDocRequest, createDocRequest, docRequestClient, docRequestInput, docRequests } from '../services/messaging.js';
@@ -55,6 +57,7 @@ clientsRouter.get('/', view, h(async (req, res) => {
 
 clientsRouter.post('/', manage, h(async (req, res) => {
   const c = await createClient(tid(req), parse(clientInput, req.body));
+  await emit(req.staff!.tenant, 'client.created', { clientId: c.id, cin: c.cin, name: c.name });
   await audit(req, 'client.create', 'client', c.id, { cin: c.cin });
   res.status(201).json(c);
 }));
@@ -129,6 +132,16 @@ clientsRouter.post('/:id/events', requirePerm('compliance.work'), h(async (req, 
   const x = await addEvent(tid(req), req.params.id, parse(eventInput, req.body));
   await audit(req, 'obligation.event', 'obligation', x.id, req.body);
   res.status(201).json(x);
+}));
+
+/** Personal data (DPDP) of a director / KMP or shareholder, as a file. Their records are statutory registers: not erased. */
+clientsRouter.get('/:kind(people|shareholders)/:rowId/personal-data', requirePerm('clients.manage'), h(async (req, res) => {
+  const data = await exportPerson(tid(req), req.params.kind as 'people' | 'shareholders', req.params.rowId);
+  const own = [...data.asDirectorOrKmp, ...data.asShareholder].find((r: any) => r.id === req.params.rowId) as any;
+  assertClientVisible(req, own.clientId);
+  await audit(req, 'person.export', req.params.kind, req.params.rowId);
+  res.setHeader('Content-Disposition', `attachment; filename="personal-data-${req.params.rowId}.json"`);
+  res.json(data);
 }));
 
 /** People, shareholders and auditors share one set of routes. */

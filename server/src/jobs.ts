@@ -13,6 +13,7 @@ import { purgeUnused } from './services/extract.js';
 import { runMonthlyReports } from './services/clientReport.js';
 import { runWhatsappReminders } from './services/messaging.js';
 import { runRenewalReminders } from './services/subscription.js';
+import { deliver, useQueue } from './services/integrations.js';
 
 export async function nightly() {
   const ts = await db.select({ id: schema.tenants.id }).from(schema.tenants);
@@ -30,6 +31,10 @@ jobs.defineJob('reminders.email', async () => { await runReminders(); }, daily);
 jobs.defineJob('reminders.whatsapp', async () => { await runWhatsappReminders(); }, daily);
 jobs.defineJob('subscription.renewals', async () => { await runRenewalReminders(); }, daily);
 jobs.defineJob('reports.monthly', async () => { await runMonthlyReports(); }, daily); // sends only on the 1st
+
+// Webhook deliveries: one job per attempt; retries are new attempts at the kit's delays (services/integrations.ts).
+jobs.defineJob<{ id: string }>('webhook.deliver', ({ id }) => deliver(id), { retryLimit: 0, expireInSeconds: 60 });
+useQueue(async (id, startAfter) => { await jobs.enqueue('webhook.deliver', { id }, { singletonKey: id, startAfter }); });
 
 export async function startJobs() {
   await jobs.start([

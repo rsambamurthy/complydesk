@@ -4,16 +4,14 @@
  * kept as sha256. Routes: routes/auth.ts (sign-in step, set-up, turn off) and routes/admin.ts (reset).
  */
 import { randomBytes } from 'node:crypto';
-import { newTotp, secretBox, verifyTotp } from '@integrata/server-kit';
-import { env, HttpError, sha256 } from './core.js';
+import { newTotp, verifyTotp } from '@integrata/server-kit';
+import { sha256 } from './core.js';
+import { assertSecrets, box, secretsAvailable } from './secrets.js';
 
-const box = secretBox(process.env.SECRETS_KEY, (process.env.SECRETS_KEY_PREVIOUS ?? '').split(',').filter(Boolean),
-  env.isProd ? {} : { devFallback: 'complydesk-development-only' });
-
-export const twoFactorAvailable = () => !!process.env.SECRETS_KEY || !env.isProd;
+export const twoFactorAvailable = secretsAvailable;
 
 export async function startSetup(email: string, workspace: string) {
-  if (!twoFactorAvailable()) throw new HttpError(503, 'Two-factor authentication isn’t available yet: Integrata has to set SECRETS_KEY on the server.');
+  assertSecrets('Two-factor authentication');
   const t = await newTotp({ issuer: 'ComplyDesk', account: `${email} (${workspace})` });
   return { sealed: box.seal(t.secret), qr: t.qrDataUrl, secret: t.secret };
 }

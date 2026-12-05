@@ -8,6 +8,8 @@
  * REVIEW and CLIENT are skipped when the firm switches them off (Administration → Settings).
  */
 import { approvalRequested } from './messaging.js';
+import { emit } from './integrations.js';
+import { fyLabel } from '../compliance/dates.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema, HttpError, logger } from '../lib/core.js';
@@ -110,6 +112,8 @@ export async function move(ob: Obligation, staff: StaffCtx, input: z.output<type
   if (gate) await db.insert(ev).values({ obligationId: ob.id, action: 'override', fromStage: ob.stage, toStage: ob.stage, note: `Approved despite ${gate.n} issue${gate.n === 1 ? '' : 's'} to fix: ${input.note}`, userId: staff.user.id, userName: staff.user.name });
   await db.insert(ev).values({ obligationId: ob.id, action: m.action, fromStage: ob.stage, toStage: to, note: input.note ?? (m.action === 'filed' ? `SRN ${input.srn}` : null), userId: staff.user.id, userName: staff.user.name });
   if (to === 'CLIENT') approvalRequested(staff.tenant, next).catch((e) => logger.error({ err: e }, 'approval WhatsApp failed'));
+  const event = { filed: 'filing.filed', approved: 'filing.approved', resubmit: 'filing.resubmission_requested' }[m.action];
+  if (event) await emit(staff.tenant, event, { filingId: next.id, clientId: next.clientId, form: next.form, financialYear: fyLabel(next.fy), period: next.periodLabel || null, srn: next.srn, filedOn: next.filedOn, stage: next.stage });
   return next;
 }
 

@@ -28,6 +28,7 @@ import { ClientDetail } from './pages/ClientDetail';
 import { ImportClients } from './pages/ImportClients';
 import { Rules } from './pages/admin/Rules';
 import { Account } from './pages/Account';
+import { Integrations } from './pages/admin/Integrations';
 import { Users } from './pages/admin/Users';
 import { Audit } from './pages/admin/Audit';
 import { Subscription } from './pages/admin/Subscription';
@@ -75,6 +76,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/admin/rules" element={<Rules />} />
             <Route path="/admin/users" element={<Users />} />
             <Route path="/admin/audit" element={<Audit />} />
+            <Route path="/admin/integrations" element={<Integrations />} />
             <Route path="/admin/settings" element={<Settings />} />
             <Route path="/admin/subscription" element={<Subscription />} />
             <Route path="/platform" element={<Platform />} />

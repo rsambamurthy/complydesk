@@ -134,6 +134,13 @@
       "when": 1796462955744,
       "tag": "0018_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796463831999,
+      "tag": "0019_public_api",
+      "breakpoints": true
     }
   ]
 }

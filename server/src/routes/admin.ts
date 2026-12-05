@@ -9,6 +9,7 @@ import { db, schema, h, audit, HttpError, notFound } from '../lib/core.js';
 import { requirePerm } from '../auth/session.js';
 import { assertUserCapacity } from '../services/subscription.js';
 import { parse } from '../lib/parse.js';
+import { eraseUser, exportUser } from '../services/privacy.js';
 import { settingsOf, settingsInput } from '../lib/settings.js';
 import { previewFor, runWorkspace } from '../services/reminders.js';
 import { workspaceRules, ruleHistoryFor, newRuleInput, ruleInput, createWorkspaceRule, saveWorkspaceRule, revertWorkspaceRule } from '../services/rules.js';
@@ -82,6 +83,19 @@ adminRouter.patch('/users/:id', requirePerm('users.manage'), h(async (req, res) 
 }));
 
 /** Give or take away one client company from a client user (used from the client's Users tab). */
+/** Personal data (DPDP): a user's data as a file; erasing a disabled user. */
+adminRouter.get('/users/:id/personal-data', requirePerm('users.manage'), h(async (req, res) => {
+  const data = await exportUser(tid(req), req.params.id);
+  await audit(req, 'user.export', 'user', req.params.id);
+  res.setHeader('Content-Disposition', `attachment; filename="personal-data-${req.params.id}.json"`);
+  res.json(data);
+}));
+adminRouter.post('/users/:id/erase', requirePerm('users.manage'), h(async (req, res) => {
+  await eraseUser(tid(req), req.params.id, req.staff!.user.id);
+  await audit(req, 'user.erase', 'user', req.params.id);
+  res.json({ ok: true });
+}));
+
 /** A person lost their phone: turn their two-factor authentication off so they can set it up again. */
 adminRouter.post('/users/:id/reset-mfa', requirePerm('users.manage'), h(async (req, res) => {
   const [u] = await db.update(users).set({ mfaEnabled: false, mfaSecretEnc: null, mfaRecoveryHashes: [] })

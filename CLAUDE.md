@@ -1,5 +1,28 @@
 # ComplyDesk (working name) — working rules
 
+## Integrata Standard (read first)
+
+This product follows the **Integrata Standard** — `integrata-platform/STANDARD.md` and `GLOSSARY.md`
+(https://github.com/rsambamurthy/integrata-platform). VendorGate is the reference implementation.
+
+- Import the standard, never copy it: UI from `@integrata/ui`, server set-up from `@integrata/server-kit`,
+  public API and webhooks from `@integrata/api-kit`. If a second product would need it, it goes into a kit first.
+- Screen words and status codes come from GLOSSARY.md (Business Partners, Administration, Supplier, UPPER_SNAKE codes).
+- No raw colours or product-level button / alert / modal / table CSS — use the kit and `--ig-*` tokens.
+- TypeScript strict, zod on every input, pg-boss for jobs, pino logs, exceljs (never `xlsx`), versioned migrations.
+- Public API at `/api/v1` with workspace API keys, OpenAPI, Idempotency-Key, signed `X-Integrata-*` webhooks.
+- Staff MFA, CSRF guard, 404 for records the user cannot see, at most 20 problems in an error.
+
+### Differences from the Integrata Standard
+- ComplyDesk keeps its own CSS classes for product screens (calendar, registers, print pages) on the `--ig-*` tokens;
+  print pages (invoices, minutes, registers) use print typography (Georgia, A4) on purpose.
+- Directors' and shareholders' records are statutory registers (Companies Act): exported on a DPDP request, never erased.
+- AI document reading sends the document image itself (pseudonymising an image isn't possible); the workspace AI
+  switch turns it off. Meeting drafting uses the kit's privacy mode.
+- Background schedules run in India time (the kit's default).
+- Public API is read-only for now (clients, filings).
+
+
 Secretarial compliance for CS firms and in-house CS: Private Ltd + OPC (MVP). Same stack and patterns as VendorGate (rsambamurthy/VOB): React + Vite, Node/Express + TypeScript, Postgres + Drizzle, cookie sessions, permission-based roles.
 
 ## Reuse, never duplicate (standing rule)
@@ -44,7 +67,11 @@ behaviour, change the kit, release it (`compliance-kit-release` branch = subtree
 - **Financial statements / AOC-4 XBRL**: Schedule III lines, checks and XBRL applicability are pure in `server/src/financials/statements.ts` (tested); doc type FIN_STATEMENTS (read on an AOC-4 filing → form data `fs.<line>.cy/py`), review `StatementsReview`; AOC-4 Part B and the AOC-4 XBRL pack in `eforms/forms.ts`; client flag `xbrl` swaps AOC4 ↔ AOC4_XBRL via `applies.notFlags`. Documented in `docs/documents.md`, `docs/eforms.md`; smoke `scripts/smoke-statements.ts`.
 - **XBRL instance (AOC-4 XBRL)**: taxonomy facts generated from MCA's C&I 2016 package into `server/src/xbrl/ci2016.generated.ts` (`scripts/xbrl-taxonomy.py`; never edit by hand); pure `xbrl/instance.ts` (type / period / dimension / default-member checks, calculation linkbase + parent-child rule, XML writer) and `xbrl/aoc4.ts` (ComplyDesk data → facts, business rules, `COVERAGE`); `services/xbrl.ts` (data from the form pack context `packContext` + `xbrl.*` details in `eforms/forms.ts` `XBRL_DETAILS`); routes `GET /api/obligations/:id/xbrl` and `/xbrl.xml`; web `components/XbrlPanel.tsx` on the form pack. Dev check `scripts/xbrl-schema-check.py` (schema + dimensions against the official package). Documented in `docs/xbrl.md`; tests `tests/xbrl.test.ts`; smoke `scripts/smoke-xbrl.ts`.
 - **Subscriptions (firms paying Integrata)**: pure `server/src/platform/plans.ts` (plans, `quote`, GST, limits; tested); `lib/razorpay.ts` (orders, signatures; `PAYMENTS_DRIVER=mock`); `services/subscription.ts` (summary, checkout/confirm/webhook/offline → one `markPaid`, invoices in the billing invoice shape, plan limits `assertClientCapacity` / `assertUserCapacity`, renewal reminders); routes `/api/subscription` (exempt from requireWritable), `POST /api/razorpay/webhook` (raw body, before CSRF), platform plans/seller/payments; web `pages/admin/Subscription.tsx`, `pages/PlatformSubscriptions.tsx`, invoices print via the shared `pages/InvoicePrint.tsx`. Documented in `docs/subscription.md`; smoke `scripts/smoke-subscription.ts`.
+- **Integrata kits**: `@integrata/ui` (screens: AppFrame, Modal, Alert, Badge, Button, TabStrip, ExcelImportModal, TwoStepCard, formatters — never copy them), `@integrata/server-kit` (security headers, CSRF, errors, pg-boss jobs in `jobs.ts`, pino `logger`, rate limits in `lib/rateLimits.ts`, TOTP, `secretBox` in `lib/secrets.ts`, AI privacy mode), `@integrata/api-kit` (public API and webhooks), `@integrata/compliance-kit` (dates, rule matching, workflow). Pinned by release commit in package.json.
+- **Two-factor sign-in**: `lib/twoFactor.ts`, routes in `routes/auth.ts` (`/mfa/*`), `pages/Account.tsx`; firm switch `requireMfa`; admin reset in Users. Smoke `scripts/smoke-mfa.ts`.
+- **Public API and webhooks**: `routes/v1.ts`, `services/integrations.ts`, `routes/integrations.ts`, `pages/admin/Integrations.tsx`; events via `emit()`. Documented in `docs/api.md`; smoke `scripts/smoke-api.ts`.
+- **Personal data (DPDP)**: `services/privacy.ts` (export a user or a director / shareholder; erase a disabled user). Smoke `scripts/smoke-privacy.ts`.
 - **Help**: the manual is `help/manual.md` (one source; images in `web/public/help/`); pure `server/src/help/manual.ts` (sections, search, FAQ match, page → section); `help/assistant.ts` (Claude answers only from the manual; search fallback); `services/help.ts` (daily limit, `help_questions` log, ratings); routes `routes/help.ts`. Web: one `components/HelpAssistant.tsx` (drawer from the **?** button in `Shell.tsx`, and `pages/Help.tsx`), one `components/Markdown.tsx`. When a screen changes, update the manual. Documented in `docs/help.md`.
 
 ## Commands
-`npm run dev` · `npm test` (engine) · `npx tsx server/scripts/smoke.ts` and `smoke-signup.ts`, `smoke-rules.ts`, `smoke-meetings.ts`, `smoke-workflow.ts`, `smoke-extract.ts`, `smoke-review.ts`, `smoke-eforms.ts`, `smoke-ext.ts`, `smoke-registers.ts`, `smoke-billing.ts`, `smoke-report.ts`, `smoke-drafting.ts`, `smoke-regulatory.ts`, `smoke-whatsapp.ts`, `smoke-team.ts`, `smoke-master.ts`, `smoke-statements.ts`, `smoke-xbrl.ts`, `smoke-subscription.ts`, `smoke-mfa.ts` (end-to-end, need running API + fresh seed, PLATFORM_ADMINS=admin@demo.in, EXTRACT_DRIVER=mock, PAYMENTS_DRIVER=mock, E2E_NO_RATE_LIMITS=true) · `npm run db:seed` (demo workspace "demo", admin@demo.in / Demo@12345) · `npm run db:generate` after schema changes.
+`npm run dev` · `npm test` (engine) · `npx tsx server/scripts/smoke.ts` and `smoke-signup.ts`, `smoke-rules.ts`, `smoke-meetings.ts`, `smoke-workflow.ts`, `smoke-extract.ts`, `smoke-review.ts`, `smoke-eforms.ts`, `smoke-ext.ts`, `smoke-registers.ts`, `smoke-billing.ts`, `smoke-report.ts`, `smoke-drafting.ts`, `smoke-regulatory.ts`, `smoke-whatsapp.ts`, `smoke-team.ts`, `smoke-master.ts`, `smoke-statements.ts`, `smoke-xbrl.ts`, `smoke-subscription.ts`, `smoke-mfa.ts`, `smoke-api.ts`, `smoke-privacy.ts` (end-to-end, need running API + fresh seed, PLATFORM_ADMINS=admin@demo.in, EXTRACT_DRIVER=mock, PAYMENTS_DRIVER=mock, E2E_NO_RATE_LIMITS=true) · `npm run db:seed` (demo workspace "demo", admin@demo.in / Demo@12345) · `npm run db:generate` after schema changes.

@@ -183,6 +183,7 @@ export const clients = pgTable('clients', {
   ownerId: text('owner_id').references(() => users.id, { onDelete: 'set null' }),
   /** ACTIVE | ARCHIVED */
   status: text('status').notNull().default('ACTIVE'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('clients_tenant_cin_uq').on(t.tenantId, t.cin)]);
 
@@ -769,3 +770,48 @@ export const subscriptionPayments = pgTable('subscription_payments', {
   createdAt: createdAt(),
 }, (t) => [index('sub_payments_tenant_ix').on(t.tenantId), uniqueIndex('sub_payments_order_uq').on(t.orderId), uniqueIndex('sub_payments_invoice_uq').on(t.invoiceNo)]);
 export type SubscriptionPayment = typeof subscriptionPayments.$inferSelect;
+
+/** Public API keys (Administration → Integrations): `cd_…`, shown once, stored as SHA-256 (Integrata Standard §4.1). */
+export const apiKeys = pgTable('api_keys', {
+  id: id(),
+  tenantId: tenantId(),
+  name: text('name').notNull(),
+  keyHash: text('key_hash').notNull(),
+  /** The first characters, to recognise a key in the list. */
+  shown: text('shown').notNull(),
+  createdById: text('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('api_keys_hash_uq').on(t.keyHash)]);
+
+/** Where a workspace's events are sent (signed X-Integrata-* webhooks). The signing secret is sealed (SECRETS_KEY). */
+export const webhookEndpoints = pgTable('webhook_endpoints', {
+  id: id(),
+  tenantId: tenantId(),
+  url: text('url').notNull(),
+  events: jsonb('events').$type<string[]>().notNull().default([]),
+  secretEnc: text('secret_enc').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: createdAt(),
+});
+
+/** Every delivery attempt of an event to an endpoint: the delivery log under Administration → Integrations. */
+export const webhookDeliveries = pgTable('webhook_deliveries', {
+  id: id(),
+  tenantId: tenantId(),
+  endpointId: text('endpoint_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
+  eventId: text('event_id').notNull(),
+  event: text('event').notNull(),
+  body: text('body').notNull(),
+  attempt: integer('attempt').notNull().default(1),
+  /** PENDING | DELIVERED | FAILED (retrying) | GAVE_UP */
+  status: text('status').notNull().default('PENDING'),
+  httpStatus: integer('http_status'),
+  response: text('response'),
+  error: text('error'),
+  ms: integer('ms'),
+  nextAt: timestamp('next_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt)]);

@@ -24,6 +24,8 @@ import { platformRegRouter, regulatoryRouter } from './routes/regulatory.js';
 import { extRouter, extTokensRouter, extDownload } from './routes/ext.js';
 import { requireExtension } from './auth/session.js';
 import { subscriptionRouter, razorpayWebhook } from './routes/subscription.js';
+import { v1Router } from './routes/v1.js';
+import { integrationsRouter } from './routes/integrations.js';
 
 export function createApp() {
   const app = express();
@@ -41,6 +43,8 @@ export function createApp() {
   app.get('/api/health', healthHandler({ check: () => pool.query('SELECT 1') }));
   // No caching of API answers; CSRF: every write must come from our own page (fetch sets X-Requested-With; forms can't).
   app.use('/api', apiLimit, noStore, csrfGuard());
+  app.use('/api/v1', v1Router);
+  app.use('/api/admin/integrations', requireStaff, requireWritable, integrationsRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/platform/reg-updates', requireStaff, platformRegRouter);
   app.use('/api/platform', requireStaff, platformRouter);

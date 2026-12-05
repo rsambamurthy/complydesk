@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   'billing.view': 'See fees, invoices, payments and what is still to be billed',
   'team.view': 'See the team’s workload and time spent per client',
   'billing.manage': 'Set fees, raise and issue invoices, record payments, edit the firm’s billing details',
+  'integrations.manage': 'Create API keys and webhooks for other systems (Administration → Integrations)',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -1,3 +1,4 @@
+import { emit } from '../services/integrations.js';
 /** Meetings API: routes check permission and client visibility; the work is in services/meetings.ts. */
 import { Router } from 'express';
 import { draftDailyLimit, draftExplanatoryAi, draftItemAi, draftMinutesAi, draftingEnabled } from '../services/meetingAi.js';
@@ -44,6 +45,7 @@ meetingsRouter.post('/:id/notice-sent', work, h(async (req, res) => { await visi
 meetingsRouter.post('/:id/held', work, h(async (req, res) => {
   await visible(req);
   const x = await svc.markHeld(tid(req), req.params.id, parse(date, req.body).on);
+  await emit(req.staff!.tenant, 'meeting.held', { meetingId: x.id, clientId: x.clientId, type: x.type, title: x.title, heldOn: x.heldOn });
   await audit(req, 'meeting.held', 'meeting', x.id, { heldOn: x.heldOn });
   res.json(x);
 }));

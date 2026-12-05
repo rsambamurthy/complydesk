@@ -529,6 +529,7 @@ Firm Admins run the workspace from the Administration menu; Integrata runs the p
 | Plan & payment   | Your ComplyDesk plan, clients and team members used against its limits, pay or renew online, Integrata's tax invoices (below)                                                               |
 | Compliance rules | See every rule (form, law, due date, who it applies to, late fee); make the firm's own version of a built-in rule or add a rule; each change keeps a history; **Built-in** puts a rule back |
 | Users            | Add users, roles, client access for client users, switch off daily email, disable accounts; see who has two-factor on and reset it for someone who lost their phone                       |
+| Integrations     | API keys for other systems to read clients and filings (`/api/v1`), and webhooks that post events (filed, approved, client added, meeting held) to your address, with a delivery log |
 | Audit log        | Who changed what and when: client records, filings, moves, documents, settings                                                                                                              |
 | MCA form filler  | Download the extension; create or disconnect connection codes (every staff user, for themselves)                                                                                            |
 
@@ -545,6 +546,8 @@ Click your name at the top right → **My account** → **Set up two-factor auth
 A Firm Admin can make it compulsory for the whole team under **Administration → Settings → Sign-in security** (turn it on for yourself first). Team members without it are taken to My account at their next sign-in. Lost phone and no recovery codes? A Firm Admin opens the person under **Administration → Users** and presses **Reset it**; they set it up again at their next sign-in. Client users can turn it on too but are never forced.
 
 Too many wrong passwords or codes for one account make it wait 15 minutes.
+
+**Personal data (DPDP Act).** When someone asks for their data, open them under **Administration → Users** (team and client users) or on the client's **Directors & KMP** / **Shareholders** tab, and **Download their personal data**. A user who has left can be erased once their account is disabled: their name, email, mobile and sign-in details are removed and their past actions show as “Former user”. Directors' and shareholders' entries are statutory registers and stay.
 
 ### Plan & payment (your ComplyDesk subscription)
 

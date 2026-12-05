@@ -43,6 +43,7 @@ export function Shell() {
       { to: '/admin/subscription', label: 'Plan & payment', icon: 'billing', show: can('tenant.settings') && !me?.user.clientIds.length },
       { to: '/admin/rules', label: 'Compliance rules', icon: 'rules', show: can('clients.view') },
       { to: '/admin/users', label: 'Users', icon: 'users', show: can('users.manage') },
+      { to: '/admin/integrations', label: 'Integrations', icon: 'integrations', show: can('integrations.manage') },
       { to: '/admin/audit', label: 'Audit log', icon: 'audit', show: can('audit.view') },
     ]),
     ...keep([{ to: '/help', label: 'Help', icon: 'help', show: true }]),
