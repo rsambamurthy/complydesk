@@ -25,6 +25,8 @@ export interface TenantSettings {
   whatsappEnabled?: boolean;
   /** Every staff user must use two-factor authentication. */
   requireMfa?: boolean;
+  /** AI features (document reading, meeting drafting, help answers); off = the rules-based way only. */
+  aiEnabled?: boolean;
   /** The firm's details for tax invoices (services/billing.ts). */
   billing?: BillingProfile;
 }

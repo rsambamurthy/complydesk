@@ -24,7 +24,9 @@ export const AOC4_CODES = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL'];
 
 const { extractions: x, attachments, obligations, people, shareholders, auditors } = schema;
 export const dailyLimit = () => Number(process.env.EXTRACT_DAILY_LIMIT) || 200;
-export const extractEnabled = () => readerName() !== null;
+/** Reading documents is on when the AI key is set and the firm hasn't switched AI off (Administration → Settings). */
+export const extractEnabled = (t: { settings: { aiEnabled?: boolean } }) => readerName() !== null && t.settings.aiEnabled !== false;
+export const AI_OFF = 'Reading documents with AI is off (switched off for your firm, or the AI key isn’t set up) — enter the details by hand.';
 
 /** Documents read per workspace per day (AI calls cost money). Shared by reading and the reviewer check. Pages read from the MCA portal by the extension don't count. */
 export async function assertDailyLimit(tenantId: string) {
@@ -46,7 +48,7 @@ async function contextFor(tenantId: string, clientId?: string | null, obligation
 }
 
 export async function readUpload(staff: StaffCtx, input: { docType: DocType; file: { buffer: Buffer; mimetype: string; originalname: string; size: number }; clientId?: string | null; obligationId?: string | null }) {
-  if (!extractEnabled()) throw new HttpError(503, 'Reading documents isn’t switched on yet — ask Integrata to add the AI key.');
+  if (!extractEnabled(staff.tenant)) throw new HttpError(503, AI_OFF);
   if (DOC_TYPES[input.docType].hidden) throw new HttpError(400, 'Pick what kind of document this is');
   if (!READABLE[input.file.mimetype]) throw new HttpError(400, 'Use a PDF or an image (PNG, JPG)');
   const tenantId = staff.tenant.id;

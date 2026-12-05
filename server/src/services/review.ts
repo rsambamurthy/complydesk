@@ -10,7 +10,7 @@ import { todayIso } from '../compliance/dates.js';
 import { recordChecks, compareDraft, tally, type Ctx, type Finding } from '../review/checks.js';
 import { READABLE, readDocument } from '../extract/reader.js';
 import { normalise } from '../extract/normalise.js';
-import { assertDailyLimit, extractEnabled } from './extract.js';
+import { AI_OFF, assertDailyLimit, extractEnabled } from './extract.js';
 import { clientDetail } from './clients.js';
 import { getObligation } from './obligations.js';
 import { isMeeting } from './stages.js';
@@ -48,12 +48,12 @@ export async function reviewFor(tenantId: string, obligationId: string) {
       ? { level: 'warn', source: 'records', text: `MCA form data: ${p.missing.length} of ${p.total} fields still empty (${p.missing.slice(0, 3).join(', ')}${p.missing.length > 3 ? '…' : ''}).` }
       : { level: 'ok', source: 'records', text: `MCA form data complete (${p.total} fields).` });
   }
-  return { records, latest: latest ?? null, checkable: files.filter((f) => READABLE[f.contentType]), aiEnabled: extractEnabled() };
+  return { records, latest: latest ?? null, checkable: files.filter((f) => READABLE[f.contentType]), aiEnabled: extractEnabled((await db.select({ settings: schema.tenants.settings }).from(schema.tenants).where(eq(schema.tenants.id, tenantId)))[0]) };
 }
 
 export async function checkDraft(staff: StaffCtx, obligationId: string, attachmentId: string) {
   const tenantId = staff.tenant.id;
-  if (!extractEnabled()) throw new HttpError(503, 'Reading documents isn’t switched on yet — ask Integrata to add the AI key.');
+  if (!extractEnabled(staff.tenant)) throw new HttpError(503, AI_OFF);
   const ctx = await contextFor(tenantId, obligationId);
   const [file] = await db.select().from(a).where(and(eq(a.id, attachmentId), eq(a.tenantId, tenantId), eq(a.entity, 'obligation'), eq(a.entityId, obligationId)));
   if (!file) throw notFound('Pick a file attached to this filing');

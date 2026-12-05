@@ -8,7 +8,7 @@ import { askHelp, helpIndex, helpSearch, helpSection, rateAnswer } from '../serv
 export const helpRouter = Router();
 const page = (v: unknown) => (typeof v === 'string' && v.startsWith('/') ? v.slice(0, 200) : null);
 
-helpRouter.get('/', h(async (req, res) => res.json(helpIndex(page(req.query.page)))));
+helpRouter.get('/', h(async (req, res) => res.json(helpIndex(page(req.query.page), req.staff!.tenant.settings.aiEnabled !== false))));
 helpRouter.get('/search', h(async (req, res) => res.json(helpSearch(String(req.query.q ?? '').slice(0, 200)))));
 helpRouter.get('/sections/:id', h(async (req, res) => res.json(helpSection(req.params.id))));
 

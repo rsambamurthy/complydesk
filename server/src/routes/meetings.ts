@@ -48,7 +48,7 @@ meetingsRouter.post('/:id/held', work, h(async (req, res) => {
   res.json(x);
 }));
 // AI drafting (drafts only — the CS reviews and saves)
-meetingsRouter.get('/ai/status', view, h(async (_req, res) => res.json({ enabled: draftingEnabled(), dailyLimit: draftDailyLimit() })));
+meetingsRouter.get('/ai/status', view, h(async (req, res) => res.json({ enabled: draftingEnabled(req.staff!.tenant), dailyLimit: draftDailyLimit() })));
 meetingsRouter.post('/:id/minutes-ai', work, h(async (req, res) => {
   await visible(req);
   const notes = typeof req.body?.notes === 'string' ? req.body.notes.slice(0, 20000) : undefined;

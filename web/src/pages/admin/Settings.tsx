@@ -7,7 +7,7 @@ import { Fields, useRecordForm } from '../../components/RecordForm';
 import { useSession } from '../../lib/session';
 import { fmtDate } from '../../lib/format';
 
-interface S { reminderDays: number[]; reminderOverdue: boolean; reminderClientUsers: boolean; requireReview: boolean; requireClientApproval: boolean; blockOnCheckErrors: boolean; monthlyClientReport: boolean; whatsappEnabled: boolean; requireMfa: boolean }
+interface S { reminderDays: number[]; reminderOverdue: boolean; reminderClientUsers: boolean; requireReview: boolean; requireClientApproval: boolean; blockOnCheckErrors: boolean; monthlyClientReport: boolean; whatsappEnabled: boolean; requireMfa: boolean; aiEnabled: boolean }
 interface Item { group: string; text: string; date: string; link: string }
 const GROUP: Record<string, string> = { overdue: 'Overdue', review: 'Waiting for your review', approval: 'Waiting for your approval', due: 'Coming up', minutes: 'Minutes to sign', dsc: 'DSC expiring' };
 
@@ -53,6 +53,10 @@ function SettingsForm({ s, edit, onSaved }: { s: S; edit: boolean; onSaved: () =
         <Fields form={form} fields={[
           { key: 'requireMfa', label: 'Every team member must use two-factor authentication', type: 'checkbox', wide: true, help: 'Each person sets it up in My account (an authenticator app such as Google or Microsoft Authenticator) the next time they sign in. Client users are not affected.' },
         ]} />
+        <h3 style={{ margin: '10px 0 0' }}>AI</h3>
+        <Fields form={form} fields={[
+          { key: 'aiEnabled', label: 'Use AI to read documents, draft minutes and resolutions, and answer help questions', type: 'checkbox', wide: true, help: 'Names, CINs and DINs are replaced with placeholders before meeting facts go to the AI, and put back in the draft. Switched off, everything still works by hand: you type the details, draft from the agenda, and Help searches the manual.' },
+        ]} />
         <h3 style={{ margin: '10px 0 0' }}>WhatsApp</h3>
         <Fields form={form} fields={[
           { key: 'whatsappEnabled', label: 'Send WhatsApp messages to client users who agreed to them', type: 'checkbox', wide: true, help: 'Approval requests when a filing reaches the client, document requests, and reminders (approvals waiting 2+ days, documents due). Add mobiles and consent under Users.' },
@@ -63,7 +67,7 @@ function SettingsForm({ s, edit, onSaved }: { s: S; edit: boolean; onSaved: () =
       {edit && <div><button className="btn btn-primary" disabled={form.busy} onClick={() => form.submit(async (v) => {
         const days = String(v.reminderDays ?? '').split(/[,\s]+/).filter(Boolean).map(Number);
         if (days.some((d) => !Number.isInteger(d) || d < 0 || d > 90)) throw new Error('Days must be whole numbers from 0 to 90');
-        await api('/admin/settings', { method: 'PUT', body: { reminderDays: days, reminderOverdue: !!v.reminderOverdue, reminderClientUsers: !!v.reminderClientUsers, requireReview: !!v.requireReview, requireClientApproval: !!v.requireClientApproval, blockOnCheckErrors: !!v.blockOnCheckErrors, monthlyClientReport: !!v.monthlyClientReport, whatsappEnabled: !!v.whatsappEnabled, requireMfa: !!v.requireMfa } });
+        await api('/admin/settings', { method: 'PUT', body: { reminderDays: days, reminderOverdue: !!v.reminderOverdue, reminderClientUsers: !!v.reminderClientUsers, requireReview: !!v.requireReview, requireClientApproval: !!v.requireClientApproval, blockOnCheckErrors: !!v.blockOnCheckErrors, monthlyClientReport: !!v.monthlyClientReport, whatsappEnabled: !!v.whatsappEnabled, requireMfa: !!v.requireMfa, aiEnabled: !!v.aiEnabled } });
         setOk(true); onSaved();
       })}>Save settings</button></div>}
     </section>

@@ -4,6 +4,8 @@
  */
 export const aiMode = (): 'claude' | 'mock' | null => (process.env.EXTRACT_DRIVER === 'mock' ? 'mock' : process.env.ANTHROPIC_API_KEY ? 'claude' : null);
 export const defaultModel = () => process.env.EXTRACT_MODEL || 'claude-sonnet-5-5';
+/** The AI for one workspace: off when the firm switched AI off (Administration → Settings), else `aiMode()`. */
+export const aiModeFor = (t: { settings: { aiEnabled?: boolean } }) => (t.settings.aiEnabled === false ? null : aiMode());
 
 export interface ToolCall {
   model?: string;

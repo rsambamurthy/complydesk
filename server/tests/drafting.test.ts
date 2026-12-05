@@ -49,3 +49,16 @@ describe('resolution drafts', () => {
     expect(d.explanatory).toBe('Statement');
   });
 });
+
+describe('privacy mode for drafting (Integrata Standard §5.4)', () => {
+  it('sends no company, CIN or names, and puts them back in the answer', async () => {
+    const { sendPrivately, minutesIds, minutesMessage } = await import('../src/meetings/drafting.js');
+    const f = facts();
+    const p = sendPrivately(minutesMessage(f), minutesIds(f))!;
+    for (const v of ['Kaveri Software', 'U72900TN2015PTC101234', 'Anita Rao', 'Suresh Iyer']) expect(p.sent).not.toContain(v);
+    expect(p.sent).toMatch(/\[VALUE-\d+\]/);
+    const back = p.back(p.sent);
+    expect(back).toContain('Anita Rao');
+    expect(back).toBe(minutesMessage(f));
+  });
+});

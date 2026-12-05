@@ -12,7 +12,7 @@ import { applyDsc, applyRead, attachRead, dailyLimit, docTypeList, extractEnable
 export const extractRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 20 } });
 
-extractRouter.get('/types', h(async (_req, res) => res.json({ enabled: extractEnabled(), dailyLimit: dailyLimit(), types: docTypeList() })));
+extractRouter.get('/types', h(async (req, res) => res.json({ enabled: extractEnabled(req.staff!.tenant), dailyLimit: dailyLimit(), types: docTypeList() })));
 
 extractRouter.post('/', upload.single('file'), h(async (req, res) => {
   const { docType, clientId, obligationId } = req.body as Record<string, string>;

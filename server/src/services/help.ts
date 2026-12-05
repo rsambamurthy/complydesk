@@ -8,11 +8,11 @@ import { askManual, assistantMode, type Turn } from '../help/assistant.js';
 const q = schema.helpQuestions;
 export const helpDailyLimit = () => Number(process.env.HELP_DAILY_LIMIT) || 60;
 
-export function helpIndex(page?: string | null) {
+export function helpIndex(page?: string | null, aiOn = true) {
   const m = manual();
   return {
     title: m.title,
-    mode: assistantMode(),
+    mode: assistantMode(aiOn),
     sections: m.sections.map(({ id, title, level, parent }) => ({ id, title, level, parent })),
     pageSection: sectionForPage(m, page)?.id ?? null,
     suggestions: suggestionsFor(page),
@@ -35,7 +35,7 @@ export async function askHelp(staff: StaffCtx, input: { question: string; page?:
   if (n >= helpDailyLimit()) throw new HttpError(429, `You've asked ${n} questions today — the daily limit. The Help pages and search still work.`);
   let out;
   try {
-    out = await askManual({ question: input.question, page: input.page, history: input.history, roles: staff.roles.map((r) => r.name) });
+    out = await askManual({ question: input.question, page: input.page, history: input.history, roles: staff.roles.map((r) => r.name) }, staff.tenant.settings.aiEnabled !== false);
   } catch (e) {
     logger.error({ err: e }, 'help assistant failed');
     throw new HttpError(502, 'The assistant couldn’t answer just now. Try again, or search the Help pages.');

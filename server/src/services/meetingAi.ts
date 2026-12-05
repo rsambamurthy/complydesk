@@ -5,22 +5,32 @@
  */
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db, schema, HttpError } from '../lib/core.js';
-import { aiMode, callTool } from '../lib/ai.js';
+import type { Tenant } from '../db/schema.js';
+import { aiModeFor, callTool } from '../lib/ai.js';
 import { DESIGNATION_LABEL } from '../lib/validators.js';
 import { fyLabel } from '../compliance/dates.js';
 import { rulesFor } from '../compliance/sync.js';
 import { meetingDetail } from './meetings.js';
 import {
+  sendPrivately, minutesIds, resolutionIds,
   MINUTES_RULES, MINUTES_TOOL, RESOLUTION_RULES, RESOLUTION_TOOL, cleanDraft, minutesMessage, mockMinutes, mockResolution, resolutionMessage, verifyMinutes,
   type DraftItem, type MinutesFacts, type ResolutionFacts,
 } from '../meetings/drafting.js';
 
 const { aiDrafts: ad, people } = schema;
-export const draftingEnabled = () => aiMode() !== null;
+export const draftingEnabled = (t: Tenant) => aiModeFor(t) !== null;
+const tenantOf = async (tenantId: string) => (await db.select().from(schema.tenants).where(eq(schema.tenants.id, tenantId)))[0];
+
+/** Privacy mode (meetings/drafting.ts `privately`): refuses to send when a name or number would still go out. */
+function privately(message: string, ids: Set<string>) {
+  const p = sendPrivately(message, ids);
+  if (!p) throw new HttpError(400, 'Couldn’t remove every name and number before sending to the AI — draft this one by hand.');
+  return p;
+}
 export const draftDailyLimit = () => Number(process.env.AI_DRAFT_DAILY_LIMIT) || 100;
 
 async function assertLimit(tenantId: string) {
-  if (!draftingEnabled()) throw new HttpError(400, 'AI drafting is off until Integrata sets up the AI key. You can still draft from the agenda.');
+  if (!draftingEnabled(await tenantOf(tenantId))) throw new HttpError(400, 'AI drafting is off (switched off for your firm, or the AI key isn’t set up). You can still draft from the agenda.');
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(ad).where(and(eq(ad.tenantId, tenantId), gte(ad.createdAt, today)));
   if (n >= draftDailyLimit()) throw new HttpError(429, `Your workspace has used today's ${draftDailyLimit()} AI drafts. Try again tomorrow.`);
@@ -54,13 +64,15 @@ export async function draftMinutesAi(tenantId: string, userId: string, meetingId
   if (notes !== undefined) await db.update(schema.meetings).set({ notes: notes || null }).where(eq(schema.meetings.id, meetingId));
   const f = await minutesFacts(tenantId, meetingId, notes);
   let out: { minutes: string; assumptions: string[] }; let meta = { model: 'mock' } as { model: string; inputTokens?: number; outputTokens?: number };
-  if (aiMode() === 'mock') out = mockMinutes(f);
+  let sent: string | undefined;
+  if (aiModeFor(await tenantOf(tenantId)) === 'mock') out = mockMinutes(f);
   else {
-    const r = await callTool<{ minutes: string; assumptions: string[] }>({ system: [{ text: MINUTES_RULES }], tool: MINUTES_TOOL, maxTokens: 6000, messages: [{ role: 'user', content: minutesMessage(f) }] });
-    out = { minutes: String(r.input.minutes ?? '').trim(), assumptions: (r.input.assumptions ?? []).map(String) }; meta = r;
+    const p = privately(minutesMessage(f), minutesIds(f)); sent = p.sent;
+    const r = await callTool<{ minutes: string; assumptions: string[] }>({ system: [{ text: MINUTES_RULES }], tool: MINUTES_TOOL, maxTokens: 6000, messages: [{ role: 'user', content: p.sent }] });
+    out = { minutes: p.back(String(r.input.minutes ?? '').trim()), assumptions: (r.input.assumptions ?? []).map((a) => p.back(String(a))) }; meta = r;
   }
   const issues = verifyMinutes(f, out.minutes);
-  await log(tenantId, userId, 'MINUTES', meetingId, null, { notes: f.notes }, { ...out, issues }, meta);
+  await log(tenantId, userId, 'MINUTES', meetingId, null, { notes: f.notes, sent }, { ...out, issues }, meta);
   return { text: out.minutes, assumptions: out.assumptions, issues, model: meta.model };
 }
 
@@ -77,16 +89,26 @@ async function resolutionFacts(tenantId: string, meetingId: string, description:
   };
 }
 
+/** One resolution call in privacy mode: the answer's text fields get the real names back. */
+async function askResolution(f: ResolutionFacts, maxTokens: number) {
+  const p = privately(resolutionMessage(f), resolutionIds(f));
+  const r = await callTool<DraftItem>({ system: [{ text: RESOLUTION_RULES }], tool: RESOLUTION_TOOL, maxTokens, messages: [{ role: 'user', content: p.sent }] });
+  const i = r.input;
+  const raw: Partial<DraftItem> = { ...i, title: p.back(String(i.title ?? '')), text: p.back(String(i.text ?? '')), explanatory: p.back(String(i.explanatory ?? '')), missing: (i.missing ?? []).map((m) => p.back(String(m))) };
+  return { raw, meta: r as { model: string; inputTokens?: number; outputTokens?: number }, sent: p.sent };
+}
+
 /** An agenda item drafted from a description, e.g. "allot 5,000 equity shares at ₹100 to Anita Rao on private placement". */
 export async function draftItemAi(tenantId: string, userId: string, meetingId: string, description: string) {
   if (description.trim().length < 8) throw new HttpError(400, 'Describe the item in a sentence or two', { description: 'Describe the item' });
   await assertLimit(tenantId);
   const f = await resolutionFacts(tenantId, meetingId, description.trim().slice(0, 2000));
   let raw: Partial<DraftItem>; let meta = { model: 'mock' } as { model: string; inputTokens?: number; outputTokens?: number };
-  if (aiMode() === 'mock') raw = mockResolution(f);
-  else { const r = await callTool<DraftItem>({ system: [{ text: RESOLUTION_RULES }], tool: RESOLUTION_TOOL, maxTokens: 3000, messages: [{ role: 'user', content: resolutionMessage(f) }] }); raw = r.input; meta = r; }
+  let sent: string | undefined;
+  if (aiModeFor(await tenantOf(tenantId)) === 'mock') raw = mockResolution(f);
+  else { const x = await askResolution(f, 3000); raw = x.raw; meta = x.meta; sent = x.sent; }
   const out = cleanDraft(f, raw);
-  await log(tenantId, userId, 'RESOLUTION', meetingId, null, { description }, out, meta);
+  await log(tenantId, userId, 'RESOLUTION', meetingId, null, { description, sent }, out, meta);
   return { ...out, model: meta.model };
 }
 
@@ -99,9 +121,10 @@ export async function draftExplanatoryAi(tenantId: string, userId: string, itemI
   await assertLimit(tenantId);
   const f = await resolutionFacts(tenantId, row.m.id, `Write the explanatory statement for this ${row.i.resolutionType.toLowerCase()} resolution, keeping the resolution as it is.\nTitle: ${row.i.title}\nResolution: ${row.i.text ?? ''}`);
   let raw: Partial<DraftItem>; let meta = { model: 'mock' } as { model: string; inputTokens?: number; outputTokens?: number };
-  if (aiMode() === 'mock') raw = mockResolution(f);
-  else { const r = await callTool<DraftItem>({ system: [{ text: RESOLUTION_RULES }], tool: RESOLUTION_TOOL, maxTokens: 2500, messages: [{ role: 'user', content: resolutionMessage(f) }] }); raw = r.input; meta = r; }
+  let sent: string | undefined;
+  if (aiModeFor(await tenantOf(tenantId)) === 'mock') raw = mockResolution(f);
+  else { const x = await askResolution(f, 2500); raw = x.raw; meta = x.meta; sent = x.sent; }
   const out = cleanDraft(f, raw);
-  await log(tenantId, userId, 'EXPLANATORY', row.m.id, itemId, { itemId }, { explanatory: out.explanatory }, meta);
+  await log(tenantId, userId, 'EXPLANATORY', row.m.id, itemId, { itemId, sent }, { explanatory: out.explanatory }, meta);
   return { explanatory: out.explanatory, issues: out.issues.filter((x) => !/Blanks/.test(x.text) || /___/.test(out.explanatory)), model: meta.model };
 }

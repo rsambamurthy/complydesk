@@ -1,3 +1,4 @@
+import { identifiers, leaks, pseudonymise, reidentify } from '@integrata/server-kit';
 /**
  * AI drafting for meetings — the pure parts: the facts the model may use, the instructions and tool shapes, the
  * checks run on what comes back (resolutions kept word for word, everyone present named, figures that appear nowhere
@@ -39,6 +40,19 @@ export const MINUTES_TOOL = {
     },
   },
 };
+
+/**
+ * Privacy mode (Integrata Standard §5.4, the server kit's helpers): company, CIN, office, people's names and DINs are
+ * replaced with [VALUE-n] before the facts go to the model; null when any would still be sent (the guard); `back`
+ * puts the real values into the answer. What the model saw (`sent`) is kept in ai_drafts.
+ */
+export function sendPrivately(message: string, ids: Set<string>) {
+  const p = pseudonymise(message, ids);
+  if (leaks(p.text, ids, 'meeting draft')) return null;
+  return { sent: p.text, back: (s: string) => reidentify(s, p.tokens) };
+}
+export const minutesIds = (f: MinutesFacts) => identifiers(f.company, f.cin, f.registeredOffice, f.chair, f.present, f.byVideo, f.leave, f.absent);
+export const resolutionIds = (f: ResolutionFacts) => identifiers(f.company, f.cin, f.people.map((p) => [p.name, p.din]));
 
 export const minutesMessage = (f: MinutesFacts) => `Draft the minutes from these facts.\n\n<facts>\n${JSON.stringify(f, null, 2)}\n</facts>`;
 

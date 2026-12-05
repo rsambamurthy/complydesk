@@ -88,10 +88,11 @@ export function searchAnswer(q: AskIn, m: HelpManual): AskOut {
   };
 }
 
-export const assistantMode = () => (aiMode() === 'claude' ? 'ai' : 'search');
+/** AI answers when the key is set and the firm hasn't switched AI off; otherwise search the manual. */
+export const assistantMode = (aiOn = true) => (aiOn && aiMode() === 'claude' ? 'ai' : 'search');
 
-export async function askManual(q: AskIn): Promise<AskOut> {
+export async function askManual(q: AskIn, aiOn = true): Promise<AskOut> {
   const m = manual();
-  if (assistantMode() === 'ai') return claude(q, m);
+  if (assistantMode(aiOn) === 'ai') return claude(q, m);
   return searchAnswer(q, m);
 }
