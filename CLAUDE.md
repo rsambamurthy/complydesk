@@ -5,6 +5,14 @@ Secretarial compliance for CS firms and in-house CS: Private Ltd + OPC (MVP). Sa
 ## Reuse, never duplicate (standing rule)
 Build once, use everywhere. Before writing a helper, component or rule, look for an existing one and extend it.
 
+### Shared with ComplyDesk UK — `@integrata/compliance-kit`
+ComplyDesk UK (`rsambamurthy/complydesk-uk`) is a separate repo on the same core. Anything both countries need lives once in
+`@integrata/compliance-kit` (`integrata-platform/packages/compliance-kit`) and is imported, never copied: calendar dates
+(`addDays`, `addMonths`, `todayIn`), rule matching (`ruleApplies`, `inForce`, `eventObligation`, `lateFeeEstimate`, `Generated`),
+filing stages and moves (`STAGES`, `movesOf`, `nextStage`, `moveBlocked`). India's pack is `compliance/jurisdiction.ts` (`INDIA`:
+MCA, SRN, INR, IST, FY) plus India's FY / AGM / KYC date kinds in `compliance/engine.ts` and `dates.ts`. To change shared
+behaviour, change the kit, release it (`compliance-kit-release` branch = subtree split) and bump the tarball SHA here and in UK.
+
 ### Where the shared pieces live
 - **Compliance rules are data**: built-ins in `server/src/compliance/catalogue.ts` (GST / income-tax / TDS dates in `compliance/taxCatalogue.ts`, tracked not filed, switched on by client flags with `FLAG_PARENT` detail flags) (seeded to `rules`, tenant_id null); a workspace overrides by code (Administration → Compliance rules). Never hard-code a due date elsewhere.
 - **Rule changes** only through `services/rules.ts` (shared validator `ruleInput`, Integrata's built-in rules, a firm's own versions and rules, history). Layers: catalogue.ts → Integrata (source PLATFORM; deploys don't overwrite) → workspace. UI: `components/RuleEditor.tsx` (editor, history, wording) on one `pages/admin/Rules.tsx` for both firm and platform. Documented in `docs/rules.md` and `components/RulesGuide.tsx` — keep both in step with the engine.

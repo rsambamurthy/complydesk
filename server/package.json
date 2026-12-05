@@ -16,6 +16,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@aws-sdk/client-s3": "^3.1177.0",
     "@aws-sdk/s3-request-presigner": "^3.1177.0",
+    "@integrata/compliance-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/4464c3e1e022a4dcbcb3be5db8243d4e4c7db245",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.5",

@@ -1,3 +1,4 @@
+import type { BaseApplies, BaseRule, LateFee } from '@integrata/compliance-kit';
 /**
  * Shapes of a compliance rule. Rules are data (table `rules`, built-ins in catalogue.ts), so a change in the
  * law is a rule edit, not a code change. The engine (engine.ts) turns rules + a client's facts into obligations.
@@ -23,8 +24,9 @@ export type DueRule =
   /** The AGM itself: by the last permitted date (6 months after FY end; 9 months for the first FY). */
   | { kind: 'AGM_LAST_DATE' };
 
-/** Which clients a rule applies to. Every condition given must hold. */
-export interface Applies {
+/** Which clients a rule applies to (the kit's matching plus India's `small`). Every condition given must hold. */
+export interface Applies extends BaseApplies {
+  /** PRIVATE / OPC. */
   types?: string[];
   /** true = small companies only, false = not small companies. */
   small?: boolean;
@@ -36,22 +38,7 @@ export interface Applies {
   conditions?: ('AUDITOR_TERM_ENDS' | 'FIRST_FY')[];
 }
 
-export type LateFee =
-  | { kind: 'PER_DAY'; amount: number; note?: string }
-  | { kind: 'NOTE'; note: string };
+export type { LateFee };
 
-export interface RuleDef {
-  code: string;
-  form: string;
-  title: string;
-  law?: string | null;
-  frequency: 'ANNUAL' | 'MONTHLY' | 'HALF_YEARLY' | 'QUARTERLY' | 'PER_DIRECTOR' | 'EVENT' | 'ONE_TIME';
-  applies: Applies;
-  due: DueRule;
-  lateFee?: LateFee | null;
-  event?: string | null;
-  notes?: string | null;
-  effectiveFrom?: string | null;
-  effectiveTo?: string | null;
-  active?: boolean;
-}
+/** A rule (shape shared with every country in @integrata/compliance-kit; India's due-date kinds above). */
+export type RuleDef = BaseRule<DueRule, Applies>;

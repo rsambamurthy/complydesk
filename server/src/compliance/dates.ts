@@ -1,15 +1,12 @@
 /** Date helpers on plain 'YYYY-MM-DD' strings (no time zones: statutory dates are calendar dates). */
 import type { FixedDate } from './types.js';
 
-export const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-const toUtc = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
-const fromUtc = (t: number) => { const d = new Date(t); return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); };
+import { iso, todayIn } from '@integrata/compliance-kit';
 
-export const addDays = (s: string, n: number) => fromUtc(toUtc(s) + n * 86_400_000);
-export const daysBetween = (from: string, to: string) => Math.round((toUtc(to) - toUtc(from)) / 86_400_000);
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+// Calendar maths is shared with every country (@integrata/compliance-kit); India's financial year is below.
+export { iso, addDays, daysBetween, todayIso } from '@integrata/compliance-kit';
 /** Today's date in India (IST) — for documents dated for clients, such as invoices. */
-export const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+export const todayIst = () => todayIn('Asia/Kolkata');
 
 /** Financial year (start year) a date falls in: 2026-02-10 → 2025 (FY 2025-26). */
 export const fyOf = (s: string) => { const [y, m] = s.split('-').map(Number); return m >= 4 ? y : y - 1; };

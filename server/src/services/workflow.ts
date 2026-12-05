@@ -14,6 +14,8 @@ import { db, schema, HttpError } from '../lib/core.js';
 import { issuesToFix } from './review.js';
 import { settingsOf } from '../lib/settings.js';
 import { isMeeting, STAGES, STAGE_STATUS, statusToStage, type Stage } from './stages.js';
+import { moveBlocked, movesOf, nextStage as kitNextStage, type Move } from '@integrata/compliance-kit';
+import { INDIA, INDIA_MOVE_LABELS } from '../compliance/jurisdiction.js';
 import type { Obligation } from '../db/schema.js';
 import type { StaffCtx } from '../auth/session.js';
 
@@ -21,63 +23,18 @@ const { obligations: o, obligationEvents: ev, tenants } = schema;
 
 export { STAGES, STAGE_STATUS, statusToStage, type Stage };
 
-type Who = 'work' | 'review' | 'client';
-interface Move { action: string; label: string; from: Stage[]; who: Who; note?: 'required' | 'optional'; needsFiling?: boolean; danger?: boolean }
+/** Every move (the kit's workflow, in India's words). */
+export const MOVES: Move[] = movesOf(INDIA).map((m) => ({ ...m, label: INDIA_MOVE_LABELS[m.action] ?? m.label }));
 
-/** Every move. `to` is worked out in nextStage() because REVIEW / CLIENT may be switched off. */
-export const MOVES: Move[] = [
-  { action: 'start', label: 'Start collecting data', from: ['TODO'], who: 'work' },
-  { action: 'drafted', label: 'Form drafted', from: ['TODO', 'DATA', 'RESUBMIT'], who: 'work' },
-  { action: 'submit', label: 'Send for review', from: ['DRAFTED'], who: 'work', note: 'optional' },
-  { action: 'review_ok', label: 'Approve (reviewed)', from: ['REVIEW'], who: 'review', note: 'optional' },
-  { action: 'return', label: 'Return for changes', from: ['REVIEW', 'CLIENT', 'READY'], who: 'review', note: 'required', danger: true },
-  { action: 'client_ok', label: 'Approve for filing', from: ['CLIENT'], who: 'client', note: 'optional' },
-  { action: 'client_return', label: 'Send back with comments', from: ['CLIENT'], who: 'client', note: 'required', danger: true },
-  { action: 'filed', label: 'Uploaded on MCA (enter SRN)', from: ['READY'], who: 'work', needsFiling: true },
-  { action: 'approved', label: 'Approved by MCA', from: ['FILED'], who: 'work' },
-  { action: 'resubmit', label: 'MCA asked for resubmission', from: ['FILED'], who: 'work', note: 'required', danger: true },
-  { action: 'not_applicable', label: 'Not applicable', from: ['TODO', 'DATA', 'DRAFTED', 'RESUBMIT'], who: 'work', note: 'required', danger: true },
-  { action: 'reopen', label: 'Reopen', from: ['NA'], who: 'work' },
-];
-
-function nextStage(action: string, from: Stage, s: ReturnType<typeof settingsOf>): Stage {
-  const afterReview: Stage = s.requireClientApproval ? 'CLIENT' : 'READY';
-  switch (action) {
-    case 'start': return 'DATA';
-    case 'drafted': return 'DRAFTED';
-    case 'submit': return s.requireReview ? 'REVIEW' : afterReview;
-    case 'review_ok': return afterReview;
-    case 'return': case 'client_return': return 'DRAFTED';
-    case 'client_ok': return 'READY';
-    case 'filed': return 'FILED';
-    case 'approved': return 'APPROVED';
-    case 'resubmit': return 'RESUBMIT';
-    case 'not_applicable': return 'NA';
-    case 'reopen': return 'TODO';
-    default: throw new HttpError(400, 'Unknown step');
-  }
+function nextStage(action: string, s: ReturnType<typeof settingsOf>): Stage {
+  const to = kitNextStage(action, s);
+  if (!to) throw new HttpError(400, 'Unknown step');
+  return to;
 }
 
-/**
- * May this person make this move on this filing? Reviewers can't approve what they prepared (maker-checker);
- * client users act only on the CLIENT stage of their own companies; firm staff may record a client's approval
- * on its behalf (with a note, e.g. "approved by email").
- */
-function allowed(m: Move, ob: Obligation, staff: StaffCtx): string | null {
-  const p = staff.permissions;
-  const clientUser = staff.user.clientIds.length > 0;
-  if (m.who === 'client') {
-    if (clientUser) return p.has('compliance.client_approve') && staff.user.clientIds.includes(ob.clientId) ? null : 'Only the client’s approver can do this';
-    return p.has('compliance.work') ? null : 'You can’t do this';
-  }
-  if (clientUser) return 'Client users can only approve or send back';
-  if (m.who === 'review') {
-    if (!p.has('compliance.approve')) return 'Only a reviewer (Partner / Firm Admin) can do this';
-    if (m.action === 'review_ok' && ob.preparedById === staff.user.id) return 'You prepared this filing — another reviewer must approve it';
-    return null;
-  }
-  return p.has('compliance.work') ? null : 'You can’t do this';
-}
+/** May this person make this move? (maker-checker and client approval rules live in the kit.) */
+const allowed = (m: Move, ob: Obligation, staff: StaffCtx) =>
+  moveBlocked(m, ob, { permissions: staff.permissions, clientIds: staff.user.clientIds, userId: staff.user.id });
 
 export async function settingsFor(tenantId: string) {
   const [t] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
@@ -134,11 +91,11 @@ export async function move(ob: Obligation, staff: StaffCtx, input: z.output<type
   if (m.note === 'required' && !input.note) throw new HttpError(400, 'Add a note saying why', { note: 'Required' });
   if (m.action === 'client_ok' && !staff.user.clientIds.length && !input.note) throw new HttpError(400, 'Note how the client approved (e.g. “by email on 24 Nov”)', { note: 'Required' });
   if (m.needsFiling) {
-    if (!input.srn || !/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{9}$/.test(input.srn)) throw new HttpError(400, 'Enter the SRN', { srn: 'An SRN has 9 letters and digits, e.g. AB1234567' });
+    if (!input.srn || !INDIA.filingRef.pattern.test(input.srn)) throw new HttpError(400, 'Enter the SRN', { srn: INDIA.filingRef.hint });
     if (!input.filedOn) throw new HttpError(400, 'Enter the date filed', { filedOn: 'Required' });
   }
   const s = settingsOf(staff.tenant);
-  const to = nextStage(m.action, ob.stage as Stage, s);
+  const to = nextStage(m.action, s);
   const set: Partial<Obligation> = { stage: to, status: STAGE_STATUS[to], updatedAt: new Date() };
   if (m.action === 'drafted') set.preparedById = staff.user.id;
   if (m.action === 'submit' && !ob.preparedById) set.preparedById = staff.user.id;

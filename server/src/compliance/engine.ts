@@ -2,8 +2,12 @@
  * The compliance engine: pure functions, no database. Given a client's facts, the anchor dates of a financial
  * year and the rules, it lists what is due and when. sync.ts stores the result; tests in tests/engine.test.ts.
  */
-import type { RuleDef, LateFee } from './types.js';
-import { addDays, agmLastDate, daysBetween, firstFy, fixed, fyOf, iso } from './dates.js';
+import { byDueDate, eventObligation as kitEventObligation, inForce, ruleApplies, type Generated } from '@integrata/compliance-kit';
+import type { RuleDef } from './types.js';
+import { addDays, agmLastDate, firstFy, fixed, fyOf, iso } from './dates.js';
+
+export { lateFeeEstimate } from '@integrata/compliance-kit';
+export type { Generated };
 
 export interface EngineClient { companyType: string; smallCompany: boolean; incorporationDate: string | null; flags: Record<string, boolean> }
 export interface EnginePerson { id: string; name: string; designation: string; dinAllottedOn: string | null; kycLastFiledFy: number | null; ceasedOn: string | null }
@@ -17,31 +21,17 @@ export interface EngineInput {
   rules: RuleDef[];
   fy: number;
 }
-export interface Generated {
-  ruleCode: string; form: string; title: string; fy: number;
-  key: string; periodLabel: string; personId: string | null;
-  dueDate: string; provisional: boolean;
-}
 
 export const isDirector = (designation: string) => designation.includes('DIRECTOR');
 
 /** Why a rule does or doesn't apply to this client in this FY (also used to explain it on screen). */
 export function applies(rule: RuleDef, input: Omit<EngineInput, 'rules' | 'people' | 'year'>): boolean {
   const { client, fy } = input;
-  const a = rule.applies ?? {};
-  if (rule.active === false) return false;
-  if (a.types?.length && !a.types.includes(client.companyType)) return false;
-  if (a.small !== undefined && a.small !== client.smallCompany) return false;
-  if (a.flags?.some((f) => !client.flags?.[f])) return false;
-  if (a.notFlags?.some((f) => client.flags?.[f])) return false;
-  for (const c of a.conditions ?? []) {
-    if (c === 'FIRST_FY' && firstFy(client.incorporationDate) !== fy) return false;
-    if (c === 'AUDITOR_TERM_ENDS' && input.auditorTermToFy !== fy) return false;
-  }
-  return true;
+  return ruleApplies(rule, { type: client.companyType, flags: client.flags }, {
+    extra: (a) => a.small === undefined || a.small === client.smallCompany,
+    condition: (c) => (c === 'FIRST_FY' ? firstFy(client.incorporationDate) === fy : c === 'AUDITOR_TERM_ENDS' ? input.auditorTermToFy === fy : false),
+  });
 }
-
-const inForce = (rule: RuleDef, due: string) => (!rule.effectiveFrom || due >= rule.effectiveFrom) && (!rule.effectiveTo || due <= rule.effectiveTo);
 
 /** Everything the client must do for one financial year. */
 export function obligationsFor(input: EngineInput): Generated[] {
@@ -93,7 +83,7 @@ export function obligationsFor(input: EngineInput): Generated[] {
       case 'AFTER_EVENT': break; // recorded by hand or from a meeting, see eventObligation()
     }
   }
-  return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return out.sort(byDueDate);
 }
 
 /**
@@ -111,16 +101,5 @@ export function nextKycFy(p: Pick<EnginePerson, 'dinAllottedOn' | 'kycLastFiledF
 /** An obligation started by an event (appointment, allotment, charge…). */
 export function eventObligation(rule: RuleDef, eventDate: string, label: string, personId: string | null = null): Generated {
   if (rule.due.kind !== 'AFTER_EVENT') throw new Error(`${rule.code} is not an event rule`);
-  const dueDate = addDays(eventDate, rule.due.days);
-  return {
-    ruleCode: rule.code, form: rule.form, title: rule.title, fy: fyOf(eventDate),
-    key: `${rule.code}:${eventDate}:${personId ?? label}`.slice(0, 200), periodLabel: label, personId, dueDate, provisional: false,
-  };
-}
-
-/** Estimated additional fee for filing late (only when the rule gives a per-day amount). */
-export function lateFeeEstimate(fee: LateFee | null | undefined, dueDate: string, onDate: string): number | null {
-  if (!fee || fee.kind !== 'PER_DAY') return null;
-  const days = daysBetween(dueDate, onDate);
-  return days > 0 ? days * fee.amount : 0;
+  return kitEventObligation(rule, rule.due.days, eventDate, label, fyOf, personId);
 }
