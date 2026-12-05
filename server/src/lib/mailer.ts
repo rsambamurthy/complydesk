@@ -11,7 +11,7 @@ const cfg = () => ({
   host: clean(process.env.SMTP_HOST), port: Number(clean(process.env.SMTP_PORT) ?? 465), user: clean(process.env.SMTP_USER), pass: process.env.SMTP_PASS?.replace(/\s+/g, '') || undefined,
   from: process.env.MAIL_FROM ?? process.env.SMTP_USER ?? 'ComplyDesk <no-reply@integratatech.ai>',
 });
-let transport: nodemailer.Transporter | null = null;
+let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
 
 export const mailConfigured = () => { const c = cfg(); return !!(c.host && c.user && c.pass); };
 
