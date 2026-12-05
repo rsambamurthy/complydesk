@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ExcelImportModal } from '../components/ExcelImport';
+import { ExcelImportModal } from '@integrata/ui';
+import { api } from '../lib/api';
 import { Alert } from '../components/ui';
 
 interface Row { row: number; sheet: string; cin: string; name: string; detail: string }
@@ -16,8 +17,8 @@ export function ImportClients() {
       <ExcelImportModal<Row>
         title="Import clients"
         intro="Download the template, fill in the three sheets (directors and shareholders are matched to clients by CIN), then check the file. Nothing is saved until you press Import."
-        templateUrl="/import/template"
-        endpoint="/import"
+        templateHref="/api/import/template"
+        send={(file, query) => { const fd = new FormData(); fd.append('file', file); return api(`/import?${query}`, { body: fd }); }}
         columns={[{ label: 'Sheet', cell: (r) => r.sheet }, { label: 'CIN', cell: (r) => <span className="mono small">{r.cin}</span> }, { label: 'Name', cell: (r) => r.name }, { label: '', cell: (r) => <span className="muted small">{r.detail}</span> }]}
         onClose={() => nav('/clients')}
         onDone={(n) => setDone(n)}

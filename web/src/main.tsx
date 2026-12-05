@@ -1,10 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
+// The Integrata UI kit first (tokens, fonts, frame, components), then ComplyDesk's own styles.
+import '@integrata/ui/styles.css';
 import './styles.css';
+import { setLocale, setProduct } from '@integrata/ui';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SessionProvider, RequireStaff } from './lib/session';
 import { Shell } from './components/Shell';
@@ -36,6 +35,9 @@ import { Settings } from './pages/admin/Settings';
 import { FormPack } from './pages/FormPack';
 import { Help } from './pages/Help';
 import { Extension } from './pages/Extension';
+
+setProduct('complydesk');
+setLocale({ locale: 'en-IN', currency: 'INR', country: 'IN' });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

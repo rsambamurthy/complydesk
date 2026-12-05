@@ -187,7 +187,7 @@ function FilingModal({ o, meta, onClose, onSaved }: { o: Obligation; meta?: Meta
           {data.moves.filter((m) => m.blocked).map((m) => <span key={m.action} className="muted small">{m.label}: {m.blocked}</span>)}
           {data.moves.filter((m) => m.override && pending?.action !== m.action).map((m) => <span key={`o${m.action}`} className="warn-text small">The pre-filing check has {m.override} {m.override === 1 ? 'issue' : 'issues'} to fix — you can still {m.action === 'filed' ? 'file' : 'approve'}, giving a reason.</span>)}
           {pending && (
-            <div className="card pad stack" style={{ gap: 8, background: 'var(--surface-2, #f6f7fb)' }}>
+            <div className="card pad stack" style={{ gap: 8, background: 'var(--ig-soft)' }}>
               <strong className="small">{pending.label}</strong>
               {pending.needsFiling && docs?.enabled && meta && <span className="small">Have the challan? <a href="#" onClick={(e) => { e.preventDefault(); setChallan(true); }}>Read the SRN and date from it</a></span>}
               {pending.needsFiling && <div className="field-grid">
@@ -233,7 +233,7 @@ function FilingModal({ o, meta, onClose, onSaved }: { o: Obligation; meta?: Meta
       <h4 style={{ margin: '16px 0 6px' }}>History</h4>
       {data.history.length === 0 ? <p className="muted small">Nothing yet.</p> : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="small">
-          {data.history.map((h) => <li key={h.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--border, #eee)' }}>
+          {data.history.map((h) => <li key={h.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--ig-line)' }}>
             <span className="muted nowrap">{fmtDateTime(h.at)}</span> · <strong>{ACTION_WORD[h.action] ?? h.action}</strong> by {h.userName ?? '—'}{h.note && <span> — “{h.note}”</span>}
           </li>)}
         </ul>

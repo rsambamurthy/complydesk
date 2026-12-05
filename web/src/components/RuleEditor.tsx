@@ -7,7 +7,7 @@ import { api, ApiError } from '../lib/api';
 import { useLoad } from '../lib/hooks';
 import { fmtDateTime } from '../lib/format';
 import { Alert, Modal, Spinner } from './ui';
-import { TabStrip } from './TabStrip';
+import { TabStrip } from '@integrata/ui';
 
 export interface FixedDate { month: number; day: number; yearOffset: number }
 export interface Rule {

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { HelpAssistant, useHelpIndex } from './HelpAssistant';
 import { api } from '../lib/api';
-import { AppFrame, type FrameEntry, type FrameGroup, type FrameLink } from './AppFrame';
-import { NavIcon } from './NavIcon';
+import { AppFrame, type FrameEntry, type FrameGroup, type FrameLink } from '@integrata/ui';
+import { NavIcon } from '@integrata/ui';
 import { PoweredBy, PRODUCT } from './Brand';
 import { useSession } from '../lib/session';
 

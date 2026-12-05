@@ -88,7 +88,7 @@ export function MeetingDetail() {
           {!x.heldOn && items.some((i) => i.filings.length) && <p className="muted small pad" style={{ paddingBlock: 0 }}>Filings shown under an item go on the calendar, dated the meeting day, once the meeting is recorded as held and the item is passed.</p>}
           <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {items.map((i, n) => (
-              <li key={i.id} style={{ padding: '12px 16px', borderTop: '1px solid var(--border, #e5e7eb)' }}>
+              <li key={i.id} style={{ padding: '12px 16px', borderTop: '1px solid var(--ig-line)' }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <strong style={{ minWidth: 22 }}>{n + 1}.</strong>
                   <div style={{ flex: 1 }}>

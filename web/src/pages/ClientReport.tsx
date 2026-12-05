@@ -46,7 +46,7 @@ export function ClientReport() {
   const [label, tone] = STATUS[r.status];
   return (
     <div className="rep">
-      <style>{'html, body { background: #fff } @page { size: A4; margin: 14mm } @media print { .no-print { display: none !important } }'}</style>
+      <style>{'html, body { background: var(--ig-card) } @page { size: A4; margin: 14mm } @media print { .no-print { display: none !important } }'}</style>
       <div className="no-print rep-actions">
         <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>Print / save as PDF</button>
         {staff && can('compliance.work') && (

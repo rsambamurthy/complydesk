@@ -11,7 +11,7 @@ import { Alert, Empty, Spinner } from '../components/ui';
 import { RecordModal, type FieldDef } from '../components/RecordForm';
 import { auditorFields, clientFields, clientToForm, formToClient, personFields, shareholderFields } from '../components/ClientForms';
 import { EventModal, ObligationTable } from '../components/Obligations';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { useSession } from '../lib/session';
 import { ClientUsers } from '../components/ClientUsers';
 import { ClientMeetings } from './Meetings';

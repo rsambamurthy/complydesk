@@ -78,7 +78,7 @@ export function ReadDocument({ kinds, clientId, obligationId, existing, meta, ti
         </div>
       ) : (
         <div className="stack" style={{ gap: 12 }}>
-          <p className="muted small" style={{ margin: 0 }}>Read from <strong>{read.fileName}</strong>. Values to check are <span className="field-check" style={{ background: '#fffbeb', border: '1px solid #e0a100', borderRadius: 4, padding: '0 4px' }}>highlighted</span>.</p>
+          <p className="muted small" style={{ margin: 0 }}>Read from <strong>{read.fileName}</strong>. Values to check are <span className="field-check" style={{ background: 'var(--ig-warning-bg)', border: '1px solid var(--ig-warning)', borderRadius: 4, padding: '0 4px' }}>highlighted</span>.</p>
           {read.values.portal && <p className="small" style={{ margin: 0 }}>On MCA: status <strong>{read.values.portal.status ?? '—'}</strong> · last AGM {fmtDate(read.values.portal.lastAgm)} · balance sheet {fmtDate(read.values.portal.balanceSheetDate)} · {read.values.portal.charges.length} charge{read.values.portal.charges.length === 1 ? '' : 's'} listed</p>}
           {read.warnings.map((w) => <Alert key={w} kind="warning">{w}</Alert>)}
           {(read.docType === 'MCA_MASTER' || read.docType === 'INCORPORATION') && <CompanyReview read={read} existing={existing} meta={meta} onDone={done} onCancel={onClose} />}

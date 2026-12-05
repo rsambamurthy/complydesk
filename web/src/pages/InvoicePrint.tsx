@@ -17,7 +17,7 @@ export function InvoicePrint({ source = (id: string) => `/billing/invoices/${id}
   const rate = Number(i.gstRate);
   return (
     <div className="inv-print">
-      <style>{'html, body { background: #fff } @page { size: A4; margin: 14mm } @media print { .no-print { display: none } }'}</style>
+      <style>{'html, body { background: var(--ig-card) } @page { size: A4; margin: 14mm } @media print { .no-print { display: none } }'}</style>
       <div className="no-print" style={{ textAlign: 'right', marginBottom: 12 }}><button className="btn btn-primary btn-sm" onClick={() => window.print()}>Print / save as PDF</button></div>
       {i.status === 'DRAFT' && <div className="inv-watermark">DRAFT</div>}
       {i.status === 'CANCELLED' && <div className="inv-watermark">CANCELLED</div>}

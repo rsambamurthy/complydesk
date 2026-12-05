@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.0",
+    "@integrata/ui": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/b6ae58222e157f25203363560c612f788dc3350b",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.4"

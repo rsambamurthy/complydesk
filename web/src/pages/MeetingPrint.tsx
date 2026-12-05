@@ -15,8 +15,8 @@ export function MeetingPrint() {
   const board = x.type === 'BOARD';
   const where = x.mode === 'VIDEO' ? 'through video conferencing' : `at ${x.venue ?? client.registeredOffice ?? '___'}${x.mode === 'HYBRID' ? ' (also through video conferencing)' : ''}`;
   return (
-    <div className="print-page" style={{ maxWidth: 760, margin: '24px auto', padding: '0 24px', fontFamily: 'Georgia, "Times New Roman", serif', lineHeight: 1.6, color: '#111' }}>
-      <style>{'body { background: #fff } @media print { .no-print { display: none } } .print-page h1, .print-page h2 { font-family: inherit }'}</style>
+    <div className="print-page" style={{ maxWidth: 760, margin: '24px auto', padding: '0 24px', fontFamily: 'Georgia, "Times New Roman", serif', lineHeight: 1.6, color: 'var(--ig-ink)' }}>
+      <style>{'body { background: var(--ig-card) } @media print { .no-print { display: none } } .print-page h1, .print-page h2 { font-family: inherit }'}</style>
       <div className="no-print" style={{ textAlign: 'right', marginBottom: 12 }}><button className="btn btn-primary btn-sm" onClick={() => window.print()}>Print / save as PDF</button></div>
       <div style={{ textAlign: 'center' }}>
         <h2 style={{ margin: 0 }}>{client.name.toUpperCase()}</h2>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLoad } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { BillingTiles, FeeTable, FirmBillingForm, InvoiceTable, UnbilledWork, type Summary } from '../components/Billing';
 
 const TABS = [['unbilled', 'To be billed'], ['invoices', 'Invoices'], ['fees', 'Fees'], ['firm', 'Firm details']] as const;

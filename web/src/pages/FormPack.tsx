@@ -69,7 +69,7 @@ export function FormPack() {
       <section className="card pad" style={{ marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <strong>{p.progress.filled} of {p.progress.total} fields ready</strong>
-          <div style={{ flex: 1, minWidth: 200, height: 8, background: '#e6e9f0', borderRadius: 4 }}><div style={{ width: `${pct}%`, height: 8, borderRadius: 4, background: pct === 100 ? '#1a7f43' : '#2f6fde' }} /></div>
+          <div style={{ flex: 1, minWidth: 200, height: 8, background: 'var(--ig-line)', borderRadius: 4 }}><div style={{ width: `${pct}%`, height: 8, borderRadius: 4, background: pct === 100 ? 'var(--ig-success)' : 'var(--ig-focus)' }} /></div>
           {p.progress.missing.length > 0 && <span className="small overdue">{p.progress.missing.length} still empty</span>}
         </div>
         <p className="muted small" style={{ margin: '8px 0 0' }}>Open the form on the MCA V3 portal, enter the CIN (it pre-fills the registration details), then copy the values below in order. Values typed here are kept: client-profile ones are reused every year.{p.note && <> {p.note}</>}</p>
@@ -84,7 +84,7 @@ export function FormPack() {
               const v = edits[f.key] ?? f.value ?? '';
               const set = (x: string) => setEdits({ ...edits, [f.key]: x });
               return (
-                <tr key={f.key} style={f.missing && !(f.key in edits && edits[f.key]) ? { background: '#fff6f5' } : undefined}>
+                <tr key={f.key} style={f.missing && !(f.key in edits && edits[f.key]) ? { background: 'var(--ig-error-bg)' } : undefined}>
                   <td style={{ width: '38%' }}><strong className="small">{f.label}</strong>{f.optional && <span className="muted small"> (optional)</span>}{f.help && <span className="muted small block">{f.help}</span>}</td>
                   <td>
                     {f.input && editable ? (

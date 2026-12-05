@@ -28,7 +28,7 @@ export function Attachments({ entity, entityId, canAdd, canRemove, compact, onCh
       {(error || err) && <Alert kind="error">{error ?? err}</Alert>}
       {data && data.length > 0 && (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{data.map((f) => (
-          <li key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border, #eee)' }}>
+          <li key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--ig-line)' }}>
             <span aria-hidden>📄</span>
             <a href={`/api/files/${f.id}`} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.fileName}</a>
             <span className="muted small nowrap">{fmtSize(f.size)}{!compact && ` · ${f.uploadedByName ?? ''} · ${fmtDateTime(f.createdAt)}`}</span>

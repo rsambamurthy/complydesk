@@ -67,7 +67,7 @@ export function ClientPicker({ value, onChange, placeholder = 'Type a company na
         <ul role="listbox" className="card" style={{ position: 'absolute', zIndex: 20, insetInline: 0, marginTop: 4, maxHeight: 260, overflowY: 'auto', listStyle: 'none', padding: 4, boxShadow: '0 8px 24px rgba(0,0,0,.12)' }}>
           {results.length === 0 ? <li className="muted small" style={{ padding: 8 }}>{q ? 'No company matches.' : 'Start typing to search.'}</li> : results.map((o, i) => (
             <li key={o.id} role="option" aria-selected={value.includes(o.id)} onMouseDown={(e) => { e.preventDefault(); toggle(o); }} onMouseEnter={() => setActive(i)}
-              style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: i === active ? 'var(--surface-2, #f1f3f8)' : undefined, display: "flex", gap: 10, alignItems: "center", justifyContent: "flex-start", textAlign: "start" }}>
+              style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: i === active ? 'var(--ig-line-2)' : undefined, display: "flex", gap: 10, alignItems: "center", justifyContent: "flex-start", textAlign: "start" }}>
               <input type="checkbox" readOnly checked={value.includes(o.id)} tabIndex={-1} style={{ width: 16, height: 16, flex: "none", margin: 0 }} />
               <span>{o.name}<span className="muted small block mono">{o.cin}</span></span>
             </li>

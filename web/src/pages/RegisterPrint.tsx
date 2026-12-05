@@ -11,7 +11,7 @@ export function RegisterPrint() {
   if (!d) return <Spinner />;
   return (
     <div className="reg-print">
-      <style>{'body { background: #fff } @page { size: A4 landscape; margin: 12mm } @media print { .no-print { display: none } }'}</style>
+      <style>{'body { background: var(--ig-card) } @page { size: A4 landscape; margin: 12mm } @media print { .no-print { display: none } }'}</style>
       <div className="no-print" style={{ textAlign: 'right', marginBottom: 12 }}><button className="btn btn-primary btn-sm" onClick={() => window.print()}>Print / save as PDF</button></div>
       <div style={{ textAlign: 'center', marginBottom: 12 }}>
         {d.form && <div style={{ fontSize: 13 }}>Form No. {d.form}</div>}

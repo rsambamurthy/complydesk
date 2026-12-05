@@ -72,7 +72,8 @@ export function Subscription() {
       const Razorpay = await loadCheckout();
       new Razorpay({
         key: c.key, order_id: c.orderId, amount: c.amount, currency: c.currency, name: 'ComplyDesk', description: c.description, prefill: c.prefill,
-        notes: { firm: c.firm }, theme: { color: '#5b2a86' },
+        notes: { firm: c.firm }, // Razorpay needs a hex colour: the ComplyDesk accent token's value.
+        theme: { color: getComputedStyle(document.documentElement).getPropertyValue('--ig-accent').trim() || '#0f766e' },
         handler: (r: any) => confirm({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature })
           .catch((e) => setMsg({ kind: 'error', text: e.message })),
         modal: { ondismiss: () => setMsg({ kind: 'info', text: 'Payment window closed — nothing was charged.' }) },

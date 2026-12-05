@@ -13,7 +13,7 @@ interface Review {
   records: Finding[]; aiEnabled: boolean; checkable: { id: string; fileName: string }[];
   latest: { fileName: string | null; findings: Finding[]; userName: string | null; createdAt: string } | null;
 }
-const ICON = { error: ['✕', '#b42318'], warn: ['!', '#a15c00'], ok: ['✓', '#1a7f43'] } as const;
+const ICON = { error: ['✕', 'var(--ig-error)'], warn: ['!', 'var(--ig-warning)'], ok: ['✓', 'var(--ig-success)'] } as const;
 
 function List({ items, showOk }: { items: Finding[]; showOk: boolean }) {
   const order = { error: 0, warn: 1, ok: 2 };
@@ -22,7 +22,7 @@ function List({ items, showOk }: { items: Finding[]; showOk: boolean }) {
     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="small">
       {shown.map((f, i) => (
         <li key={i} style={{ display: 'flex', gap: 8, padding: '3px 0' }}>
-          <span aria-label={f.level} style={{ flex: 'none', width: 18, height: 18, borderRadius: 9, background: ICON[f.level][1], color: '#fff', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{ICON[f.level][0]}</span>
+          <span aria-label={f.level} style={{ flex: 'none', width: 18, height: 18, borderRadius: 9, background: ICON[f.level][1], color: 'var(--ig-card)', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{ICON[f.level][0]}</span>
           <span>{f.text}</span>
         </li>
       ))}
@@ -30,7 +30,7 @@ function List({ items, showOk }: { items: Finding[]; showOk: boolean }) {
   );
 }
 const counts = (f: Finding[]) => ({ e: f.filter((x) => x.level === 'error').length, w: f.filter((x) => x.level === 'warn').length, o: f.filter((x) => x.level === 'ok').length });
-const Summary = ({ f }: { f: Finding[] }) => { const c = counts(f); return <>{c.e > 0 && <span className="overdue">{c.e} to fix</span>}{c.e > 0 && c.w > 0 && ' · '}{c.w > 0 && <span className="warn-text">{c.w} to look at</span>}{!c.e && !c.w && <span style={{ color: '#1a7f43' }}>all clear</span>}</>; };
+const Summary = ({ f }: { f: Finding[] }) => { const c = counts(f); return <>{c.e > 0 && <span className="overdue">{c.e} to fix</span>}{c.e > 0 && c.w > 0 && ' · '}{c.w > 0 && <span className="warn-text">{c.w} to look at</span>}{!c.e && !c.w && <span style={{ color: 'var(--ig-success)' }}>all clear</span>}</>; };
 
 export function ReviewCheck({ obligationId, open: startOpen }: { obligationId: string; open: boolean }) {
   const { data, error, reload } = useLoad<Review>(`/obligations/${obligationId}/review`);
@@ -49,7 +49,7 @@ export function ReviewCheck({ obligationId, open: startOpen }: { obligationId: s
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
   return (
-    <div className="card pad" style={{ marginBottom: 12, background: 'var(--surface-2, #f6f7fb)' }}>
+    <div className="card pad" style={{ marginBottom: 12, background: 'var(--ig-soft)' }}>
       <button type="button" onClick={() => setOpen(!open)} style={{ all: 'unset', cursor: 'pointer', display: 'flex', width: '100%', alignItems: 'center', gap: 8 }}>
         <strong>Pre-filing check</strong><span className="small"><Summary f={all} /></span><span className="grow" /><span className="muted small">{open ? 'Hide' : 'Show'}</span>
       </button>
