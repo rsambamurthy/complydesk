@@ -7,7 +7,7 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema, HttpError, notFound } from '../lib/core.js';
+import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import { FLAGS, COMPANY_TYPES } from '../lib/validators.js';
 import { CATALOGUE } from '../compliance/catalogue.js';
 import { syncTenant } from '../compliance/sync.js';
@@ -87,7 +87,7 @@ const inCatalogue = (code: string) => CATALOGUE.find((r) => r.code === code);
 /** Re-sync every workspace after an Integrata change (in the background: it can take a while). */
 function syncAllLater() {
   db.select({ id: tenants.id }).from(tenants).then(async (ts) => { for (const t of ts) await syncTenant(t.id); })
-    .catch((e) => console.error('re-sync after rule change failed:', e));
+    .catch((e) => logger.error({ err: e }, 're-sync after rule change failed'));
 }
 
 // ---- Integrata (platform) -------------------------------------------------------------------------------

@@ -4,7 +4,7 @@
  * emailed to the client: on request, or on the 1st of every month when the firm switches it on.
  */
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { db, schema, HttpError } from '../lib/core.js';
+import { db, schema, HttpError, logger } from '../lib/core.js';
 import { settingsOf } from '../lib/settings.js';
 import { appUrl, sendMail } from '../lib/mailer.js';
 import { addDays, fyLabel, fyOf, todayIst } from '../compliance/dates.js';
@@ -127,9 +127,9 @@ export async function runMonthlyReports(today = todayIst()) {
     const cs = await db.select({ id: schema.clients.id }).from(schema.clients).where(and(eq(schema.clients.tenantId, t.id), eq(schema.clients.status, 'ACTIVE')));
     for (const c of cs) {
       try { if ((await recipientsFor(t, c.id)).length && (await sendReport(t, c.id, { period })).sent) sent++; }
-      catch (e) { console.error(`monthly report ${t.slug}/${c.id} failed:`, (e as Error).message); }
+      catch (e) { logger.error({ err: (e as Error).message }, `monthly report ${t.slug}/${c.id} failed`); }
     }
   }
-  console.log(`monthly client reports ${period}: ${sent}`);
+  logger.info(`monthly client reports ${period}: ${sent}`);
   return sent;
 }

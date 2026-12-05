@@ -1,3 +1,4 @@
+import { logger } from './core.js';
 /**
  * Outgoing email over SMTP (Integrata's Zoho Mail). Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM.
  * Without them, emails are written to the log instead (local development).
@@ -16,7 +17,7 @@ export const mailConfigured = () => { const c = cfg(); return !!(c.host && c.use
 
 export async function sendMail(to: string, subject: string, text: string, html?: string) {
   const c = cfg();
-  if (!mailConfigured()) { console.log(`[mail not configured] to=${to} subject="${subject}"\n${text}`); return; }
+  if (!mailConfigured()) { logger.info(`[mail not configured] to=${to} subject="${subject}"\n${text}`); return; }
   transport ??= nodemailer.createTransport({ host: c.host, port: c.port, secure: c.port === 465, auth: { user: c.user, pass: c.pass } });
   // Zoho (like most providers) only sends "from" the mailbox that signed in ("550 Sender is not allowed to relay").
   // So the address is always SMTP_USER; MAIL_FROM supplies the display name, and a different MAIL_FROM address becomes Reply-To.

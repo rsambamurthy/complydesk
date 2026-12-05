@@ -4,7 +4,7 @@
  */
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema, HttpError, notFound } from '../lib/core.js';
+import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import { aiMode, callTool } from '../lib/ai.js';
 import { appUrl, sendMail } from '../lib/mailer.js';
 import { FLAGS } from '../lib/validators.js';
@@ -19,7 +19,7 @@ const CODES = new Set(CATALOGUE.map((r) => r.code));
 export const updateInput = z.object({
   title: z.string().trim().min(5, 'Give it a headline').max(200), source: z.string().trim().max(200).nullish(), url: z.string().trim().url('Enter a link').nullish().or(z.literal('')).transform((v) => v || null),
   issuedOn: dateStr, effectiveFrom: dateStr, summary: z.string().trim().min(20, 'Write a summary').max(4000), actions: z.string().trim().max(4000).nullish(),
-  applies: z.object({ all: z.boolean().optional(), types: z.array(z.enum(['PRIVATE', 'OPC'])).optional(), small: z.boolean().nullish().transform((v) => v ?? undefined), flags: z.array(z.enum(Object.keys(FLAGS) as [string, ...string[]])).optional() }).default({}),
+  applies: z.object({ all: z.boolean().optional(), types: z.array(z.enum(['PRIVATE', 'OPC'])).optional(), small: z.boolean().nullish().transform((v) => v ?? undefined).optional(), flags: z.array(z.enum(Object.keys(FLAGS) as [string, ...string[]])).optional() }).default({}),
   forms: z.array(z.string()).max(20).default([]).transform((f) => f.filter((x) => CODES.has(x))),
   impact: z.enum(['HIGH', 'MEDIUM', 'LOW']).default('MEDIUM'),
 });
@@ -70,7 +70,7 @@ export async function publishUpdate(id: string) {
       const text = [`Hello ${a.name},`, '', `A regulatory update affects ${hit.length} of your clients:`, '', u.title, '', u.summary, '',
         ...(u.actions ? ['What to do:', ...u.actions.split('\n').map((l) => `  • ${l}`), ''] : []),
         `Affected: ${hit.slice(0, 10).map((x) => x.name).join(', ')}${hit.length > 10 ? ` and ${hit.length - 10} more` : ''}`, '', `Open in ComplyDesk: ${appUrl('/regulatory')}`, '', '— ComplyDesk by Integrata'].join('\n');
-      try { await sendMail(a.email, `Regulatory update: ${u.title}`, text); emailed++; } catch (e) { console.error('reg update email failed', (e as Error).message); }
+      try { await sendMail(a.email, `Regulatory update: ${u.title}`, text); emailed++; } catch (e) { logger.error({ err: (e as Error).message }, 'reg update email failed'); }
     }
   }
   return { update: u, emailed };

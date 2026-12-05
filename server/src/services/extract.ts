@@ -6,10 +6,10 @@
 import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { db, schema, HttpError, notFound } from '../lib/core.js';
+import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import type { StaffCtx } from '../auth/session.js';
 import { storage } from '../lib/storage.js';
-import { auditorInput, clientInput, personInput, shareholderInput, fieldErrors } from '../lib/validators.js';
+import { auditorInput, clientInput, clientShape, personInput, personShape, shareholderInput, fieldErrors } from '../lib/validators.js';
 import { DOC_TYPES, type DocType } from '../extract/doctypes.js';
 import { normalise, nameMatch, type Context } from '../extract/normalise.js';
 import { READABLE, readDocument, readCertificate, readerName } from '../extract/reader.js';
@@ -70,7 +70,7 @@ export async function readUpload(staff: StaffCtx, input: { docType: DocType; fil
     await db.update(x).set({ result: read as any, model: out.model, inputTokens: out.inputTokens ?? null, outputTokens: out.outputTokens ?? null }).where(eq(x.id, row.id));
     return { id: row.id, docType: input.docType, fileName, ...read };
   } catch (e: any) {
-    console.error('document read failed', e?.message ?? e);
+    logger.error({ err: e?.message ?? e }, 'document read failed');
     await db.update(x).set({ status: 'FAILED', error: String(e?.message ?? e).slice(0, 500) }).where(eq(x.id, row.id));
     throw new HttpError(502, 'Couldn’t read this document. Try a clearer copy, or type the details in.');
   }
@@ -148,7 +148,7 @@ export async function applyRead(staff: StaffCtx, id: string, body: Record<string
     case 'INCORPORATION': {
       const directors = rows(body.directors).map((d, i) => check(personInput, d, `directors.${i}`, errs));
       if (clientId) {
-        const changes = check(clientInput.innerType().partial(), keep(body.client ?? {}), 'client', errs);
+        const changes = check(clientShape.partial(), keep(body.client ?? {}), 'client', errs);
         fail(errs);
         if (changes && Object.keys(changes).length) await updateClient(tenantId, clientId, changes);
         const added = await addPeople(tenantId, clientId, directors as any);
@@ -187,7 +187,7 @@ export async function applyRead(staff: StaffCtx, id: string, body: Record<string
     case 'FINANCIALS': {
       if (!clientId) throw new HttpError(400, 'Which client is this for?');
       const c = await getClient(tenantId, clientId);
-      const changes = check(clientInput.innerType().partial(), keep({ paidUpCapital: body.paidUpCapital, smallCompany: typeof body.smallCompany === 'boolean' ? body.smallCompany : undefined, flags: body.flags ? { ...c.flags, ...body.flags } : undefined }), 'client', errs);
+      const changes = check(clientShape.partial(), keep({ paidUpCapital: body.paidUpCapital, smallCompany: typeof body.smallCompany === 'boolean' ? body.smallCompany : undefined, flags: body.flags ? { ...c.flags, ...body.flags } : undefined }), 'client', errs);
       fail(errs);
       if (Object.keys(changes!).length) await updateClient(tenantId, clientId, changes!);
       await attachTo(staff, row, 'client', clientId, clientId, 'APPLIED');

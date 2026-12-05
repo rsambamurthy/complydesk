@@ -1,3 +1,4 @@
+import { logger } from './core.js';
 /**
  * WhatsApp via Meta's WhatsApp Cloud API: approved template messages only (needed outside a 24-hour chat window).
  * Set WHATSAPP_TOKEN (permanent system-user token), WHATSAPP_PHONE_ID (business phone number ID) and, if needed,
@@ -32,7 +33,7 @@ export const waParam = (s: string) => String(s ?? '').replace(/\s+/g, ' ').trim(
 
 export async function sendTemplate(to: string, key: TemplateKey, params: string[]): Promise<{ status: 'SENT' | 'LOGGED'; id?: string }> {
   const template = templateName(key);
-  if (!whatsappConfigured()) { console.log(`[whatsapp not configured] to=${to} template=${template} params=${JSON.stringify(params)}`); return { status: 'LOGGED' }; }
+  if (!whatsappConfigured()) { logger.info(`[whatsapp not configured] to=${to} template=${template} params=${JSON.stringify(params)}`); return { status: 'LOGGED' }; }
   const v = process.env.WHATSAPP_API_VERSION || 'v26.0';
   const r = await fetch(`https://graph.facebook.com/${v}/${process.env.WHATSAPP_PHONE_ID}/messages`, {
     method: 'POST',

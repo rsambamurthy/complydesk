@@ -4,7 +4,7 @@
  */
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema, HttpError, randomToken, sha256 } from '../lib/core.js';
+import { db, schema, HttpError, randomToken, sha256, logger } from '../lib/core.js';
 import { createWorkspace } from './tenants.js';
 import { sendMail, appUrl } from '../lib/mailer.js';
 import type { Tenant } from '../db/schema.js';
@@ -69,7 +69,7 @@ export const signupInput = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email'),
   mobile: z.string().trim().regex(/^(\+91)?[6-9]\d{9}$/, 'A 10-digit Indian mobile number'),
   password: z.string().min(10, 'At least 10 characters'),
-  accept: z.literal(true, { errorMap: () => ({ message: 'Please accept the terms' }) }),
+  accept: z.literal(true, { error: 'Please accept the terms' }),
 });
 
 export const slugFrom = (name: string) => name.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/^[^a-z]+/, '') || 'firm';
@@ -94,7 +94,7 @@ export async function signUp(input: z.output<typeof signupInput>) {
   // A self sign-up must confirm its email (workspaces and users created by an admin count as confirmed).
   await db.update(users).set({ mobile: input.mobile, emailVerifiedAt: null }).where(eq(users.id, admin.id));
   await event(t.id, 'signup', input.email, { status, requireApproval: settings.requireApproval });
-  await sendVerification(admin.id, admin.email, admin.name, t).catch((e) => console.error('verification mail failed:', e.message));
+  await sendVerification(admin.id, admin.email, admin.name, t).catch((e) => logger.error({ err: e.message }, 'verification mail failed'));
   if (settings.requireApproval) await notifyPlatform(`New sign-up awaiting approval: ${t.name}`, `${t.name} (${t.slug}), ${input.city}\n${input.adminName} · ${input.email} · ${input.mobile}\nApprove it in the platform console: ${appUrl('/platform')}`);
   return t;
 }
@@ -166,7 +166,7 @@ export async function applyTenantAction(id: string, a: z.output<typeof tenantAct
   await event(id, a.action, by, a);
   if (a.action === 'approve' && t.contactEmail) {
     await sendMail(t.contactEmail, 'Your ComplyDesk workspace is open',
-      `Your workspace for ${t.name} is approved. Your ${settings.trialDays}-day free trial starts today.\n\nSign in: ${appUrl('/login')}\nWorkspace code: ${t.slug}\n\n— Integrata`).catch((e) => console.error('approval mail failed:', e.message));
+      `Your workspace for ${t.name} is approved. Your ${settings.trialDays}-day free trial starts today.\n\nSign in: ${appUrl('/login')}\nWorkspace code: ${t.slug}\n\n— Integrata`).catch((e) => logger.error({ err: e.message }, 'approval mail failed'));
   }
   return next;
 }
@@ -176,6 +176,6 @@ export async function platformEventsList() {
 }
 
 async function notifyPlatform(subject: string, body: string) {
-  for (const to of (process.env.PLATFORM_ADMINS ?? '').split(',').map((s) => s.trim()).filter(Boolean)) await sendMail(to, subject, body).catch((e) => console.error('platform mail failed:', e.message));
+  for (const to of (process.env.PLATFORM_ADMINS ?? '').split(',').map((s) => s.trim()).filter(Boolean)) await sendMail(to, subject, body).catch((e) => logger.error({ err: e.message }, 'platform mail failed'));
 }
 

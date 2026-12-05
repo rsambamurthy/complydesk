@@ -1,10 +1,10 @@
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express from 'express';
 import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import { csrfGuard, errorHandler, healthHandler, noStore, securityHeaders } from '@integrata/server-kit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
-import { HttpError, env } from './lib/core.js';
+import { HttpError, env, logger, pool } from './lib/core.js';
 import { requireStaff, requireWritable } from './auth/session.js';
 import { platformRouter } from './routes/platform.js';
 import { meetingsRouter } from './routes/meetings.js';
@@ -27,18 +27,19 @@ import { subscriptionRouter, razorpayWebhook } from './routes/subscription.js';
 export function createApp() {
   const app = express();
   app.set('trust proxy', true);
-  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(securityHeaders({ extra: {
+    // Razorpay Checkout (Plan & payment) loads its script and opens its own frame.
+    'script-src': ['https://checkout.razorpay.com'], 'frame-src': ['https://api.razorpay.com', 'https://checkout.razorpay.com'],
+    'connect-src': ['https://lumberjack.razorpay.com', 'https://api.razorpay.com'],
+  } }));
   // Razorpay calls this server-to-server: raw body for the signature, before the JSON parser and the CSRF check.
   app.post('/api/razorpay/webhook', ...razorpayWebhook);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
-  // CSRF: every state-changing API call must come from our own page (fetch sets this header; forms can't).
-  app.use('/api', (req, _res, next) => {
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('X-Requested-With') !== 'fetch') return next(new HttpError(403, 'Bad request origin'));
-    next();
-  });
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/health', healthHandler({ check: () => pool.query('SELECT 1') }));
+  // No caching of API answers; CSRF: every write must come from our own page (fetch sets X-Requested-With; forms can't).
+  app.use('/api', noStore, csrfGuard());
   app.use('/api/auth', authRouter);
   app.use('/api/platform/reg-updates', requireStaff, platformRegRouter);
   app.use('/api/platform', requireStaff, platformRouter);
@@ -81,11 +82,6 @@ export function createApp() {
     app.get('*', (_req, res) => res.sendFile(path.join(webDist, 'index.html')));
   }
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, details: err.details });
-    if (err?.code === '23505') return res.status(409).json({ error: 'This already exists' });
-    console.error(err);
-    res.status(500).json({ error: env.isProd ? 'Something went wrong' : String(err?.message ?? err) });
-  });
+  app.use(errorHandler({ logger, map: (err) => ((err as { code?: string })?.code === '23505' ? new HttpError(409, 'This already exists') : undefined) }));
   return app;
 }

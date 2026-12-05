@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
-import { db, schema } from '../lib/core.js';
+import { db, schema, logger } from '../lib/core.js';
 import { DEFAULT_ROLES } from '../lib/permissions.js';
 
 /** A new workspace with the default roles and its first administrator. */
@@ -25,7 +25,7 @@ export async function bootstrapWorkspace(env = process.env) {
   if (!slug || !email || !password) return;
   const [exists] = await db.select({ id: schema.tenants.id }).from(schema.tenants).where(eq(schema.tenants.slug, slug));
   if (exists) return;
-  if (password.length < 10) { console.error('BOOTSTRAP_ADMIN_PASSWORD must be at least 10 characters — workspace not created'); return; }
+  if (password.length < 10) { logger.error('BOOTSTRAP_ADMIN_PASSWORD must be at least 10 characters — workspace not created'); return; }
   await createWorkspace({ name: env.BOOTSTRAP_WORKSPACE_NAME?.trim() || slug, slug, admin: { name: env.BOOTSTRAP_ADMIN_NAME?.trim() || email, email, password } });
-  console.log(`Created workspace "${slug}" with admin ${email}`);
+  logger.info(`Created workspace "${slug}" with admin ${email}`);
 }

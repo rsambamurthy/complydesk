@@ -3,7 +3,7 @@
  * and compared with the records in code. Results of draft checks are kept; the latest is shown on the filing.
  */
 import { and, count, desc, eq, lt, isNotNull, notInArray } from 'drizzle-orm';
-import { db, schema, HttpError, notFound } from '../lib/core.js';
+import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import type { StaffCtx } from '../auth/session.js';
 import { storage } from '../lib/storage.js';
 import { todayIso } from '../compliance/dates.js';
@@ -69,7 +69,7 @@ export async function checkDraft(staff: StaffCtx, obligationId: string, attachme
     findings = [...read.warnings.map((w) => ({ level: 'warn' as const, text: w, source: 'draft' as const })), ...compareDraft(read.values, ctx)];
     await db.update(extractions).set({ result: read as any, model: out.model, inputTokens: out.inputTokens ?? null, outputTokens: out.outputTokens ?? null }).where(eq(extractions.id, row.id));
   } catch (e: any) {
-    console.error('draft check failed', e?.message ?? e);
+    logger.error({ err: e?.message ?? e }, 'draft check failed');
     await db.update(extractions).set({ status: 'FAILED', error: String(e?.message ?? e).slice(0, 500) }).where(eq(extractions.id, row.id));
     throw new HttpError(502, 'Couldn’t read the draft form. Try a clearer PDF of the filled-in form.');
   }

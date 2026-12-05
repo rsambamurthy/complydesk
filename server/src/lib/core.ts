@@ -3,7 +3,7 @@ import 'dotenv/config';
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import type { NextFunction, Request, Response, RequestHandler } from 'express';
+import type { Request } from 'express';
 import * as schema from '../db/schema.js';
 
 export const env = {
@@ -17,14 +17,13 @@ export const pool = new pg.Pool({ connectionString: env.databaseUrl, max: 10 });
 export const db = drizzle(pool, { schema });
 export { schema };
 
-export class HttpError extends Error {
-  constructor(public status: number, message: string, public details?: unknown) { super(message); }
-}
+// Errors, async route wrapper and logs come from the Integrata server kit.
+export { HttpError, logger } from '@integrata/server-kit';
+import { HttpError, ah } from '@integrata/server-kit';
 export const notFound = (what = 'Not found') => new HttpError(404, what);
 
-/** Wraps an async route so thrown errors reach the error handler. */
-export const h = (fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-  (req, res, next) => { fn(req, res, next).catch(next); };
+/** Wraps an async route so thrown errors reach the error handler (the kit's `ah`). */
+export const h = ah;
 
 export const randomToken = () => randomBytes(32).toString('base64url');
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');

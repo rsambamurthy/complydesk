@@ -15,7 +15,7 @@ import { getClient } from './clients.js';
 
 const { invoices: inv, invoiceLines: lines, payments: pay, fees, obligations: ob, clients } = schema;
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date');
-const optText = z.string().trim().max(2000).nullish().transform((v) => v || undefined);
+const optText = z.string().trim().max(2000).nullish().transform((v) => v || undefined).optional();
 const amount = z.union([z.number(), z.string()]).transform((v) => Number(String(v).replace(/[₹,\s]/g, ''))).refine((n) => Number.isFinite(n) && n >= 0, 'Enter an amount');
 
 // ---- Firm billing details ---------------------------------------------------------------------------------------

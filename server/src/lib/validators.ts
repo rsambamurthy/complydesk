@@ -43,7 +43,8 @@ export const FLAG_PARENT: Partial<Record<keyof typeof FLAGS, keyof typeof FLAGS>
   taxAudit: 'incomeTax', transferPricing: 'incomeTax', tdsSalary: 'tdsDeductor', tdsNonResident: 'tdsDeductor',
 };
 
-export const clientInput = z.object({
+/** Client fields without the cross-field check (for partial updates: zod 4 can't make a refined object partial). */
+export const clientShape = z.object({
   cin: z.string().trim().toUpperCase().regex(CIN_RE, 'CIN should look like U72900TN2015PTC123456'),
   name: z.string().trim().min(2, 'Enter the company name'),
   companyType: z.enum(COMPANY_TYPES),
@@ -54,15 +55,16 @@ export const clientInput = z.object({
   email: z.string().trim().email('Enter a valid email').nullish().or(z.literal('').transform(() => null)),
   authorisedCapital: money,
   paidUpCapital: money,
-  flags: z.record(z.boolean()).default({}),
+  flags: z.record(z.string(), z.boolean()).default({}),
   ownerId: optText,
-}).superRefine((c, ctx) => {
+});
+export const clientInput = clientShape.superRefine((c, ctx) => {
   // The CIN carries the company type: catch a mismatch early.
   if (c.companyType === 'OPC' && !c.cin.includes('OPC')) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'An OPC’s CIN contains “OPC”' });
   if (c.companyType === 'PRIVATE' && !c.cin.includes('PTC')) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'A private company’s CIN contains “PTC”' });
 });
 
-export const personInput = z.object({
+export const personShape = z.object({
   name: z.string().trim().min(2, 'Enter the name'),
   designation: z.enum(DESIGNATIONS),
   din: z.string().trim().nullish().transform((v) => v || null).refine((v) => !v || DIN_RE.test(v), 'DIN is 8 digits'),
@@ -74,7 +76,8 @@ export const personInput = z.object({
   dinAllottedOn: optDate,
   kycLastFiledFy: z.coerce.number().int().min(2000).max(2100).nullish().or(z.literal('').transform(() => null)),
   fatherName: optText, address: optText, dob: optDate, nationality: optText, occupation: optText, membershipNo: optText,
-}).superRefine((p, ctx) => {
+});
+export const personInput = personShape.superRefine((p, ctx) => {
   if (p.designation.includes('DIRECTOR') && !p.din) ctx.addIssue({ code: 'custom', path: ['din'], message: 'A director needs a DIN' });
 });
 

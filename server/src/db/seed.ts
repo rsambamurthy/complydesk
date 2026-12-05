@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, schema, pool } from '../lib/core.js';
+import { db, schema, pool, logger } from '../lib/core.js';
 import { migrate, seedCatalogue } from './migrate.js';
 import { createWorkspace } from '../services/tenants.js';
 import { createClient, peopleSvc, shareholdersSvc, auditorsSvc, setYear } from '../services/clients.js';
@@ -18,7 +18,7 @@ import { TAX_RULES } from '../compliance/taxCatalogue.js';
 /** Creates the demo workspace unless it exists. Run from the CLI (npm run db:seed) or on start with SEED_DEMO=true. */
 export async function seedDemo() {
 const [exists] = await db.select().from(schema.tenants).where(eq(schema.tenants.slug, 'demo'));
-if (exists) { console.log('Demo workspace already there'); return; }
+if (exists) { logger.info('Demo workspace already there'); return; }
 
 const { tenant, roles } = await createWorkspace({ name: 'Rao & Associates, Company Secretaries', slug: 'demo', admin: { name: 'Lakshmi Rao', email: 'admin@demo.in', password: 'Demo@12345' } });
 const t = tenant.id;
@@ -132,7 +132,7 @@ for (const x of await db.select().from(o).where(eq(o.tenantId, t))) {
   ]);
 }
 
-console.log('Seeded demo workspace: workspace "demo", admin@demo.in / Demo@12345');
+logger.info('Seeded demo workspace: workspace "demo", admin@demo.in / Demo@12345');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

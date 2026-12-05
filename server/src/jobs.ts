@@ -1,8 +1,12 @@
 /**
- * Nightly re-sync of every workspace's calendar: provisional dates, a new FY starting on 1 April and
- * director KYC cycles all move with the date even when nobody edits anything. Reminders (Sprint 5) go here too.
+ * Background work on pg-boss through the Integrata server kit: each job runs once across all instances, so two
+ * replicas never send the same reminder twice. Times are India time (the kit's default zone).
+ *
+ * Nightly re-sync of every workspace's calendar: provisional dates, a new FY starting on 1 April and director KYC
+ * cycles move with the date even when nobody edits anything.
  */
-import { db, schema } from './lib/core.js';
+import { createJobs } from '@integrata/server-kit';
+import { db, env, logger, schema } from './lib/core.js';
 import { syncTenant } from './compliance/sync.js';
 import { runAll as runReminders } from './services/reminders.js';
 import { purgeUnused } from './services/extract.js';
@@ -16,20 +20,23 @@ export async function nightly() {
   await purgeUnused();
 }
 
-/** Runs `fn` every day at hh:mm UTC. */
-function daily(hour: number, minute: number, name: string, fn: () => Promise<unknown>) {
-  const msToNext = () => { const n = new Date(); const t = new Date(n); t.setUTCHours(hour, minute, 0, 0); if (t <= n) t.setUTCDate(t.getUTCDate() + 1); return t.getTime() - n.getTime(); };
-  const loop = () => setTimeout(async () => { try { await fn(); } catch (e) { console.error(`${name} failed`, e); } loop(); }, msToNext());
-  loop();
-}
+/** JOBS=off runs nothing on a schedule (tests, one-off scripts). */
+export const jobs = createJobs({ databaseUrl: env.databaseUrl, enabled: process.env.JOBS !== 'off', logger });
 
-export function startJobs() {
-  daily(3, 0, 'reminder emails', () => runReminders()); // 08:30 IST, after the nightly re-sync
-  daily(4, 30, 'whatsapp reminders', () => runWhatsappReminders()); // 10:00 IST
-  daily(4, 0, 'renewal reminders', () => runRenewalReminders()); // 09:30 IST
-  daily(3, 30, 'monthly client reports', () => runMonthlyReports()); // 09:00 IST; sends only on the 1st
+// Sends are logged per day (reminder_log, message_log, client_reports), so a retry never repeats one already sent.
+const daily = { policy: 'singleton' as const, retryLimit: 2, retryDelay: 300, expireInSeconds: 1800 };
+jobs.defineJob('calendar.nightly', () => nightly(), daily);
+jobs.defineJob('reminders.email', async () => { await runReminders(); }, daily);
+jobs.defineJob('reminders.whatsapp', async () => { await runWhatsappReminders(); }, daily);
+jobs.defineJob('subscription.renewals', async () => { await runRenewalReminders(); }, daily);
+jobs.defineJob('reports.monthly', async () => { await runMonthlyReports(); }, daily); // sends only on the 1st
 
-  const msToNext = () => { const n = new Date(); const t = new Date(n); t.setUTCHours(20, 30, 0, 0); if (t <= n) t.setUTCDate(t.getUTCDate() + 1); return t.getTime() - n.getTime(); }; // 02:00 IST
-  const loop = () => setTimeout(async () => { try { await nightly(); } catch (e) { console.error('nightly sync failed', e); } loop(); }, msToNext());
-  loop();
+export async function startJobs() {
+  await jobs.start([
+    { name: 'calendar.nightly', cron: '0 2 * * *' },      // 02:00 IST
+    { name: 'reminders.email', cron: '30 8 * * *' },      // 08:30 IST, after the re-sync
+    { name: 'reports.monthly', cron: '0 9 * * *' },       // 09:00 IST
+    { name: 'subscription.renewals', cron: '30 9 * * *' },// 09:30 IST
+    { name: 'reminders.whatsapp', cron: '0 10 * * *' },   // 10:00 IST
+  ]);
 }

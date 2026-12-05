@@ -126,7 +126,7 @@ importRouter.post('/', requirePerm('clients.manage'), upload.single('file'), h(a
       const cin = String(r.data.cin ?? '').toUpperCase();
       if (!known(cin)) { errors.push({ row: r.row, message: `${s.name}: no client with CIN “${cin}”` }); continue; }
       const { cin: _c, ...rest } = r.data;
-      const p = (schemaFor as z.ZodTypeAny).safeParse(s.name === 'Shareholders' ? { ...rest, shareClass: rest.shareClass ? String(rest.shareClass).toUpperCase() : undefined } : { ...rest, designation: String(rest.designation || '').toUpperCase().replace(/[\s-]+/g, '_') });
+      const p = (schemaFor as z.ZodType<any>).safeParse(s.name === 'Shareholders' ? { ...rest, shareClass: rest.shareClass ? String(rest.shareClass).toUpperCase() : undefined } : { ...rest, designation: String(rest.designation || '').toUpperCase().replace(/[\s-]+/g, '_') });
       if (!p.success) { errors.push({ row: r.row, message: `${s.name}: ${errText(p.error)}` }); continue; }
       kids.push({ row: r.row, sheet: s.name, cin, input: p.data });
       ready.push({ row: r.row, sheet: s.name, cin, name: p.data.name, detail: s.name === 'Shareholders' ? `${p.data.shares} shares` : p.data.designation });

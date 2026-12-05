@@ -8,7 +8,7 @@
  * reminder_log keeps it to one email per person per day, whatever restarts or instances.
  */
 import { and, eq, inArray, isNull, lte, ne, notInArray, sql } from 'drizzle-orm';
-import { db, schema } from '../lib/core.js';
+import { db, schema, logger } from '../lib/core.js';
 import { settingsOf } from '../lib/settings.js';
 import { sendMail, appUrl } from '../lib/mailer.js';
 import { addDays, daysBetween, todayIso } from '../compliance/dates.js';
@@ -114,7 +114,7 @@ export async function runWorkspace(t: Tenant, today = todayIso(), opts: { onlyUs
     const mail = renderDigest(user, t.name, items);
     try { await sendMail(user.email, mail.subject, mail.text, mail.html); sent++; }
     catch (e: any) {
-      console.error(`reminder to ${user.email} failed:`, e.message);
+      logger.error({ err: e.message }, `reminder to ${user.email} failed`);
       if (!opts.force) await db.delete(reminderLog).where(and(eq(reminderLog.userId, userId), eq(reminderLog.day, today)));
       if (opts.force) throw e;
     }
@@ -133,8 +133,8 @@ export async function runAll(today = todayIso()) {
   let sent = 0;
   for (const t of ts) {
     if (t.status === 'PENDING_APPROVAL') continue;
-    try { sent += (await runWorkspace(t, today)).sent; } catch (e) { console.error(`reminders for ${t.slug} failed:`, e); }
+    try { sent += (await runWorkspace(t, today)).sent; } catch (e) { logger.error({ err: e }, `reminders for ${t.slug} failed`); }
   }
-  console.log(`reminders ${today}: ${sent} email(s)`);
+  logger.info(`reminders ${today}: ${sent} email(s)`);
   return sent;
 }

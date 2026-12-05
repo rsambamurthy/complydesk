@@ -5,7 +5,7 @@
  */
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema, HttpError } from '../lib/core.js';
+import { db, schema, HttpError, logger } from '../lib/core.js';
 import { sendMail, appUrl } from '../lib/mailer.js';
 import { DEFAULT_PLANS, DEFAULT_SELLER, GST_RATE, RENEWAL_REMINDER_DAYS, daysBetween, limitsFor, quote, withGst, type Plan, type Seller } from '../platform/plans.js';
 import { amountInWords, GST_STATES, GSTIN_RE, invoiceFy, invoiceNumber, stateName } from '../billing/calc.js';
@@ -173,7 +173,7 @@ export async function handleWebhook(body: any) {
   if (!['order.paid', 'payment.captured'].includes(body?.event) || !pay?.order_id) return { ignored: true };
   const [p] = await db.select().from(subscriptionPayments).where(eq(subscriptionPayments.orderId, pay.order_id));
   if (!p) return { ignored: true };
-  if (Math.round(n(p.total) * 100) !== Number(pay.amount)) { console.error(`webhook amount mismatch for ${pay.order_id}`); return { ignored: true }; }
+  if (Math.round(n(p.total) * 100) !== Number(pay.amount)) { logger.error(`webhook amount mismatch for ${pay.order_id}`); return { ignored: true }; }
   await markPaid(p.id, { paymentId: pay.id });
   return { ok: true };
 }
@@ -209,7 +209,7 @@ async function markPaid(id: string, x: { paymentId?: string; reference?: string;
     await tx.insert(platformEvents).values({ tenantId: t.id, type: 'payment', by: x.by ?? p.createdBy, data: { invoiceNo: paid.invoiceNo, plan: p.plan, total: n(p.total), method: p.method, until: newEnd } as any });
     return { p: paid, fresh: true, t, newEnd };
   });
-  if (done.fresh) await receipt(done.p, done.t!, done.newEnd!).catch((e) => console.error('receipt mail failed:', e.message));
+  if (done.fresh) await receipt(done.p, done.t!, done.newEnd!).catch((e) => logger.error({ err: e.message }, 'receipt mail failed'));
   return done.p;
 }
 
@@ -280,7 +280,7 @@ export async function runRenewalReminders(today = todayIst()) {
     const text = left >= 0
       ? `Your ComplyDesk subscription for ${t.name} ends on ${end} (${left === 0 ? 'today' : `${left} day${left === 1 ? '' : 's'} left`}).\nRenew in a minute: ${appUrl('/admin/subscription')}\n\n— Integrata`
       : `Your ComplyDesk subscription for ${t.name} ended on ${end}. Everything keeps working for 7 days; after that the workspace becomes read-only until it is renewed.\nRenew: ${appUrl('/admin/subscription')}\n\n— Integrata`;
-    await sendMail(t.contactEmail, left >= 0 ? 'Your ComplyDesk subscription is due for renewal' : 'Your ComplyDesk subscription has ended', text).catch((e) => console.error('renewal mail failed:', e.message));
+    await sendMail(t.contactEmail, left >= 0 ? 'Your ComplyDesk subscription is due for renewal' : 'Your ComplyDesk subscription has ended', text).catch((e) => logger.error({ err: e.message }, 'renewal mail failed'));
     await db.insert(platformEvents).values({ tenantId: t.id, type: 'renewal_reminder', by: null, data: { left, end } as any });
     sent++;
   }

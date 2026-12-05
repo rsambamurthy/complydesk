@@ -45,7 +45,7 @@ extractRouter.post('/dsc/apply', requirePerm('clients.manage'), h(async (req, re
 // Financial statements on an AOC-4 filing: the line layout, and the checks again after a person edits the figures.
 extractRouter.get('/statement-lines', h(async (_req, res) => res.json({ groups: [...BALANCE_SHEET, ...PROFIT_LOSS] })));
 extractRouter.post('/statement-check', requirePerm('compliance.work'), h(async (req, res) => {
-  const body = parse(z.object({ obligationId: z.string(), roundedTo: z.number().optional(), figures: z.record(z.object({ cy: z.any(), py: z.any() })) }), req.body);
+  const body = parse(z.object({ obligationId: z.string(), roundedTo: z.number().optional(), figures: z.record(z.string(), z.object({ cy: z.any(), py: z.any() })) }), req.body);
   const paidUp = await paidUpFor(req.staff!.tenant.id, body.obligationId);
   assertClientVisible(req, paidUp.clientId);
   const num = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(String(v).replace(/,/g, ''))) ? null : Math.round(Number(String(v).replace(/,/g, ''))));

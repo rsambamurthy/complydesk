@@ -2,7 +2,7 @@ import { migrate as runMigrations } from 'drizzle-orm/node-postgres/migrator';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { and, eq, isNull } from 'drizzle-orm';
-import { db, schema, pool } from '../lib/core.js';
+import { db, schema, pool, logger } from '../lib/core.js';
 import { CATALOGUE } from '../compliance/catalogue.js';
 import { catalogueValues } from '../services/rules.js';
 
@@ -26,5 +26,5 @@ export async function seedCatalogue() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  await migrate(); await seedCatalogue(); await pool.end(); console.log('Migrated');
+  await migrate(); await seedCatalogue(); await pool.end(); logger.info('Migrated');
 }

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema, h, HttpError } from '../lib/core.js';
+import { db, schema, h, HttpError, logger } from '../lib/core.js';
 import { createSession, destroySession, loadStaff } from '../auth/session.js';
 import { parse } from '../lib/parse.js';
 import { PERMISSIONS } from '../lib/permissions.js';
@@ -74,6 +74,6 @@ authRouter.post('/resend-verification', h(async (req, res) => {
   const s = await loadStaff(req);
   if (!s) throw new HttpError(401, 'Please sign in');
   try { await sendVerification(s.user.id, s.user.email, s.user.name, s.tenant); }
-  catch (e: any) { console.error('verification mail failed:', e.message); throw new HttpError(502, 'We couldn’t send the email right now.'); }
+  catch (e: any) { logger.error({ err: e.message }, 'verification mail failed'); throw new HttpError(502, 'We couldn’t send the email right now.'); }
   res.json({ ok: true, mailSent: mailConfigured() });
 }));

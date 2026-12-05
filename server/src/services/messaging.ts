@@ -5,7 +5,7 @@
  */
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema, HttpError, notFound } from '../lib/core.js';
+import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import { settingsOf } from '../lib/settings.js';
 import { appUrl, sendMail } from '../lib/mailer.js';
 import { sendTemplate, waNumber, type TemplateKey } from '../lib/whatsapp.js';
@@ -69,7 +69,7 @@ export async function createDocRequest(t: Tenant, staff: StaffCtx, clientId: str
     const wa = await whatsapp(t, p, 'documents', [p.name.split(' ')[0], c.name, input.items.join('; '), fmt(input.dueDate), link], `docreq:${row.id}`);
     const text = [`Hello ${p.name},`, '', `${staff.user.name} of ${t.name} needs these documents for ${c.name}:`, '', ...input.items.map((i) => `  • ${i}`), '',
       ...(input.note ? [input.note, ''] : []), `Please share them by ${fmt(input.dueDate)} — upload them in ComplyDesk (the company's Documents tab): ${link}`, '', `— ${t.name}`].join('\n');
-    try { await sendMail(p.email, `Documents needed for ${c.name}`, text); } catch (e) { console.error('doc request email failed', (e as Error).message); }
+    try { await sendMail(p.email, `Documents needed for ${c.name}`, text); } catch (e) { logger.error({ err: (e as Error).message }, 'doc request email failed'); }
     sentTo.push({ name: p.name, email: p.email, whatsapp: wa });
   }
   const [saved] = await db.update(dr).set({ sentTo }).where(eq(dr.id, row.id)).returning();
@@ -113,7 +113,7 @@ export async function runWhatsappReminders(today = todayIst()) {
       await db.update(dr).set({ lastRemindedAt: new Date() }).where(eq(dr.id, d.id));
     }
   }
-  console.log(`whatsapp reminders ${today}: ${sent}`);
+  logger.info(`whatsapp reminders ${today}: ${sent}`);
   return sent;
 }
 

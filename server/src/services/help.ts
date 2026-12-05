@@ -1,6 +1,6 @@
 /** Help: the manual's sections, search, and the assistant (with a per-user daily limit and a log of questions). */
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
-import { db, schema, HttpError, notFound } from '../lib/core.js';
+import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import type { StaffCtx } from '../auth/session.js';
 import { manual, searchManual, sectionForPage, suggestionsFor } from '../help/manual.js';
 import { askManual, assistantMode, type Turn } from '../help/assistant.js';
@@ -37,7 +37,7 @@ export async function askHelp(staff: StaffCtx, input: { question: string; page?:
   try {
     out = await askManual({ question: input.question, page: input.page, history: input.history, roles: staff.roles.map((r) => r.name) });
   } catch (e) {
-    console.error('help assistant failed', e);
+    logger.error({ err: e }, 'help assistant failed');
     throw new HttpError(502, 'The assistant couldn’t answer just now. Try again, or search the Help pages.');
   }
   const [row] = await db.insert(q).values({

@@ -4,7 +4,7 @@ import { and, asc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { db, schema, h, audit, HttpError } from '../lib/core.js';
 import { requirePerm, clientScope, assertClientVisible } from '../auth/session.js';
 import { parse } from '../lib/parse.js';
-import { auditorInput, clientInput, eventInput, personInput, shareholderInput, yearInput, FLAGS, FLAG_PARENT, OPT_IN_FLAGS, DESIGNATIONS } from '../lib/validators.js';
+import { auditorInput, clientInput, clientShape, eventInput, personInput, personShape, shareholderInput, yearInput, FLAGS, FLAG_PARENT, OPT_IN_FLAGS, DESIGNATIONS } from '../lib/validators.js';
 import { closeDocRequest, createDocRequest, docRequestClient, docRequestInput, docRequests } from '../services/messaging.js';
 import { buildReport, recipientsFor, reportLog, sendReport } from '../services/clientReport.js';
 import { createClient, updateClient, clientDetail, peopleSvc, shareholdersSvc, auditorsSvc, setYear } from '../services/clients.js';
@@ -76,7 +76,7 @@ clientsRouter.get('/:id', view, h(async (req, res) => {
 }));
 
 clientsRouter.patch('/:id', manage, h(async (req, res) => {
-  const body = parse(clientInput.innerType().partial(), req.body);
+  const body = parse(clientShape.partial(), req.body);
   const c = await updateClient(tid(req), req.params.id, body);
   await audit(req, 'client.update', 'client', c.id, req.body);
   res.json(c);
@@ -133,7 +133,7 @@ clientsRouter.post('/:id/events', requirePerm('compliance.work'), h(async (req, 
 
 /** People, shareholders and auditors share one set of routes. */
 const children = [
-  { path: 'people', svc: peopleSvc, input: personInput.innerType() },
+  { path: 'people', svc: peopleSvc, input: personShape },
   { path: 'shareholders', svc: shareholdersSvc, input: shareholderInput },
   { path: 'auditors', svc: auditorsSvc, input: auditorInput },
 ] as const;
