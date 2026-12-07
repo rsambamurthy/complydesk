@@ -62,7 +62,7 @@ ok(t.status === 'DELIVERED' && t.httpStatus === 200, 'test event delivered');
 await admin.call('/clients', { body: { cin: 'U74999TN2024PTC170001', name: 'Hook Test Private Limited', companyType: 'PRIVATE', incorporationDate: '2024-05-01' } });
 for (let i = 0; i < 40 && got.length < 2; i++) await new Promise((r) => setTimeout(r, 250));
 const ev = got.map((g) => ({ g, j: JSON.parse(g.body) })).find((x) => x.j.event === 'client.created');
-ok(ev && ev.j.product === 'complydesk' && ev.j.tenant === 'demo' && ev.j.data.cin === 'U74999TN2024PTC170001', 'client.created arrives in the Integrata envelope');
+ok(ev && ev.j.product === 'statutra' && ev.j.tenant === 'demo' && ev.j.data.cin === 'U74999TN2024PTC170001', 'client.created arrives in the Integrata envelope');
 const v = verifyWebhook({ secret: w.secret, body: ev!.g.body, header: (n) => ev!.g.headers[n] as string | undefined });
 ok(v.ok, 'signature checks out (X-Integrata-Signature)');
 const log = await admin.call(`/admin/integrations/webhooks/${w.id}/deliveries`);

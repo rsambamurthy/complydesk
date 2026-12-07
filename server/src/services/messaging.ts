@@ -68,7 +68,7 @@ export async function createDocRequest(t: Tenant, staff: StaffCtx, clientId: str
   for (const p of people) {
     const wa = await whatsapp(t, p, 'documents', [p.name.split(' ')[0], c.name, input.items.join('; '), fmt(input.dueDate), link], `docreq:${row.id}`);
     const text = [`Hello ${p.name},`, '', `${staff.user.name} of ${t.name} needs these documents for ${c.name}:`, '', ...input.items.map((i) => `  • ${i}`), '',
-      ...(input.note ? [input.note, ''] : []), `Please share them by ${fmt(input.dueDate)} — upload them in ComplyDesk (the company's Documents tab): ${link}`, '', `— ${t.name}`].join('\n');
+      ...(input.note ? [input.note, ''] : []), `Please share them by ${fmt(input.dueDate)} — upload them in Statutra (the company's Documents tab): ${link}`, '', `— ${t.name}`].join('\n');
     try { await sendMail(p.email, `Documents needed for ${c.name}`, text); } catch (e) { logger.error({ err: (e as Error).message }, 'doc request email failed'); }
     sentTo.push({ name: p.name, email: p.email, whatsapp: wa });
   }

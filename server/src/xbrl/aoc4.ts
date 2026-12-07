@@ -1,5 +1,5 @@
 /**
- * AOC-4 XBRL (C&I taxonomy 2016, Accounting Standards / Schedule III Division I) — pure: ComplyDesk's data → facts,
+ * AOC-4 XBRL (C&I taxonomy 2016, Accounting Standards / Schedule III Division I) — pure: Statutra's data → facts,
  * MCA business-rule checks, and what is and isn't covered yet. Element names come from the taxonomy (instance.ts
  * refuses anything else). Tested in tests/xbrl.test.ts.
  */

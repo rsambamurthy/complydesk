@@ -1,4 +1,4 @@
-# How ComplyDesk works out compliance dates
+# How Statutra works out compliance dates
 
 The compliance calendar is generated from **rules stored as data**. Nothing about a due date is hard-coded.
 

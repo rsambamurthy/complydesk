@@ -76,7 +76,7 @@ function HelpDrawer({ onClose }: { onClose: () => void }) {
   return (
     <aside className="help-drawer" role="dialog" aria-label="Help">
       <div className="help-drawer-head">
-        <b>Ask ComplyDesk</b>
+        <b>Ask Statutra</b>
         <button className="af-hbtn" onClick={onClose} aria-label="Close help">✕</button>
       </div>
       <div className="help-drawer-links small">

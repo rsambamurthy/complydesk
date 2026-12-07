@@ -41,7 +41,7 @@ platformRouter.post('/test-email', h(async (req, res) => {
   const m = mailSummary();
   const using = `Using ${m.host}:${m.port}, user “${m.user}”, password of ${m.passwordLength} characters.`;
   try { await verifyMail(); } catch (e: any) { throw new HttpError(502, `Sign-in to the mail server failed: ${e.response ?? e.message}. ${using}`); }
-  try { await sendMail(req.staff!.user.email, 'ComplyDesk test email', 'Email from ComplyDesk is working.\n\n— Integrata'); }
+  try { await sendMail(req.staff!.user.email, 'Statutra test email', 'Email from Statutra is working.\n\n— Integrata'); }
   catch (e: any) { throw new HttpError(502, `Signed in, but sending failed: ${e.response ?? e.message}. ${using}`); }
   res.json({ ok: true, to: req.staff!.user.email });
 }));

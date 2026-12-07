@@ -1,8 +1,8 @@
-# ComplyDesk — User Manual
+# Statutra — User Manual
 
-## 1. About ComplyDesk
+## 1. About Statutra
 
-ComplyDesk keeps every client company's Companies Act / MCA compliance on one calendar and moves each filing from "to do" to "approved by MCA" with a reviewer's check on the way. It is built for practices that look after private limited companies and OPCs: company secretary (CS) firms, chartered accountant (CA) firms that handle their clients' company-law work, cost accountant firms, and in-house secretarial teams.
+Statutra keeps every client company's Companies Act / MCA compliance on one calendar and moves each filing from "to do" to "approved by MCA" with a reviewer's check on the way. It is built for practices that look after private limited companies and OPCs: company secretary (CS) firms, chartered accountant (CA) firms that handle their clients' company-law work, cost accountant firms, and in-house secretarial teams.
 
 What it does for a firm:
 
@@ -16,7 +16,7 @@ What it does for a firm:
 
 - Sends each person one reminder email a day.
 
-Who signs is set by law, not by ComplyDesk: most e-forms (AOC-4, DIR-12, PAS-3, SH-7, CHG-1, MGT-14 and others) can be certified by a practising CS, CA or CMA; MGT-8 and the secretarial audit report are for a practising CS. Every filing is signed by the professional with their own DSC.
+Who signs is set by law, not by Statutra: most e-forms (AOC-4, DIR-12, PAS-3, SH-7, CHG-1, MGT-14 and others) can be certified by a practising CS, CA or CMA; MGT-8 and the secretarial audit report are for a practising CS. Every filing is signed by the professional with their own DSC.
 
 ### Who can do what
 
@@ -35,9 +35,9 @@ A client user sees only the companies they are linked to. Whoever drafted a fili
 
 A firm is set up once; clients' calendars then build themselves, events through the year add filings, and every filing follows one path to MCA approval.
 
-![ComplyDesk end to end · 4 stages](/help/image1.png)
+![Statutra end to end · 4 stages](/help/image1.png)
 
-ComplyDesk end to end · 4 stages
+Statutra end to end · 4 stages
 
 Rows 1–2 are done once per firm and per client; rows 3–4 repeat all year.
 
@@ -59,7 +59,7 @@ A firm signs up, verifies its email and starts a free trial straight away (or wa
 
 ### Sign up and sign in
 
-1.  Open ComplyDesk and choose **Sign up**. Enter the firm name, a short workspace code (e.g. raoassociates), city, your practice (Company Secretaries, Chartered Accountants, Cost Accountants or in-house) and membership number, your name, email, mobile and a password.
+1.  Open Statutra and choose **Sign up**. Enter the firm name, a short workspace code (e.g. raoassociates), city, your practice (Company Secretaries, Chartered Accountants, Cost Accountants or in-house) and membership number, your name, email, mobile and a password.
 
 2.  Open the verification email and click the link. If it doesn't arrive, use **Resend link** on the banner.
 
@@ -75,7 +75,7 @@ When a trial ends or a subscription lapses (7 days after its end date), the work
 
 ### Getting help
 
-Click **?** at the top right of any page to ask ComplyDesk a question. The assistant answers from this manual, knows which page you are on, and links to the sections it used; press 👍 or 👎 so Integrata can improve the answers. **Help** in the menu opens this manual inside ComplyDesk, with a search box.
+Click **?** at the top right of any page to ask Statutra a question. The assistant answers from this manual, knows which page you are on, and links to the sections it used; press 👍 or 👎 so Integrata can improve the answers. **Help** in the menu opens this manual inside Statutra, with a search box.
 
 ### Add your team
 
@@ -136,7 +136,7 @@ The CIN must match the company type (PTC for private, OPC for one person compani
 
 #### GST, income-tax and TDS dates (tracked, not filed)
 
-ComplyDesk can put a client's tax due dates on the same calendar, with reminders, assignees and status — the returns themselves are still prepared and filed in your tax software or on the GST and income-tax portals. Nothing is added until you tick it on the client's **Details**:
+Statutra can put a client's tax due dates on the same calendar, with reminders, assignees and status — the returns themselves are still prepared and filed in your tax software or on the GST and income-tax portals. Nothing is added until you tick it on the client's **Details**:
 
 | Tick | Adds |
 | --- | --- |
@@ -264,7 +264,7 @@ The check sits on every filing (open from Drafted to Ready to file):
 
 - **Against the records** (always): a director who can sign (DIN, KYC up to date, DSC valid), late filing, documents attached, AGM date, auditor and FRN, MGT-7 vs MGT-7A, board meetings held (4, or 2 for small companies / OPCs), shares × face value = paid-up capital, DIR-12 dates and minimum directors, ADT-1 term, DPT-3 / MSME-1 ticks, and empty MCA form fields.
 
-- **Draft form against the records** (on request): AI reads the attached draft; ComplyDesk compares CIN, name, year, AGM date, capital, shares, directors, auditor FRN, event dates and DIN.
+- **Draft form against the records** (on request): AI reads the attached draft; Statutra compares CIN, name, year, AGM date, capital, shares, directors, auditor FRN, event dates and DIN.
 
 Red = to fix; amber = to look at; green = matched. While anything is red, **Approve** and **Uploaded on MCA** stay closed. A Partner or Firm Admin can still approve by writing why — it's kept in the History, and holds until the filing is sent back. Executives can't override.
 
@@ -315,14 +315,14 @@ When the AI is switched on for your workspace:
 
 - **Add an item → ✦ Describe it — AI drafts it**: write a sentence with the names, numbers and dates you have ("allot 5,000 equity shares of ₹10 at ₹100 each to Anita Rao on private placement"). The AI drafts the title, the resolution, the kind (board / ordinary / special), the filings it will create and — for a general meeting — the explanatory statement. Anything missing is left as ___ and listed; figures you didn't give are flagged. You check and edit before **Add to agenda**.
 - **Explanatory statement**: on a general meeting item without one, **draft it with AI**; it opens in the item for you to edit. It prints with the notice under Section 102.
-- **Minutes → ✦ Write with AI**: put your rough notes in **Your notes from the meeting** (and per item under **Edit → What was discussed**), then press the button. The AI writes the minutes in the Secretarial Standards style from the meeting record and your notes. ComplyDesk then checks the draft: every passed resolution word for word, everyone present and the Chairperson named, the date, the quorum, and no figures that aren't in the record or your notes. Put right anything marked ✗, then **Save**.
+- **Minutes → ✦ Write with AI**: put your rough notes in **Your notes from the meeting** (and per item under **Edit → What was discussed**), then press the button. The AI writes the minutes in the Secretarial Standards style from the meeting record and your notes. Statutra then checks the draft: every passed resolution word for word, everyone present and the Chairperson named, the date, the quorum, and no figures that aren't in the record or your notes. Put right anything marked ✗, then **Save**.
 - **Certified true copy**: each passed resolution has a **Certified true copy** link that prints it, ready to sign once the minutes are signed.
 
 Nothing the AI writes is saved until you save it. Without the AI, **Draft from the agenda** still writes the minutes from the agenda wording.
 
 ## 8. Reading documents with AI
 
-Upload a PDF or a photo / screenshot; ComplyDesk reads it, shows the values in a form with anything unclear highlighted in amber, and saves nothing until you press Save.
+Upload a PDF or a photo / screenshot; Statutra reads it, shows the values in a form with anything unclear highlighted in amber, and saves nothing until you press Save.
 
 | Document                            | Where                                                                | What it fills in                                                                                     |
 |-------------------------------------|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
@@ -358,7 +358,7 @@ Good to know:
 
 ## 9. MCA form data and the form filler
 
-For MGT-7, MGT-7A, AOC-4, DIR-12, ADT-1 and PAS-3, ComplyDesk lays out every field of the MCA V3 form in order, filled from the records, and a Chrome extension can type them into the portal for you.
+For MGT-7, MGT-7A, AOC-4, DIR-12, ADT-1 and PAS-3, Statutra lays out every field of the MCA V3 form in order, filled from the records, and a Chrome extension can type them into the portal for you.
 
 ### MCA form data
 
@@ -386,9 +386,9 @@ Install once per computer:
 
 1.  **MCA form filler** (left menu) → **Download the extension**, unzip it.
 
-2.  Chrome → chrome://extensions → switch on **Developer mode** → **Load unpacked** → pick the complydesk-extension folder. Pin the ComplyDesk icon.
+2.  Chrome → chrome://extensions → switch on **Developer mode** → **Load unpacked** → pick the statutra-extension folder. Pin the Statutra icon.
 
-3.  Back in ComplyDesk → **Create a connection code** (shown once). Click the ComplyDesk icon in Chrome, paste the ComplyDesk address and the code, **Connect**.
+3.  Back in Statutra → **Create a connection code** (shown once). Click the Statutra icon in Chrome, paste the Statutra address and the code, **Connect**.
 
 ![MCA form filler page](/help/image15.png)
 
@@ -398,9 +398,9 @@ Fill a form:
 
 1.  On the MCA portal, log in, open the form and enter the CIN.
 
-2.  Click the ComplyDesk icon; pick the filing in the panel.
+2.  Click the Statutra icon; pick the filing in the panel.
 
-3.  **Find fields on this page** — the panel matches the portal's fields to ComplyDesk's by their labels. Untick or re-point any wrong match.
+3.  **Find fields on this page** — the panel matches the portal's fields to Statutra's by their labels. Untick or re-point any wrong match.
 
 4.  **Fill** — filled fields get a green outline; any that couldn't be filled get a red one with the reason. Fields the portal fills itself are left alone.
 
@@ -410,7 +410,7 @@ Fill a form:
 
 ![The form filler panel next to an MCA form](/help/image16.png)
 
-*The ComplyDesk panel (right) after Fill: filled fields outlined in green. The form on the left is a stand-in for the MCA portal page.*
+*The Statutra panel (right) after Fill: filled fields outlined in green. The form on the left is a stand-in for the MCA portal page.*
 
 A connection code can only read form data of the clients you can see. Disconnect a browser on the MCA form filler page when you no longer use it.
 
@@ -418,7 +418,7 @@ A connection code can only read form data of the clients you can see. Disconnect
 
 On an AOC-4 (or AOC-4 XBRL) filing, press **Read the financial statements** and upload the signed balance sheet and statement of profit and loss.
 
-1. ComplyDesk reads every Schedule III line, for this year and the previous year, into rupees (it notes when the statements are in lakhs or thousands).
+1. Statutra reads every Schedule III line, for this year and the previous year, into rupees (it notes when the statements are in lakhs or thousands).
 2. It then checks the arithmetic itself: each section adds up to its total, total assets equal total equity and liabilities, total income less total expenses gives profit before tax, and tax gives profit for the year. Share capital is compared with the paid-up capital on file. Differences within rounding are not flagged.
 3. Lines that don't add up are shown in red, values to look at in amber. Correct a figure and the checks run again.
 4. **Save to the filing** puts the figures into the AOC-4 form data (Part B), ready for the form filler.
@@ -429,7 +429,7 @@ If the figures show the company must file in XBRL (paid-up capital ₹5 crore or
 
 Tick **Files financial statements in XBRL** on a client (Edit details) and the calendar shows **AOC-4 XBRL** in place of AOC-4.
 
-ComplyDesk prepares the XBRL instance document (C&I taxonomy 2016, for companies following Accounting Standards):
+Statutra prepares the XBRL instance document (C&I taxonomy 2016, for companies following Accounting Standards):
 
 1. Read the financial statements on the AOC-4 XBRL filing (as for AOC-4).
 2. Open the form data and fill the **XBRL details**: number of employees, the board meeting that approved the accounts, the level of rounding, revenue split into products / services / other, depreciation and amortisation, CSR spend, earnings per share, and the signing auditor's name, membership number, PAN, address and report date. Company details, directors who signed, the company secretary and CFO, the register of members (for the share capital note) and the ADT-1 SRN come from your records.
@@ -443,9 +443,9 @@ The document covers general information, the balance sheet, the statement of pro
 Instead of saving the master data page as a PDF:
 
 1. On the MCA portal open **View Company/LLP Master Data**, enter the CIN and the captcha.
-2. In the ComplyDesk panel, under **MCA master data**, press **Read this page**.
+2. In the Statutra panel, under **MCA master data**, press **Read this page**.
 3. The panel shows the company, its directors and charges, and anything that differs from your records — a director in office here but not on MCA's list, a cessation on MCA not recorded here, an open charge missing from your register of charges, a company status other than Active.
-4. Press **Review changes** (or **Add it**, for a company that isn't a client yet). ComplyDesk opens with the same review screen as an uploaded document: tick the changes and new directors to save.
+4. Press **Review changes** (or **Add it**, for a company that isn't a client yet). Statutra opens with the same review screen as an uploaded document: tick the changes and new directors to save.
 
 On **View Director Master Data** (a DIN), the panel lists the director's companies as MCA shows them against your records: appointed or ceased on MCA but not here, different dates, or in office here but not on MCA. Nothing is changed from a director page.
 
@@ -456,9 +456,9 @@ Reading a page doesn't count towards the daily limit for AI reads.
 Filings marked **Uploaded on MCA** wait for MCA's decision. Instead of checking each SRN by hand:
 
 1. On the MCA portal, open **Application History** (or **Track SRN status**).
-2. In the ComplyDesk panel, under **MCA filing status**, press **Read this page**.
+2. In the Statutra panel, under **MCA filing status**, press **Read this page**.
 3. The panel lists your filings awaiting MCA whose SRN is on the page, with the status beside it — approved, resubmission, rejected, or still pending.
-4. Tick the ones to update and press **Update in ComplyDesk**. Approved filings move to **Approved by MCA**; resubmission or rejection moves them back to **MCA asked for resubmission**. The filing's history notes that the status was read from the portal, by whom and when.
+4. Tick the ones to update and press **Update in Statutra**. Approved filings move to **Approved by MCA**; resubmission or rejection moves them back to **MCA asked for resubmission**. The filing's history notes that the status was read from the portal, by whom and when.
 
 Nothing changes until you press Update, and the extension never clicks anything on the portal. A status read from a whole page (not a table row) is left unticked for you to check.
 
@@ -528,7 +528,7 @@ Firm Admins run the workspace from the Administration menu; Integrata runs the p
 | Page             | What you do there                                                                                                                                                                           |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Settings         | Filing workflow switches, reminder days, preview / send today's email (section 3); require two-factor authentication for every team member                                                  |
-| Plan & payment   | Your ComplyDesk plan, clients and team members used against its limits, pay or renew online, Integrata's tax invoices (below)                                                               |
+| Plan & payment   | Your Statutra plan, clients and team members used against its limits, pay or renew online, Integrata's tax invoices (below)                                                               |
 | Compliance rules | See every rule (form, law, due date, who it applies to, late fee); make the firm's own version of a built-in rule or add a rule; each change keeps a history; **Built-in** puts a rule back |
 | Users            | Add users, roles, client access for client users, switch off daily email, disable accounts; see who has two-factor on and reset it for someone who lost their phone                       |
 | Integrations     | API keys for other systems to read clients and filings (`/api/v1`), and webhooks that post events (filed, approved, client added, meeting held) to your address, with a delivery log |
@@ -551,7 +551,7 @@ Too many wrong passwords or codes for one account make it wait 15 minutes.
 
 **Personal data (DPDP Act).** When someone asks for their data, open them under **Administration → Users** (team and client users) or on the client's **Directors & KMP** / **Shareholders** tab, and **Download their personal data**. A user who has left can be erased once their account is disabled: their name, email, mobile and sign-in details are removed and their past actions show as “Former user”. Directors' and shareholders' entries are statutory registers and stay.
 
-### Plan & payment (your ComplyDesk subscription)
+### Plan & payment (your Statutra subscription)
 
 **Administration → Plan & payment** (Firm Admins). Each plan is a yearly price per workspace (plus 18% GST) with a limit on client companies and team members; client-portal users are free.
 
@@ -561,7 +561,7 @@ Too many wrong passwords or codes for one account make it wait 15 minutes.
 
 3.  Press **Subscribe / Renew / Upgrade — pay ₹…**. Razorpay's window opens: pay by UPI, card, net banking or wallet. When it closes, the plan and paid-up date update at once, the tax invoice appears under **Payments and invoices** (open it to print or save as PDF), and a receipt is emailed.
 
-If the window closes before ComplyDesk hears back, Razorpay tells us directly and the payment is still recorded. Prefer a bank transfer? Write to info@integratatech.ai — Integrata records it and your invoice appears here the same way.
+If the window closes before Statutra hears back, Razorpay tells us directly and the payment is still recorded. Prefer a bank transfer? Write to info@integratatech.ai — Integrata records it and your invoice appears here the same way.
 
 Reminders are emailed 30, 7 and 1 day before the end date and the day after. A smaller plan can be chosen within 30 days of renewal, and only if your clients and team fit in it.
 

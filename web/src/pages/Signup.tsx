@@ -109,7 +109,7 @@ export function VerifyEmail() {
       <div className="card login-card" style={{ maxWidth: 460, padding: 32 }}>
         <Wordmark />
         {state === 'busy' ? <div className="spinner" /> : state === 'ok'
-          ? <><h2>Email confirmed ✓</h2><p>Thank you. You can carry on in ComplyDesk.</p><Link className="btn btn-primary" to="/dashboard">Open ComplyDesk</Link></>
+          ? <><h2>Email confirmed ✓</h2><p>Thank you. You can carry on in Statutra.</p><Link className="btn btn-primary" to="/dashboard">Open Statutra</Link></>
           : <><h2>We couldn’t confirm your email</h2><Alert kind="error">{state}</Alert><p className="small muted">Sign in and use “Resend link” on the banner to get a new one.</p><Link className="btn btn-secondary" to="/login">Sign in</Link></>}
       </div>
     </div>

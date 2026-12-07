@@ -3,7 +3,7 @@ import { staff } from './helpers';
 
 test('the Integrata frame, dashboard and calendar', async ({ browser }) => {
   const page = await staff(browser);
-  await expect(page.locator('.af-header')).toContainText('ComplyDesk');
+  await expect(page.locator('.af-header')).toContainText('Statutra');
   await expect(page.locator('html')).toHaveAttribute('data-product', 'complydesk');
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Lakshmi/ })).toBeVisible();
   await page.getByRole('link', { name: 'Compliance calendar' }).click();

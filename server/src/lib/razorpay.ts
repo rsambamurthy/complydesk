@@ -1,5 +1,5 @@
 /**
- * Razorpay for ComplyDesk subscriptions (Orders API + Standard Checkout). Keys come from the environment only:
+ * Razorpay for Statutra subscriptions (Orders API + Standard Checkout). Keys come from the environment only:
  * RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET (set by Integrata in Railway).
  * PAYMENTS_DRIVER=mock: orders and signatures are made locally (tests and smokes), no network.
  * Without keys online payment is off and Integrata records payments by hand in the platform console.

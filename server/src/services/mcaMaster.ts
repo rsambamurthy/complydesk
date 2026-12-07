@@ -1,6 +1,6 @@
 /**
  * MCA master data read by the browser extension from the portal page the user has open (View Company / Director
- * Master Data — the user solves the portal's captcha; ComplyDesk never logs in to MCA or stores portal credentials).
+ * Master Data — the user solves the portal's captcha; Statutra never logs in to MCA or stores portal credentials).
  *
  * Company page → stored as an ordinary document read (`extractions`, docType MCA_MASTER, model "mca-portal", no file,
  * no AI call) so the person checks and saves it in the same review screen as an uploaded master data PDF
@@ -47,12 +47,12 @@ export function portalNotes(p: CompanyPage, onFile: PersonLite[], chargeIds: str
   if (p.company.activeCompliance && !/^(active|yes|-)$/i.test(p.company.activeCompliance)) notes.push(`MCA shows ACTIVE compliance as “${p.company.activeCompliance}” — check INC-22A.`);
   for (const x of p.directors) {
     const have = onFile.find((h) => samePerson(x, h));
-    if (x.ceasedOn && have && !have.ceasedOn) notes.push(`${x.name} ceased on ${x.ceasedOn} per MCA but is in office in ComplyDesk — record the cessation on the Directors & KMP tab.`);
-    if (!x.ceasedOn && have?.ceasedOn) notes.push(`${x.name} is still listed on MCA but ceased on ${have.ceasedOn} in ComplyDesk — check DIR-12 was filed and approved.`);
-    if (!x.ceasedOn && have && x.appointedOn && have.appointedOn && have.appointedOn !== x.appointedOn) notes.push(`${x.name}: appointed ${x.appointedOn} per MCA, ${have.appointedOn} in ComplyDesk.`);
+    if (x.ceasedOn && have && !have.ceasedOn) notes.push(`${x.name} ceased on ${x.ceasedOn} per MCA but is in office in Statutra — record the cessation on the Directors & KMP tab.`);
+    if (!x.ceasedOn && have?.ceasedOn) notes.push(`${x.name} is still listed on MCA but ceased on ${have.ceasedOn} in Statutra — check DIR-12 was filed and approved.`);
+    if (!x.ceasedOn && have && x.appointedOn && have.appointedOn && have.appointedOn !== x.appointedOn) notes.push(`${x.name}: appointed ${x.appointedOn} per MCA, ${have.appointedOn} in Statutra.`);
   }
   for (const h of onFile.filter((h) => !h.ceasedOn)) {
-    if (!p.directors.some((x) => samePerson(x, h))) notes.push(`${h.name} is in office in ComplyDesk but not on MCA’s list — appointment not filed (DIR-12), or a resignation not recorded here?`);
+    if (!p.directors.some((x) => samePerson(x, h))) notes.push(`${h.name} is in office in Statutra but not on MCA’s list — appointment not filed (DIR-12), or a resignation not recorded here?`);
   }
   const open = p.charges.filter((c) => !c.satisfiedOn && !/satisf|closed/i.test(c.status ?? ''));
   const missing = open.filter((c) => c.chargeId && !chargeIds.includes(c.chargeId));
@@ -90,14 +90,14 @@ export function compareDirector(p: DirectorPage, mine: { clientId: string; clien
     const client = clientsByCin.get(c.cin) ?? null;
     const rec = client ? mine.find((m) => m.clientId === client.id) ?? null : null;
     const issues: string[] = [];
-    if (client && !rec && !c.endOn) issues.push('Director per MCA, not on file in ComplyDesk');
-    if (rec && c.endOn && !rec.ceasedOn) issues.push(`Ceased ${c.endOn} per MCA, in office in ComplyDesk`);
-    if (rec && !c.endOn && rec.ceasedOn) issues.push(`Ceased ${rec.ceasedOn} in ComplyDesk, still on MCA`);
-    if (rec && c.beginOn && rec.appointedOn && rec.appointedOn !== c.beginOn) issues.push(`Appointed ${c.beginOn} per MCA, ${rec.appointedOn} in ComplyDesk`);
+    if (client && !rec && !c.endOn) issues.push('Director per MCA, not on file in Statutra');
+    if (rec && c.endOn && !rec.ceasedOn) issues.push(`Ceased ${c.endOn} per MCA, in office in Statutra`);
+    if (rec && !c.endOn && rec.ceasedOn) issues.push(`Ceased ${rec.ceasedOn} in Statutra, still on MCA`);
+    if (rec && c.beginOn && rec.appointedOn && rec.appointedOn !== c.beginOn) issues.push(`Appointed ${c.beginOn} per MCA, ${rec.appointedOn} in Statutra`);
     return { cin: c.cin, name: c.name, beginOn: c.beginOn, endOn: c.endOn, clientId: client?.id ?? null, clientName: client?.name ?? null, onFile: !!rec, issues };
   });
   const missingOnMca = mine.filter((m) => !m.ceasedOn && m.cin && !p.companies.some((c) => c.cin === m.cin))
-    .map((m) => ({ clientId: m.clientId, clientName: m.clientName, cin: m.cin, issue: 'In office in ComplyDesk, not on MCA’s list for this DIN' }));
+    .map((m) => ({ clientId: m.clientId, clientName: m.clientName, cin: m.cin, issue: 'In office in Statutra, not on MCA’s list for this DIN' }));
   return { din: p.din, name: p.name, dinStatus: p.dinStatus, rows, missingOnMca };
 }
 

@@ -1,5 +1,5 @@
 :root {
-  /* ComplyDesk's own CSS uses these names; they follow the @integrata/ui tokens (and workspace branding). */
+  /* Statutra's own CSS uses these names; they follow the @integrata/ui tokens (and workspace branding). */
   --brand: var(--ig-brand); --brand-600: var(--ig-brand-600); --brand-50: var(--ig-brand-50); --brand-100: var(--ig-brand-100);
   --ink: var(--ig-ink); --ink-2: var(--ig-ink-2); --muted: var(--ig-muted); --line: var(--ig-line); --line-2: var(--ig-line-2);
   --bg: var(--ig-bg); --card: var(--ig-card);

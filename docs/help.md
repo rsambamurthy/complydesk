@@ -3,7 +3,7 @@
 One source: `help/manual.md` (the user manual; screenshots in `web/public/help/`). Edit it there — the Help pages and the assistant both read it. Section ids are slugs of the headings without numbers, so renaming a heading changes its link (update `PAGES` in `server/src/help/manual.ts`; the test checks every page maps to a real section).
 
 ## What users see
-- **?** in the top bar on every page opens the *Ask ComplyDesk* drawer: suggested questions for that page, a link to that page's manual section, and the assistant.
+- **?** in the top bar on every page opens the *Ask Statutra* drawer: suggested questions for that page, a link to that page's manual section, and the assistant.
 - **Help** in the menu (`/help`, `/help/:section`): contents, search, each section with its screenshots, and the assistant.
 - Every answer links to the manual sections it used, with 👍 / 👎.
 

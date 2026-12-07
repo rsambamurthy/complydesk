@@ -69,7 +69,7 @@ export async function publishUpdate(id: string) {
     for (const a of admins) {
       const text = [`Hello ${a.name},`, '', `A regulatory update affects ${hit.length} of your clients:`, '', u.title, '', u.summary, '',
         ...(u.actions ? ['What to do:', ...u.actions.split('\n').map((l) => `  • ${l}`), ''] : []),
-        `Affected: ${hit.slice(0, 10).map((x) => x.name).join(', ')}${hit.length > 10 ? ` and ${hit.length - 10} more` : ''}`, '', `Open in ComplyDesk: ${appUrl('/regulatory')}`, '', '— ComplyDesk by Integrata'].join('\n');
+        `Affected: ${hit.slice(0, 10).map((x) => x.name).join(', ')}${hit.length > 10 ? ` and ${hit.length - 10} more` : ''}`, '', `Open in Statutra: ${appUrl('/regulatory')}`, '', '— Statutra by Integrata'].join('\n');
       try { await sendMail(a.email, `Regulatory update: ${u.title}`, text); emailed++; } catch (e) { logger.error({ err: (e as Error).message }, 'reg update email failed'); }
     }
   }

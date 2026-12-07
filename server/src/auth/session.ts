@@ -120,12 +120,12 @@ export function requirePlatformAdmin(req: Request, _res: Response, next: NextFun
 
 /**
  * Browser-extension token (Authorization: Bearer cdx_…): only for /api/ext, read-only form data.
- * Created and revoked by the user in ComplyDesk; stored as sha256.
+ * Created and revoked by the user in Statutra; stored as sha256.
  */
 export async function requireExtension(req: Request, _res: Response, next: NextFunction) {
   try {
     const m = /^Bearer (cdx_[A-Za-z0-9_-]{20,})$/.exec(req.get('authorization') ?? '');
-    if (!m) return next(new HttpError(401, 'Connect the extension to ComplyDesk first'));
+    if (!m) return next(new HttpError(401, 'Connect the extension to Statutra first'));
     const [row] = await db.select({ k: apiTokens, t: tenants, u: users }).from(apiTokens)
       .innerJoin(tenants, eq(tenants.id, apiTokens.tenantId)).innerJoin(users, eq(users.id, apiTokens.userId))
       .where(and(eq(apiTokens.tokenHash, sha256(m[1])), isNull(apiTokens.revokedAt)));

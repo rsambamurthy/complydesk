@@ -78,7 +78,7 @@ export function ClientReport() {
       <Section title="Done recently" tone="ok" rows={r.done} cols={(i) => [what(i), `filed ${fmtDate(i.filedOn)}`, i.srn ? `SRN ${i.srn}` : '']} />
       {!!r.dsc.length && <><h3 className="rep-h warn">Digital signatures (DSC) to renew</h3><ul>{r.dsc.map((d) => <li key={d.name}>{d.name} — {d.expired ? 'expired' : 'expires'} {fmtDate(d.dscExpiry)}</li>)}</ul></>}
       {!r.overdue.length && !r.upcoming.length && !r.waiting.length && !r.done.length && <p>Nothing due in the next 60 days.</p>}
-      <p className="small muted" style={{ marginTop: 24 }}>Late fees are estimates. Dates marked “est.” depend on a date not yet recorded (usually the AGM). Prepared by {r.firm.name} with ComplyDesk.</p>
+      <p className="small muted" style={{ marginTop: 24 }}>Late fees are estimates. Dates marked “est.” depend on a date not yet recorded (usually the AGM). Prepared by {r.firm.name} with Statutra.</p>
     </div>
   );
 }

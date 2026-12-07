@@ -1,5 +1,5 @@
 /**
- * A firm's ComplyDesk subscription: plan, what it can buy today, paying online (Razorpay) or by hand (Integrata),
+ * A firm's Statutra subscription: plan, what it can buy today, paying online (Razorpay) or by hand (Integrata),
  * Integrata's tax invoice, plan limits and renewal reminders. Plans and pricing are data (platform/plans.ts +
  * platform settings). Documented in docs/subscription.md; smoke scripts/smoke-subscription.ts.
  */
@@ -217,7 +217,7 @@ async function receipt(p: SubscriptionPayment, t: Tenant, until: string) {
   const to = new Set([t.contactEmail, p.createdBy].filter((e): e is string => !!e && e.includes('@')));
   const { plans } = await plansAndSeller();
   const name = plans.find((x) => x.code === p.plan)?.name ?? p.plan;
-  for (const email of to) await sendMail(email, `ComplyDesk payment received — ${p.invoiceNo}`,
+  for (const email of to) await sendMail(email, `Statutra payment received — ${p.invoiceNo}`,
     `Thank you. We have received ₹${n(p.total).toLocaleString('en-IN')} for the ${name} plan of ${t.name}.\n\nYour subscription runs to ${until}.\nTax invoice ${p.invoiceNo}: ${appUrl(`/admin/subscription/invoice/${p.id}`)}\n\n— Integrata`);
 }
 
@@ -265,7 +265,7 @@ export async function invoice(id: string, tenantId: string | null) {
     billTo: { name: b.name, address: b.address, gstin: b.gstin },
     placeOfSupplyName: stateName(b.state), gstRate: String(GST_RATE), taxInvoice: !!seller.gstin, intraState: n(p.igst) === 0,
     taxable: p.amount, cgst: p.cgst, sgst: p.sgst, igst: p.igst, nonTaxable: '0', total: p.total, words: amountInWords(n(p.total)),
-    lines: [{ description: `ComplyDesk ${plan?.name ?? p.plan} plan — ${kind}, ${dmy(p.periodFrom)} to ${dmy(p.periodTo)}`, amount: p.amount, taxable: true, sac: seller.sac || '' }],
+    lines: [{ description: `Statutra ${plan?.name ?? p.plan} plan — ${kind}, ${dmy(p.periodFrom)} to ${dmy(p.periodTo)}`, amount: p.amount, taxable: true, sac: seller.sac || '' }],
   };
 }
 
@@ -278,9 +278,9 @@ export async function runRenewalReminders(today = todayIst()) {
     const left = daysBetween(today, end);
     if (!RENEWAL_REMINDER_DAYS.includes(left) || !t.contactEmail) continue;
     const text = left >= 0
-      ? `Your ComplyDesk subscription for ${t.name} ends on ${end} (${left === 0 ? 'today' : `${left} day${left === 1 ? '' : 's'} left`}).\nRenew in a minute: ${appUrl('/admin/subscription')}\n\n— Integrata`
-      : `Your ComplyDesk subscription for ${t.name} ended on ${end}. Everything keeps working for 7 days; after that the workspace becomes read-only until it is renewed.\nRenew: ${appUrl('/admin/subscription')}\n\n— Integrata`;
-    await sendMail(t.contactEmail, left >= 0 ? 'Your ComplyDesk subscription is due for renewal' : 'Your ComplyDesk subscription has ended', text).catch((e) => logger.error({ err: e.message }, 'renewal mail failed'));
+      ? `Your Statutra subscription for ${t.name} ends on ${end} (${left === 0 ? 'today' : `${left} day${left === 1 ? '' : 's'} left`}).\nRenew in a minute: ${appUrl('/admin/subscription')}\n\n— Integrata`
+      : `Your Statutra subscription for ${t.name} ended on ${end}. Everything keeps working for 7 days; after that the workspace becomes read-only until it is renewed.\nRenew: ${appUrl('/admin/subscription')}\n\n— Integrata`;
+    await sendMail(t.contactEmail, left >= 0 ? 'Your Statutra subscription is due for renewal' : 'Your Statutra subscription has ended', text).catch((e) => logger.error({ err: e.message }, 'renewal mail failed'));
     await db.insert(platformEvents).values({ tenantId: t.id, type: 'renewal_reminder', by: null, data: { left, end } as any });
     sent++;
   }

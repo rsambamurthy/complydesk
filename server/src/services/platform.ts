@@ -110,8 +110,8 @@ export async function sendVerification(userId: string, email: string, name: stri
   const token = randomToken();
   await db.insert(authTokens).values({ tokenHash: sha256(token), purpose: 'verify', userId, expiresAt: new Date(Date.now() + 7 * DAY) });
   const link = appUrl(`/verify-email?token=${token}`);
-  await sendMail(email, 'Confirm your email for ComplyDesk',
-    `Hello ${name},\n\nThank you for signing up ${t.name} on ComplyDesk.\nPlease confirm your email: ${link}\n\nSign in with workspace code “${t.slug}”.\n\n— Integrata`);
+  await sendMail(email, 'Confirm your email for Statutra',
+    `Hello ${name},\n\nThank you for signing up ${t.name} on Statutra.\nPlease confirm your email: ${link}\n\nSign in with workspace code “${t.slug}”.\n\n— Integrata`);
 }
 
 export async function verifyEmail(token: string) {
@@ -167,7 +167,7 @@ export async function applyTenantAction(id: string, a: z.output<typeof tenantAct
   if (['suspend', 'approve', 'reactivate'].includes(a.action) && patch.status === 'SUSPENDED') await db.delete(schema.sessions).where(eq(schema.sessions.tenantId, id));
   await event(id, a.action, by, a);
   if (a.action === 'approve' && t.contactEmail) {
-    await sendMail(t.contactEmail, 'Your ComplyDesk workspace is open',
+    await sendMail(t.contactEmail, 'Your Statutra workspace is open',
       `Your workspace for ${t.name} is approved. Your ${settings.trialDays}-day free trial starts today.\n\nSign in: ${appUrl('/login')}\nWorkspace code: ${t.slug}\n\n— Integrata`).catch((e) => logger.error({ err: e.message }, 'approval mail failed'));
   }
   return next;

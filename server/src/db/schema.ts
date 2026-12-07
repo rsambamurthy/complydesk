@@ -515,7 +515,7 @@ export const filingChecks = pgTable('filing_checks', {
   createdAt: createdAt(),
 }, (t) => [index('filing_checks_ob_ix').on(t.obligationId, t.createdAt)]);
 
-/** Connections of the ComplyDesk browser extension (one per browser), per user. Token shown once; stored as sha256. */
+/** Connections of the Statutra browser extension (one per browser), per user. Token shown once; stored as sha256. */
 export const apiTokens = pgTable('api_tokens', {
   id: id(),
   tenantId: tenantId(),

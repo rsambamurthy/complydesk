@@ -16,7 +16,7 @@ export async function exportUser(tenantId: string, userId: string) {
   if (!u) throw new HttpError(404, 'User not found');
   const rs = await db.select({ name: roles.name }).from(userRoles).innerJoin(roles, eq(roles.id, userRoles.roleId)).where(eq(userRoles.userId, userId));
   return {
-    exportedAt: new Date().toISOString(), kind: 'ComplyDesk user', law: 'Digital Personal Data Protection Act, 2023',
+    exportedAt: new Date().toISOString(), kind: 'Statutra user', law: 'Digital Personal Data Protection Act, 2023',
     profile: { ...strip(u, SECRET), twoFactorOn: u.mfaEnabled, roles: rs.map((r) => r.name) },
     timeLogged: await db.select().from(timeEntries).where(eq(timeEntries.userId, userId)),
     helpQuestions: await db.select({ at: helpQuestions.createdAt, question: helpQuestions.question, page: helpQuestions.page }).from(helpQuestions).where(eq(helpQuestions.userId, userId)),

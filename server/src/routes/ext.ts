@@ -1,6 +1,6 @@
 /**
  * The browser extension's API (Bearer token): who am I, filings with MCA form data, a filing's form data — all read-only —
- * a document read of MCA master data (reviewed and saved in ComplyDesk), and one write: filing status read from the MCA portal (approved / resubmission), confirmed by the user in the panel,
+ * a document read of MCA master data (reviewed and saved in Statutra), and one write: filing status read from the MCA portal (approved / resubmission), confirmed by the user in the panel,
  * applied through the filing workflow like any other step.
  * Token management for the signed-in user lives at /api/auth/extension-tokens; the extension download at /api/extension.zip.
  */
@@ -67,7 +67,7 @@ extRouter.post('/srn-status', h(async (req, res) => {
       const ob = await getObligation(req.staff!.tenant.id, u.obligationId);
       assertClientVisible(req, ob.clientId);
       if ((ob.srn ?? '').toUpperCase() !== u.srn) throw new HttpError(409, 'SRN doesn’t match this filing');
-      const seen = `MCA portal shows “${u.phrase ?? u.status.toLowerCase()}”${u.date ? ` (${u.date})` : ''} — read by the ComplyDesk extension.`;
+      const seen = `MCA portal shows “${u.phrase ?? u.status.toLowerCase()}”${u.date ? ` (${u.date})` : ''} — read by the Statutra extension.`;
       const note = u.status === 'REJECTED' ? `Rejected by MCA. ${seen} File again.` : seen;
       await move(ob, req.staff!, { action: u.status === 'APPROVED' ? 'approved' : 'resubmit', note, srn: null });
       await audit(req, 'obligation.mca_status', 'obligation', ob.id, u);
@@ -79,7 +79,7 @@ extRouter.post('/srn-status', h(async (req, res) => {
 
 /**
  * MCA master data the user has open on the portal (company or director page), read by the extension.
- * Company → a document read to review and save in ComplyDesk (nothing changes until then); director → a comparison.
+ * Company → a document read to review and save in Statutra (nothing changes until then); director → a comparison.
  */
 extRouter.post('/mca-master', h(async (req, res) => {
   const kind = req.body?.kind;
@@ -123,11 +123,11 @@ export const extDownload = [requireStaff, h(async (_req, res) => {
     for (const name of await readdir(dir)) {
       const full = path.join(dir, name);
       if ((await stat(full)).isDirectory()) await add(full, `${prefix}${name}/`);
-      else zip.file(`complydesk-extension/${prefix}${name}`, await readFile(full));
+      else zip.file(`statutra-extension/${prefix}${name}`, await readFile(full));
     }
   };
   await add(EXT_DIR, '');
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', 'attachment; filename="complydesk-extension.zip"');
+  res.setHeader('Content-Disposition', 'attachment; filename="statutra-extension.zip"');
   res.send(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
 })];

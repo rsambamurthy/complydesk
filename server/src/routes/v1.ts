@@ -59,7 +59,7 @@ export const ROUTES: ApiRoute[] = [
   { method: 'get', path: '/filings/:id', summary: 'One filing', tags: ['Filings'], response: Filing },
 ];
 const spec = () => openApi({
-  title: 'ComplyDesk API', version: '1.0.0', keyPrefix: KEY_PREFIX, serverUrl: '/api/v1', routes: ROUTES,
+  title: 'Statutra API', version: '1.0.0', keyPrefix: KEY_PREFIX, serverUrl: '/api/v1', routes: ROUTES,
   description: 'Client companies and their compliance calendar. Create a key under Administration → Integrations; send it as Authorization: Bearer cd_…. Events go to your webhooks, signed with X-Integrata-Signature.',
 });
 

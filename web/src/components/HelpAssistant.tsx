@@ -1,5 +1,5 @@
 /**
- * "Ask ComplyDesk": the help assistant. One component for the Help page and the "?" drawer.
+ * "Ask Statutra": the help assistant. One component for the Help page and the "?" drawer.
  * Answers come from the user manual (AI when set up, otherwise manual search); each links to its manual sections.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -51,7 +51,7 @@ export function HelpAssistant({ page, index, onOpenSection }: { page: string; in
       <div className="ha-log" aria-live="polite">
         {!msgs.length && (
           <div className="ha-intro">
-            <p>Ask how to do something in ComplyDesk — answers come from the user manual{index?.mode === 'search' ? ' (manual search; the AI assistant isn’t switched on in this workspace)' : ''}.</p>
+            <p>Ask how to do something in Statutra — answers come from the user manual{index?.mode === 'search' ? ' (manual search; the AI assistant isn’t switched on in this workspace)' : ''}.</p>
             {!!index?.suggestions.length && <div className="ha-sugs">{index.suggestions.map((s) => <button key={s} type="button" className="chip-btn" onClick={() => ask(s)}>{s}</button>)}</div>}
           </div>
         )}

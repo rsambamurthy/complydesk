@@ -1,4 +1,4 @@
-# Subscriptions (firms paying Integrata for ComplyDesk)
+# Subscriptions (firms paying Integrata for Statutra)
 
 ## Pieces
 - `server/src/platform/plans.ts` — pure: `Plan`, `Seller`, `DEFAULT_PLANS` (Starter 25 clients / 5 users ₹12,000; Growth 50 / 10 ₹20,000; Practice 100 / 20 ₹30,000; Firm 300 / 40 ₹75,000 — per year, before GST), `quote()` (NEW / RENEW / UPGRADE / refused), `withGst()` (via `billing/calc.ts invoiceTotals`), `limitsFor()`, `RENEWAL_REMINDER_DAYS`. Tested in `tests/plans.test.ts`.

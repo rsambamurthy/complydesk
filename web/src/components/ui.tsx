@@ -1,7 +1,7 @@
 import type { ObStatus } from '../lib/types';
 import { STATUS_LABEL, daysFrom, fmtDate, isDone } from '../lib/format';
 
-// Shared pieces come from the Integrata UI kit; ComplyDesk's own (status badge, due date) are below.
+// Shared pieces come from the Integrata UI kit; Statutra's own (status badge, due date) are below.
 export { Modal, Alert, Empty, Spinner, Badge, Button } from '@integrata/ui';
 
 const STATUS_CLASS: Record<ObStatus, string> = { OPEN: 'badge-invited', IN_PROGRESS: 'badge-under_review', FILED: 'badge-approved', NOT_APPLICABLE: '' };

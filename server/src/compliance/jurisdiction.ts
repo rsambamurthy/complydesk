@@ -1,4 +1,4 @@
-/** ComplyDesk India as a country pack of @integrata/compliance-kit (ComplyDesk UK is the other). */
+/** Statutra India as a country pack of @integrata/compliance-kit (Statutra UK is the other). */
 import { defineJurisdiction } from '@integrata/compliance-kit';
 import { fyLabel, fyOf } from './dates.js';
 

@@ -20,7 +20,7 @@ export function PlatformSubscriptions() {
   const total = (payments.data ?? []).reduce((s, p) => s + p.total, 0);
   return (
     <div className="page stack">
-      <div className="page-head"><div><h1>Plans &amp; payments</h1><p className="muted">What firms pay Integrata for ComplyDesk.</p></div></div>
+      <div className="page-head"><div><h1>Plans &amp; payments</h1><p className="muted">What firms pay Integrata for Statutra.</p></div></div>
       {!data.gateway.enabled
         ? <Alert kind="warning">Online payment is off: set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET on the server (Railway). Until then record payments from a firm’s row in Firms &amp; sign-up.</Alert>
         : <Alert kind="info">Online payment is on ({data.gateway.mode} mode).</Alert>}

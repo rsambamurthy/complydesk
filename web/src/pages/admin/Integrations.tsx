@@ -49,7 +49,7 @@ export function Integrations() {
 
       <section className="card pad stack" style={{ marginTop: 16 }}>
         <div className="row-between"><h3 style={{ margin: 0 }}>Webhooks</h3><button className="btn btn-primary btn-sm" disabled={!d.data.secretsAvailable} onClick={() => setHook('new')}>Add webhook</button></div>
-        <p className="muted small" style={{ margin: 0 }}>ComplyDesk posts each event as JSON to your address, signed: check <code className="mono">X-Integrata-Signature</code> = sha256 HMAC of <code className="mono">timestamp.body</code> with the webhook’s secret. Failed deliveries are retried for about 9 hours.</p>
+        <p className="muted small" style={{ margin: 0 }}>Statutra posts each event as JSON to your address, signed: check <code className="mono">X-Integrata-Signature</code> = sha256 HMAC of <code className="mono">timestamp.body</code> with the webhook’s secret. Failed deliveries are retried for about 9 hours.</p>
         {!d.data.secretsAvailable && <Alert kind="info">Webhooks need SECRETS_KEY on the server — ask Integrata.</Alert>}
         {webhooks.length === 0 ? <p className="muted small">No webhooks yet.</p> : (
           <div className="table-wrap"><table className="table static">

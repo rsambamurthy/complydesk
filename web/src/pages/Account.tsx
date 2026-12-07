@@ -16,7 +16,7 @@ export function Account() {
   return (
     <div className="page narrow-page">
       <div className="page-head"><div><h1>My account</h1><p className="muted">{me.user.name} · {me.user.email} · {me.tenant.name}</p></div></div>
-      {me.mfa.setupRequired && <Alert kind="warning">Your firm requires two-factor authentication. Turn it on below to carry on using ComplyDesk.</Alert>}
+      {me.mfa.setupRequired && <Alert kind="warning">Your firm requires two-factor authentication. Turn it on below to carry on using Statutra.</Alert>}
       {!me.mfa.available && <Alert kind="info">Two-factor authentication isn’t switched on for this server yet.</Alert>}
       {me.mfa.available && (
         <TwoStepCard enabled={me.mfa.enabled} required={me.mfa.required} autoStart={me.mfa.setupRequired} api={twoStep} onChange={refresh} />

@@ -89,7 +89,7 @@ ok((await admin.call(`/obligations/${f4.id}`)).obligation.stage === 'READY', 'st
 await admin.call('/admin/settings', { method: 'PUT', body: { requireClientApproval: false } });
 
 // 4. Documents
-const pdf = Buffer.from('%PDF-1.4\n% ComplyDesk test\n');
+const pdf = Buffer.from('%PDF-1.4\n% Statutra test\n');
 const fd = () => { const f = new FormData(); f.append('entity', 'obligation'); f.append('entityId', f3.id); f.append('file', new Blob([pdf], { type: 'application/pdf' }), 'DPT-3 draft.pdf'); return f; };
 const up = await exec.call('/files', { body: fd(), expect: 201 });
 const list = await client.call(`/files?entity=obligation&entityId=${f3.id}`);

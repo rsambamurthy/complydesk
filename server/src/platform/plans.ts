@@ -1,5 +1,5 @@
 /**
- * ComplyDesk's own subscription plans and what a payment buys — pure. Plans are data (Integrata edits them in the
+ * Statutra's own subscription plans and what a payment buys — pure. Plans are data (Integrata edits them in the
  * platform console; DEFAULT_PLANS until then). A quote says what kind of payment it is (new, renewal, upgrade), the
  * period it covers and the amount with GST (billing/calc.ts). Tested in tests/plans.test.ts.
  */

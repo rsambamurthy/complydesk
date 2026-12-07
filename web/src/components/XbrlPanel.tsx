@@ -1,5 +1,5 @@
 /**
- * AOC-4 XBRL: the instance document ComplyDesk prepares from the statements, the XBRL details and the records —
+ * AOC-4 XBRL: the instance document Statutra prepares from the statements, the XBRL details and the records —
  * what MCA's business rules still want, what the document covers, and the download.
  */
 import { useLoad } from '../lib/hooks';

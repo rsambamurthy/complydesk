@@ -1,7 +1,7 @@
 /**
- * ComplyDesk side panel: connect to ComplyDesk, pick a filing, find its fields on the MCA page, fill the ones you tick;
- * read filing status (SRNs) from the portal's Application History and update ComplyDesk after you confirm;
- * or read MCA master data (company / director) and check it against ComplyDesk (you save it in ComplyDesk).
+ * Statutra side panel: connect to Statutra, pick a filing, find its fields on the MCA page, fill the ones you tick;
+ * read filing status (SRNs) from the portal's Application History and update Statutra after you confirm;
+ * or read MCA master data (company / director) and check it against Statutra (you save it in Statutra).
  * Talks to the page only through content.js (injected on demand). Never clicks, submits or signs on the portal.
  */
 import { matchFields } from './lib/match.js';
@@ -14,7 +14,7 @@ const state = { conn: null, filings: [], q: '', pack: null, page: [], matches: {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtDate = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
-// ---- ComplyDesk API (Bearer token from "Connect the browser extension" in ComplyDesk) --------------------------
+// ---- Statutra API (Bearer token from "Connect the browser extension" in Statutra) --------------------------
 async function api(path, body) {
   const r = await fetch(`${state.conn.base}/api/ext${path}`, {
     method: body ? 'POST' : 'GET',
@@ -23,7 +23,7 @@ async function api(path, body) {
   });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) { await disconnect(); throw new Error(j.error ?? 'Connect again'); }
-  if (!r.ok) throw new Error(j.error ?? `ComplyDesk said ${r.status}`);
+  if (!r.ok) throw new Error(j.error ?? `Statutra said ${r.status}`);
   return j;
 }
 async function connect(base, token) {
@@ -31,7 +31,7 @@ async function connect(base, token) {
   if (!/^https?:\/\//.test(base)) base = `https://${base}`;
   const origin = new URL(base).origin;
   const granted = await chrome.permissions.request({ origins: [`${origin}/*`] }).catch(() => false);
-  if (!granted) throw new Error('Allow the extension to reach your ComplyDesk address');
+  if (!granted) throw new Error('Allow the extension to reach your Statutra address');
   state.conn = { base: origin, token: token.trim() };
   try {
     const me = await api('/me');
@@ -96,7 +96,7 @@ const flash = (ref) => { const p = state.page.find((x) => x.ref === ref); if (p)
 const STATUS_TEXT = { APPROVED: 'Approved → mark “Approved by MCA”', RESUBMIT: 'Resubmission → mark “MCA asked for resubmission”', REJECTED: 'Rejected → back to you to file again', PENDING: 'Still pending at MCA — no change' };
 async function readSrnStatuses() {
   const filed = await api('/filed');
-  if (!filed.length) { state.srn = { items: [], filed: 0 }; state.msg = { kind: 'warn', text: 'No filings in ComplyDesk are waiting for MCA (stage “Filed” with an SRN).' }; return; }
+  if (!filed.length) { state.srn = { items: [], filed: 0 }; state.msg = { kind: 'warn', text: 'No filings in Statutra are waiting for MCA (stage “Filed” with an SRN).' }; return; }
   const res = await inPage(() => window.__cdx.rows());
   const rows = res.flatMap((r) => r.result ?? []);
   const found = readStatuses(rows, filed.map((f) => f.srn));
@@ -111,12 +111,12 @@ async function applyStatuses() {
     .map((i) => ({ obligationId: i.id, srn: i.srn, status: i.read.status, phrase: i.read.phrase, date: i.read.date }));
   const r = await api('/srn-status', { updates });
   for (const x of r.results) state.srn.results[x.obligationId] = x;
-  state.msg = { kind: r.updated === updates.length ? 'ok' : 'warn', text: `Updated ${r.updated} filing${r.updated === 1 ? '' : 's'} in ComplyDesk${r.updated < updates.length ? `; ${updates.length - r.updated} couldn’t be updated (see below)` : ''}.` };
+  state.msg = { kind: r.updated === updates.length ? 'ok' : 'warn', text: `Updated ${r.updated} filing${r.updated === 1 ? '' : 's'} in Statutra${r.updated < updates.length ? `; ${updates.length - r.updated} couldn’t be updated (see below)` : ''}.` };
 }
 function srnCard() {
   const s = state.srn;
   const head = `<div class="card"><div class="row"><h2 class="grow">MCA filing status</h2><button id="srnread" ${state.busy ? 'disabled' : ''}>Read this page</button></div>
-    <p class="muted small" style="margin:0">On the portal, open <b>Application History</b> (or <b>Track SRN status</b>), then press <b>Read this page</b>. ComplyDesk looks for the SRNs of your filings awaiting MCA and the status beside them.</p>`;
+    <p class="muted small" style="margin:0">On the portal, open <b>Application History</b> (or <b>Track SRN status</b>), then press <b>Read this page</b>. Statutra looks for the SRNs of your filings awaiting MCA and the status beside them.</p>`;
   if (!s) return `${head}</div>`;
   const n = s.items.filter((i) => s.tick[i.id] && i.read.status && i.read.status !== 'PENDING' && !s.results[i.id]?.ok).length;
   return `${head}
@@ -125,9 +125,9 @@ function srnCard() {
       <div class="small mono">SRN ${esc(i.srn)} · filed ${fmtDate(i.filedOn)}</div>
       <div class="small ${i.read.status === 'APPROVED' ? 'ok' : i.read.status === 'PENDING' || !i.read.status ? 'muted' : 'bad'}">${i.read.status ? `Portal: “${esc(i.read.phrase)}”${i.read.date ? ` · ${fmtDate(i.read.date)}` : ''} — ${STATUS_TEXT[i.read.status]}` : 'No status found next to this SRN'}</div>
       ${!i.read.sure && can ? '<div class="small muted">Read from the whole page, not a row — check before ticking.</div>' : ''}
-      ${r ? `<div class="small ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓ Updated in ComplyDesk' : `✗ ${esc(r.error)}`}</div>` : ''}
+      ${r ? `<div class="small ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓ Updated in Statutra' : `✗ ${esc(r.error)}`}</div>` : ''}
     </div>`; }).join('')}
-    ${s.items.length ? `<button class="primary" id="srnapply" ${!n || state.busy ? 'disabled' : ''}>Update ${n} filing${n === 1 ? '' : 's'} in ComplyDesk</button>` : ''}
+    ${s.items.length ? `<button class="primary" id="srnapply" ${!n || state.busy ? 'disabled' : ''}>Update ${n} filing${n === 1 ? '' : 's'} in Statutra</button>` : ''}
   </div>`;
 }
 function bindSrn() {
@@ -151,18 +151,18 @@ async function readMaster() {
   state.master = { data, out };
   state.msg = null;
 }
-const openInComplyDesk = (path) => chrome.tabs.create({ url: `${state.conn.base}${path}` });
+const openInStatutra = (path) => chrome.tabs.create({ url: `${state.conn.base}${path}` });
 function masterCard() {
   const m = state.master;
   const head = `<div class="card"><div class="row"><h2 class="grow">MCA master data</h2><button id="mdread" ${state.busy ? 'disabled' : ''}>Read this page</button></div>
-    <p class="muted small" style="margin:0">On the portal, open <b>View Company/LLP Master Data</b> or <b>View Director Master Data</b>, enter the CIN or DIN and the captcha, then press <b>Read this page</b>. You check and save the details in ComplyDesk.</p>`;
+    <p class="muted small" style="margin:0">On the portal, open <b>View Company/LLP Master Data</b> or <b>View Director Master Data</b>, enter the CIN or DIN and the captcha, then press <b>Read this page</b>. You check and save the details in Statutra.</p>`;
   if (!m) return `${head}</div>`;
   if (m.data.kind === 'COMPANY') {
     const o = m.out;
     return `${head}<div class="fld"><div class="lab"><b>${esc(o.name)}</b></div><div class="small mono">${esc(o.cin)}</div>
       <div class="small">${o.directors} director${o.directors === 1 ? '' : 's'} / signatories · ${o.charges} charge${o.charges === 1 ? '' : 's'} on MCA</div>
       ${o.notes.length ? `<ul class="small" style="margin:6px 0 0;padding-left:18px">${o.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<div class="small ok">Nothing unusual against your records.</div>'}
-      <button class="primary" id="mdopen" style="margin-top:8px">${o.clientId ? `Review changes for ${esc(o.clientName)} in ComplyDesk` : 'Not a client yet — add it in ComplyDesk'}</button></div></div>`;
+      <button class="primary" id="mdopen" style="margin-top:8px">${o.clientId ? `Review changes for ${esc(o.clientName)} in Statutra` : 'Not a client yet — add it in Statutra'}</button></div></div>`;
   }
   const o = m.out;
   const issues = o.rows.filter((r) => r.issues.length).length + o.missingOnMca.length;
@@ -177,8 +177,8 @@ function masterCard() {
 }
 function bindMaster() {
   on('#mdread', 'click', () => run(readMaster));
-  on('#mdopen', 'click', () => { const o = state.master.out; openInComplyDesk(o.clientId ? `/clients/${o.clientId}?mca=${o.id}` : `/clients?mca=${o.id}`); });
-  document.querySelectorAll('[data-client]').forEach((el) => el.addEventListener('click', () => openInComplyDesk(`/clients/${el.dataset.client}`)));
+  on('#mdopen', 'click', () => { const o = state.master.out; openInStatutra(o.clientId ? `/clients/${o.clientId}?mca=${o.id}` : `/clients?mca=${o.id}`); });
+  document.querySelectorAll('[data-client]').forEach((el) => el.addEventListener('click', () => openInStatutra(`/clients/${el.dataset.client}`)));
 }
 
 // ---- Rendering ----------------------------------------------------------------------------------------------
@@ -187,9 +187,9 @@ function render() {
   const msg = state.msg ? `<div class="${state.msg.kind === 'err' ? 'err' : state.msg.kind === 'warn' ? 'note' : 'card small ok'}">${esc(state.msg.text)}</div>` : '';
   if (!state.conn) {
     $app.innerHTML = `${msg}<div class="card">
-      <h2>Connect to ComplyDesk</h2>
-      <p class="muted small">In ComplyDesk, open <b>MCA form filler</b> in the left menu → <b>Create a connection code</b>, and paste it here with the ComplyDesk address shown there.</p>
-      <label class="f">ComplyDesk address<input id="base" placeholder="https://complydesk.integratatech.ai" value="${esc(state.lastBase ?? '')}"></label>
+      <h2>Connect to Statutra</h2>
+      <p class="muted small">In Statutra, open <b>MCA form filler</b> in the left menu → <b>Create a connection code</b>, and paste it here with the Statutra address shown there.</p>
+      <label class="f">Statutra address<input id="base" placeholder="https://statutra.integratatech.ai" value="${esc(state.lastBase ?? '')}"></label>
       <label class="f">Connection code<input id="token" placeholder="cdx_…"></label>
       <button class="primary" id="connect" ${state.busy ? 'disabled' : ''}>Connect</button></div>`;
     on('#connect', 'click', () => { const base = val('#base'); const token = val('#token'); state.lastBase = base; run(async () => { await connect(base, token); await loadFilings(); }); });
@@ -225,7 +225,7 @@ function render() {
         const r = state.results[f.key];
         return `<div class="fld ${f.missing ? 'missing' : ''}">
           <div class="top">${state.page.length && f.value ? `<input type="checkbox" data-tick="${f.key}" ${state.tick[f.key] && state.matches[f.key] ? 'checked' : ''} ${state.matches[f.key] ? '' : 'disabled'} style="width:auto">` : ''}<span class="lab">${esc(f.label)}</span></div>
-          <div class="val">${f.value ? esc(f.value) : f.optional ? '<span class="muted">—</span>' : 'Missing — add it in ComplyDesk'}</div>
+          <div class="val">${f.value ? esc(f.value) : f.optional ? '<span class="muted">—</span>' : 'Missing — add it in Statutra'}</div>
           ${state.page.length && f.value ? `<div class="row to"><span class="muted">→</span><select data-map="${f.key}">${pageOpts(f.key)}</select>${state.matches[f.key] ? `<button class="link" data-show="${esc(state.matches[f.key])}">show</button>` : ''}</div>` : ''}
           ${f.value ? `<div class="row small"><button class="link" data-copy="${f.key}">Copy</button><button class="link" data-put="${f.key}">Put in selected field</button></div>` : ''}
           ${r ? `<span class="small ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓ Filled' : `✗ ${esc(r.why)}`}</span>` : ''}

@@ -156,7 +156,7 @@ export function writeInstance(cin: string, fy: number, facts: Fact[]): { xml: st
   };
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<!-- AOC-4 XBRL instance document prepared with ComplyDesk. C&I taxonomy 2016. Validate with MCA's XBRL validation tool before filing. -->`,
+    `<!-- AOC-4 XBRL instance document prepared with Statutra. C&I taxonomy 2016. Validate with MCA's XBRL validation tool before filing. -->`,
     `<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:in-gaap="${NS['in-gaap']}" xmlns:in-ca="${NS['in-ca']}">`,
     `  <link:schemaRef xlink:type="simple" xlink:href="${SCHEMA_REF}"/>`,
     ...ctxXml,

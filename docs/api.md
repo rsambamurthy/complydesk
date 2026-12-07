@@ -16,7 +16,7 @@ Integrata Standard §4. Administration → Integrations (permission `integration
 - Endpoints with the events they want (`webhook_endpoints`; signing secret sealed with SECRETS_KEY, shown once).
 - Events (`EVENTS` in services/integrations.ts): `client.created`, `filing.filed`, `filing.approved`,
   `filing.resubmission_requested`, `meeting.held` (+ `webhook.tested` from the Test button).
-- Envelope `{ id, event, product: "complydesk", tenant, occurredAt, data }`; headers `X-Integrata-Event / -Delivery /
+- Envelope `{ id, event, product: "statutra", tenant, occurredAt, data }`; headers `X-Integrata-Event / -Delivery /
   -Timestamp / -Signature: sha256=HMAC(secret, timestamp + "." + body)`. Receivers check with api-kit `verifyWebhook`.
 - Delivery is a pg-boss job per attempt; failures retry at 1 min, 5 min, 30 min, 2 h, 6 h, then give up. Every attempt
   is in `webhook_deliveries` (Integrations → Deliveries, with Send again).

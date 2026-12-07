@@ -29,7 +29,7 @@ export function Platform() {
   const count = (s: string) => tenants.data!.filter((t) => t.access.state === s).length;
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Platform console</h1><p className="muted">Every firm on ComplyDesk. Integrata only.</p></div></div>
+      <div className="page-head"><div><h1>Platform console</h1><p className="muted">Every firm on Statutra. Integrata only.</p></div></div>
       {!settings.data.mailConfigured && <Alert kind="warning">Email isn’t set up yet (SMTP_* variables), so verification and approval emails are only written to the server log.</Alert>}
       <TestEmail />
       <SettingsCard s={settings.data} onSaved={settings.reload} />

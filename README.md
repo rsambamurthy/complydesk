@@ -1,4 +1,4 @@
-# ComplyDesk — secretarial compliance (MVP, Sprint 1–2)
+# Statutra — secretarial compliance (MVP, Sprint 1–2)
 
 Every client company's MCA compliance calendar, worked out from its own facts.
 

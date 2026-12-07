@@ -87,7 +87,7 @@ export async function saveInputs(tenantId: string, obligationId: string, values:
 export async function formWorkbook(tenantId: string, obligationId: string) {
   const p = await formPack(tenantId, obligationId);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'ComplyDesk';
+  wb.creator = 'Statutra';
   const ws = wb.addWorksheet(p.form.replace(/[^\w-]/g, ''));
   ws.columns = [{ header: 'Part', width: 34 }, { header: 'Field on the form', width: 52 }, { header: 'Value', width: 48 }, { header: 'Source', width: 14 }];
   ws.getRow(1).font = { bold: true };

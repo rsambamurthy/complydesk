@@ -12,9 +12,9 @@ import type { Tenant } from '../db/schema.js';
 
 const { apiKeys, webhookEndpoints: ep, webhookDeliveries: dl } = schema;
 export const KEY_PREFIX = 'cd';
-export const PRODUCT = 'complydesk';
+export const PRODUCT = 'statutra';
 
-/** Every event ComplyDesk sends, with what it means (shown when choosing events for a webhook). */
+/** Every event Statutra sends, with what it means (shown when choosing events for a webhook). */
 export const EVENTS: Record<string, string> = {
   'client.created': 'A client company was added',
   'filing.filed': 'A filing was filed with MCA (SRN entered)',
@@ -104,7 +104,7 @@ export async function deliver(deliveryId: string) {
   if (!d || d.status === 'DELIVERED' || d.status === 'GAVE_UP') return;
   const [e] = await db.select().from(ep).where(eq(ep.id, d.endpointId));
   if (!e) return;
-  const headers = webhookHeaders({ secret: box.open(e.secretEnc), body: d.body, event: d.event, delivery: d.id, product: 'ComplyDesk' });
+  const headers = webhookHeaders({ secret: box.open(e.secretEnc), body: d.body, event: d.event, delivery: d.id, product: 'Statutra' });
   const r = await postWebhook(e.url, d.body, headers);
   const wait = r.ok ? null : retryDelay(d.attempt);
   await db.update(dl).set({
@@ -130,7 +130,7 @@ export async function resend(tenantId: string, deliveryId: string) {
 export async function testEndpoint(tenant: Tenant, endpointId: string) {
   const [e] = await db.select().from(ep).where(and(eq(ep.id, endpointId), eq(ep.tenantId, tenant.id)));
   if (!e) throw new HttpError(404, 'Webhook not found');
-  const msg = envelope({ event: 'webhook.tested', product: PRODUCT, tenant: tenant.slug, data: { message: 'A test from ComplyDesk' } });
+  const msg = envelope({ event: 'webhook.tested', product: PRODUCT, tenant: tenant.slug, data: { message: 'A test from Statutra' } });
   const [d] = await db.insert(dl).values({ tenantId: tenant.id, endpointId: e.id, eventId: msg.id, event: msg.event, body: JSON.stringify(msg) }).returning({ id: dl.id });
   await deliver(d.id);
   return (await db.select().from(dl).where(eq(dl.id, d.id)))[0];

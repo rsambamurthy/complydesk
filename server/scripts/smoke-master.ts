@@ -1,5 +1,5 @@
 /**
- * MCA master data read by the extension → reviewed and saved in ComplyDesk. Needs the API running and a fresh demo seed.
+ * MCA master data read by the extension → reviewed and saved in Statutra. Needs the API running and a fresh demo seed.
  * Run: npx tsx scripts/smoke-master.ts
  */
 const BASE = process.env.BASE ?? 'http://localhost:4000/api';

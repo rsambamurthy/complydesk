@@ -118,7 +118,7 @@ export async function move(ob: Obligation, staff: StaffCtx, input: z.output<type
 }
 
 export async function recordEvent(obligationId: string, action: string, staff: StaffCtx | undefined, note: string | null, fromStage?: string, toStage?: string) {
-  await db.insert(ev).values({ obligationId, action, note, fromStage, toStage, userId: staff?.user.id ?? null, userName: staff?.user.name ?? 'ComplyDesk' });
+  await db.insert(ev).values({ obligationId, action, note, fromStage, toStage, userId: staff?.user.id ?? null, userName: staff?.user.name ?? 'Statutra' });
 }
 
 export async function history(obligationId: string) {

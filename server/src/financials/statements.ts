@@ -106,7 +106,7 @@ export function checkStatements(f: Figures, opts: { roundedTo?: number; paidUpOn
   }
   const sc = v('shareCapital', 'cy');
   if (sc !== null && opts.paidUpOnRecord !== null && opts.paidUpOnRecord !== undefined && !near(sc, opts.paidUpOnRecord, 1))
-    out.push({ level: 'look', text: `Share capital in the statements is ${inr(sc)}; ComplyDesk has paid-up capital ${inr(opts.paidUpOnRecord)}. Update the client, or check for an allotment (PAS-3) during the year.`, keys: ['shareCapital'] });
+    out.push({ level: 'look', text: `Share capital in the statements is ${inr(sc)}; Statutra has paid-up capital ${inr(opts.paidUpOnRecord)}. Update the client, or check for an allotment (PAS-3) during the year.`, keys: ['shareCapital'] });
   if ((v('revenue', 'cy') ?? 0) === 0 && (v('totalIncome', 'cy') ?? 0) === 0) out.push({ level: 'look', text: 'No revenue this year — correct?', keys: ['revenue'] });
   return out;
 }

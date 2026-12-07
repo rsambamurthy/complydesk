@@ -1,5 +1,5 @@
 /**
- * Administration → Plan & payment: the firm's ComplyDesk plan, usage against its limits, paying online (Razorpay
+ * Administration → Plan & payment: the firm's Statutra plan, usage against its limits, paying online (Razorpay
  * Checkout) and Integrata's tax invoices. Works while the workspace is read-only — that is how it gets renewed.
  */
 import { useState } from 'react';
@@ -71,8 +71,8 @@ export function Subscription() {
       if (c.mode === 'mock') { setMockPay(c); return; }
       const Razorpay = await loadCheckout();
       new Razorpay({
-        key: c.key, order_id: c.orderId, amount: c.amount, currency: c.currency, name: 'ComplyDesk', description: c.description, prefill: c.prefill,
-        notes: { firm: c.firm }, // Razorpay needs a hex colour: the ComplyDesk accent token's value.
+        key: c.key, order_id: c.orderId, amount: c.amount, currency: c.currency, name: 'Statutra', description: c.description, prefill: c.prefill,
+        notes: { firm: c.firm }, // Razorpay needs a hex colour: the Statutra accent token's value.
         theme: { color: getComputedStyle(document.documentElement).getPropertyValue('--ig-accent').trim() || '#0f766e' },
         handler: (r: any) => confirm({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature })
           .catch((e) => setMsg({ kind: 'error', text: e.message })),

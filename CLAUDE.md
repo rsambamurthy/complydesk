@@ -1,4 +1,4 @@
-# ComplyDesk (working name) — working rules
+# Statutra (working name) — working rules
 
 ## Integrata Standard (read first)
 
@@ -14,7 +14,9 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - Staff MFA, CSRF guard, 404 for records the user cannot see, at most 20 problems in an error.
 
 ### Differences from the Integrata Standard
-- ComplyDesk keeps its own CSS classes for product screens (calendar, registers, print pages) on the `--ig-*` tokens;
+
+- Product renamed ComplyDesk -> Statutra (Dec 2026). Screens, emails, docs and the public API `product` field say Statutra. Kept on purpose: the kit product code `complydesk` (setProduct, data-product, accent preset in @integrata/ui), the API key prefix `cd_` (existing keys keep working), WhatsApp template names `complydesk_*` (already approved names can't be renamed in Meta), the dev-only secrets fallback, the GitHub repo name and Railway service names.
+- Statutra keeps its own CSS classes for product screens (calendar, registers, print pages) on the `--ig-*` tokens;
   print pages (invoices, minutes, registers) use print typography (Georgia, A4) on purpose.
 - Directors' and shareholders' records are statutory registers (Companies Act): exported on a DPDP request, never erased.
 - AI document reading sends the document image itself (pseudonymising an image isn't possible); the workspace AI
@@ -28,8 +30,8 @@ Secretarial compliance for CS firms and in-house CS: Private Ltd + OPC (MVP). Sa
 ## Reuse, never duplicate (standing rule)
 Build once, use everywhere. Before writing a helper, component or rule, look for an existing one and extend it.
 
-### Shared with ComplyDesk UK — `@integrata/compliance-kit`
-ComplyDesk UK (`rsambamurthy/complydesk-uk`) is a separate repo on the same core. Anything both countries need lives once in
+### Shared with Statutra UK — `@integrata/compliance-kit`
+Statutra UK (`rsambamurthy/complydesk-uk`) is a separate repo on the same core. Anything both countries need lives once in
 `@integrata/compliance-kit` (`integrata-platform/packages/compliance-kit`) and is imported, never copied: calendar dates
 (`addDays`, `addMonths`, `todayIn`), rule matching (`ruleApplies`, `inForce`, `eventObligation`, `lateFeeEstimate`, `Generated`),
 filing stages and moves (`STAGES`, `movesOf`, `nextStage`, `moveBlocked`). India's pack is `compliance/jurisdiction.ts` (`INDIA`:
@@ -65,7 +67,7 @@ behaviour, change the kit, release it (`compliance-kit-release` branch = subtree
 - **Team workload and time**: `services/workload.ts` (per-person open / overdue / stuck / reviews / filed / hours, hours by client vs invoiced), `time_entries`, routes `/api/team` (`team.view`); web `pages/Team.tsx`, `components/TimeLog.tsx` (in `FilingModal`). Documented in `docs/team.md`; smoke `scripts/smoke-team.ts`.
 - **MCA master data from the portal**: pure `extension/lib/master.js` (company / director master data pages → data; tested); `content.js` `page()`; `services/mcaMaster.ts` (`readCompanyPage` stores an MCA_MASTER read with `model = mca-portal`, `portalNotes`, `compareDirector`); `POST /api/ext/mca-master`; web opens the read with `?mca=` (`usePortalRead` in `DocumentReader.tsx`). Documented in `docs/extension.md`; smoke `scripts/smoke-master.ts`.
 - **Financial statements / AOC-4 XBRL**: Schedule III lines, checks and XBRL applicability are pure in `server/src/financials/statements.ts` (tested); doc type FIN_STATEMENTS (read on an AOC-4 filing → form data `fs.<line>.cy/py`), review `StatementsReview`; AOC-4 Part B and the AOC-4 XBRL pack in `eforms/forms.ts`; client flag `xbrl` swaps AOC4 ↔ AOC4_XBRL via `applies.notFlags`. Documented in `docs/documents.md`, `docs/eforms.md`; smoke `scripts/smoke-statements.ts`.
-- **XBRL instance (AOC-4 XBRL)**: taxonomy facts generated from MCA's C&I 2016 package into `server/src/xbrl/ci2016.generated.ts` (`scripts/xbrl-taxonomy.py`; never edit by hand); pure `xbrl/instance.ts` (type / period / dimension / default-member checks, calculation linkbase + parent-child rule, XML writer) and `xbrl/aoc4.ts` (ComplyDesk data → facts, business rules, `COVERAGE`); `services/xbrl.ts` (data from the form pack context `packContext` + `xbrl.*` details in `eforms/forms.ts` `XBRL_DETAILS`); routes `GET /api/obligations/:id/xbrl` and `/xbrl.xml`; web `components/XbrlPanel.tsx` on the form pack. Dev check `scripts/xbrl-schema-check.py` (schema + dimensions against the official package). Documented in `docs/xbrl.md`; tests `tests/xbrl.test.ts`; smoke `scripts/smoke-xbrl.ts`.
+- **XBRL instance (AOC-4 XBRL)**: taxonomy facts generated from MCA's C&I 2016 package into `server/src/xbrl/ci2016.generated.ts` (`scripts/xbrl-taxonomy.py`; never edit by hand); pure `xbrl/instance.ts` (type / period / dimension / default-member checks, calculation linkbase + parent-child rule, XML writer) and `xbrl/aoc4.ts` (Statutra data → facts, business rules, `COVERAGE`); `services/xbrl.ts` (data from the form pack context `packContext` + `xbrl.*` details in `eforms/forms.ts` `XBRL_DETAILS`); routes `GET /api/obligations/:id/xbrl` and `/xbrl.xml`; web `components/XbrlPanel.tsx` on the form pack. Dev check `scripts/xbrl-schema-check.py` (schema + dimensions against the official package). Documented in `docs/xbrl.md`; tests `tests/xbrl.test.ts`; smoke `scripts/smoke-xbrl.ts`.
 - **Subscriptions (firms paying Integrata)**: pure `server/src/platform/plans.ts` (plans, `quote`, GST, limits; tested); `lib/razorpay.ts` (orders, signatures; `PAYMENTS_DRIVER=mock`); `services/subscription.ts` (summary, checkout/confirm/webhook/offline → one `markPaid`, invoices in the billing invoice shape, plan limits `assertClientCapacity` / `assertUserCapacity`, renewal reminders); routes `/api/subscription` (exempt from requireWritable), `POST /api/razorpay/webhook` (raw body, before CSRF), platform plans/seller/payments; web `pages/admin/Subscription.tsx`, `pages/PlatformSubscriptions.tsx`, invoices print via the shared `pages/InvoicePrint.tsx`. Documented in `docs/subscription.md`; smoke `scripts/smoke-subscription.ts`.
 - **Integrata kits**: `@integrata/ui` (screens: AppFrame, Modal, Alert, Badge, Button, TabStrip, ExcelImportModal, TwoStepCard, formatters — never copy them), `@integrata/server-kit` (security headers, CSRF, errors, pg-boss jobs in `jobs.ts`, pino `logger`, rate limits in `lib/rateLimits.ts`, TOTP, `secretBox` in `lib/secrets.ts`, AI privacy mode), `@integrata/api-kit` (public API and webhooks), `@integrata/compliance-kit` (dates, rule matching, workflow). Pinned by release commit in package.json.
 - **Two-factor sign-in**: `lib/twoFactor.ts`, routes in `routes/auth.ts` (`/mfa/*`), `pages/Account.tsx`; firm switch `requireMfa`; admin reset in Users. Smoke `scripts/smoke-mfa.ts`.

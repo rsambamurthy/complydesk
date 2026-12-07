@@ -95,7 +95,7 @@ export async function registersWorkbook(tenantId: string, clientId: string, code
   const client = await getClient(tenantId, clientId);
   const ctx = await contextFor(tenantId, clientId);
   const specs = code ? [specOr404(code)] : REGISTERS;
-  const wb = new ExcelJS.Workbook(); wb.creator = 'ComplyDesk';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'Statutra';
   for (const spec of specs) {
     const v = buildRegister(spec, ctx);
     const ws = wb.addWorksheet(v.short.replace(/[^\w &-]/g, '').slice(0, 30));

@@ -1,5 +1,5 @@
 /**
- * The documents ComplyDesk can read, as data: what to ask the model for (a JSON schema the model must fill in)
+ * The documents Statutra can read, as data: what to ask the model for (a JSON schema the model must fill in)
  * and how to turn its answer into the app's own field shapes. Adding a document = adding an entry here.
  */
 import { BALANCE_SHEET, PROFIT_LOSS } from '../financials/statements.js';

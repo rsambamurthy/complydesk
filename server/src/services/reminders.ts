@@ -86,15 +86,15 @@ const GROUPS: [DigestItem['group'], string][] = [['overdue', 'Overdue'], ['revie
 export function renderDigest(user: Pick<User, 'name'>, tenantName: string, items: DigestItem[]) {
   const sorted = (g: string) => items.filter((i) => i.group === g).sort((a, b) => a.date.localeCompare(b.date));
   const parts = GROUPS.filter(([g]) => sorted(g).length);
-  const subject = `ComplyDesk: ${parts.map(([g, l]) => `${sorted(g).length} ${l.toLowerCase()}`).join(', ')}`;
+  const subject = `Statutra: ${parts.map(([g, l]) => `${sorted(g).length} ${l.toLowerCase()}`).join(', ')}`;
   const text = [`Hello ${user.name},`, '', `Here is what needs attention in ${tenantName} today:`, '',
     ...parts.flatMap(([g, l]) => [`${l.toUpperCase()}`, ...sorted(g).map((i) => `  • ${i.text}\n    ${i.link}`), '']),
-    `Open ComplyDesk: ${appUrl('/dashboard')}`, '', 'You get this email because items are assigned to you. Change it under Administration → Users (“Daily reminder email”).', '— ComplyDesk by Integrata'].join('\n');
+    `Open Statutra: ${appUrl('/dashboard')}`, '', 'You get this email because items are assigned to you. Change it under Administration → Users (“Daily reminder email”).', '— Statutra by Integrata'].join('\n');
   const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c2333;max-width:640px">
 <p>Hello ${esc(user.name)},</p><p>Here is what needs attention in <b>${esc(tenantName)}</b> today:</p>
 ${parts.map(([g, l]) => `<h3 style="font-size:15px;margin:18px 0 6px;color:${g === 'overdue' ? '#b42318' : '#2f3a8f'}">${l} (${sorted(g).length})</h3><ul style="padding-left:18px;margin:0">${sorted(g).map((i) => `<li style="margin:4px 0"><a href="${esc(i.link)}" style="color:#1c2333">${esc(i.text)}</a></li>`).join('')}</ul>`).join('')}
-<p style="margin-top:20px"><a href="${esc(appUrl('/dashboard'))}" style="background:#2f3a8f;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none">Open ComplyDesk</a></p>
+<p style="margin-top:20px"><a href="${esc(appUrl('/dashboard'))}" style="background:#2f3a8f;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none">Open Statutra</a></p>
 <p style="color:#6b7280;font-size:12px">You get this email because items are assigned to you. Turn it off under Administration → Users (“Daily reminder email”).</p></div>`;
   return { subject, text, html };
 }

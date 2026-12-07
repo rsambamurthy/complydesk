@@ -1,6 +1,6 @@
 # AOC-4 XBRL instance document
 
-ComplyDesk writes the XBRL instance document for AOC-4 XBRL filings of companies following Accounting Standards
+Statutra writes the XBRL instance document for AOC-4 XBRL filings of companies following Accounting Standards
 (MCA's **C&I taxonomy 2016**, Schedule III Division I). Ind AS companies (Ind AS taxonomy 2017) are not covered yet.
 
 ## Where the data comes from
@@ -15,7 +15,7 @@ ComplyDesk writes the XBRL instance document for AOC-4 XBRL filings of companies
 ## How it's built (`server/src/xbrl/`)
 - `ci2016.generated.ts` — element names, types, period types, balances, typed domains, axis defaults, enumerations / patterns and calculation arcs, generated from MCA's package by `scripts/xbrl-taxonomy.py` (the package the MCA validator downloads, `Taxonomy-2016-03-31`). The package itself is not in the repo.
 - `instance.ts` — pure. `checkFact` refuses elements not in the taxonomy, abstract ones, wrong types, values outside enumerations or patterns (CIN, PAN, DIN, SRN), wrong axes / members, and default members (never written). `checkCalculations` applies the calculation linkbase and MCA generic business rule 1 (a non-zero parent needs a part; parts need their parent). `writeInstance` writes contexts (CIN scheme, dimensions in the scenario, no unused or duplicate contexts), units (INR, shares, pure, INR per share) and facts (`decimals`, never `precision`); schemaRef `https://www.mca.gov.in/V3XBRL/2016/07/26/Taxonomy/CnI/in-ci-ent-2016-03-31.xsd`.
-- `aoc4.ts` — pure. ComplyDesk data → facts; MCA business rules (mandatory BS / P&L elements reported as 0 when nil, non-negative elements, equity and liabilities = assets, EPS, share capital note when share capital > 0, paid-up × par = share capital, auditor and signatory fields); `COVERAGE` (what's included, partly, not yet).
+- `aoc4.ts` — pure. Statutra data → facts; MCA business rules (mandatory BS / P&L elements reported as 0 when nil, non-negative elements, equity and liabilities = assets, EPS, share capital note when share capital > 0, paid-up × par = share capital, auditor and signatory fields); `COVERAGE` (what's included, partly, not yet).
 - `services/xbrl.ts` — gathers the data; `GET /api/obligations/:id/xbrl` (issues, coverage, fact count) and `GET /api/obligations/:id/xbrl.xml` (download, audited).
 
 ## Checking

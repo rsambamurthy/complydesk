@@ -1,6 +1,6 @@
 # MCA form data packs
 
-MCA V3 forms are web forms filled on the portal (enter the CIN and the portal pre-fills the registration details). For each filing that has a pack, ComplyDesk lays out every field of the form in the form's own order and wording, filled from the records, so the team copies values in rather than looking them up.
+MCA V3 forms are web forms filled on the portal (enter the CIN and the portal pre-fills the registration details). For each filing that has a pack, Statutra lays out every field of the form in the form's own order and wording, filled from the records, so the team copies values in rather than looking them up.
 
 Open it from the filing (**Open … form data**) or `/filings/:id/form`. Each field shows where its value comes from:
 - **From records** — client details, directors & KMP, register of members, auditor, AGM dates, meetings held. A missing one links to where to fix it.
@@ -13,7 +13,7 @@ Tables (shareholders, directors & KMP at year end, changes in the year, meetings
 |---|---|---|
 | MGT-7 / MGT-7A | MGT7, MGT7A, MGT7A_OPC | Parts I–XI; AGM due date (31 Dec for the first FY); MGT-8 flagged when paid-up ≥ ₹10 cr or turnover ≥ ₹50 cr |
 | AOC-4 | AOC4, AOC4_OPC | Part A, auditor; Part B = every Schedule III line, current and previous year (`fs.<line>.cy/py`, read from the statements or typed); CSR annexure flagged on s.135 thresholds (net worth, turnover, profit from the lines) |
-| AOC-4 XBRL | AOC4_XBRL | Same data + *XBRL details* parts (`xbrl.*`: employees, board meeting, rounding, revenue / depreciation splits, CSR, EPS, shares, signing auditor); table *XBRL working paper*; ComplyDesk generates the instance document — see `docs/xbrl.md`. |
+| AOC-4 XBRL | AOC4_XBRL | Same data + *XBRL details* parts (`xbrl.*`: employees, board meeting, rounding, revenue / depreciation splits, CSR, EPS, shares, signing auditor); table *XBRL working paper*; Statutra generates the instance document — see `docs/xbrl.md`. |
 | DIR-12 | DIR12 | Purpose from the director's dates; category; reason for cessation; attachments by purpose |
 | ADT-1 | ADT1 | Auditor, term, appointment date |
 | PAS-3 | PAS3 | Allotment details; amount = shares × (nominal + premium); extra attachments for private placement / non-cash |

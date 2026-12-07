@@ -70,7 +70,7 @@ ${section('Waiting for your approval', r.waiting, (i) => [`<b>${esc(i.form)}</b>
 ${section('Coming up in the next 60 days', r.upcoming, (i) => [`<b>${esc(i.form)}</b> ${esc(i.title)}${i.period ? ` · ${esc(i.period)}` : ''}`, `due ${d(i.dueDate)}${i.provisional ? ' (est.)' : ''}`, ''])}
 ${section('Done recently', r.done, (i) => [`<b>${esc(i.form)}</b> ${esc(i.title)}${i.period ? ` · ${esc(i.period)}` : ''}`, `filed ${d(i.filedOn)}`, i.srn ? `SRN ${esc(i.srn)}` : ''], '#15803d')}
 ${r.dsc.length ? `<h3 style="font-size:15px;margin:20px 0 6px;color:#b45309">Digital signatures (DSC) to renew</h3><ul style="margin:0;padding-left:18px">${r.dsc.map((x) => `<li>${esc(x.name)} — ${x.expired ? 'expired' : 'expires'} ${d(x.dscExpiry)}</li>`).join('')}</ul>` : ''}
-<p style="margin-top:22px;color:#6b7280;font-size:12px">Late fees are estimates. Dates marked “est.” depend on a date not yet recorded (usually the AGM). Questions? Reply to this email.<br>Prepared by ${esc(r.firm.name)} with ComplyDesk.</p></div>`;
+<p style="margin-top:22px;color:#6b7280;font-size:12px">Late fees are estimates. Dates marked “est.” depend on a date not yet recorded (usually the AGM). Questions? Reply to this email.<br>Prepared by ${esc(r.firm.name)} with Statutra.</p></div>`;
   const line = (i: ReportItem, extra: string) => `  • ${i.form} ${i.title}${i.period ? ` · ${i.period}` : ''} — ${extra}`;
   const text = [`${r.client.name} (CIN ${r.client.cin})`, `Compliance status as on ${d(r.asOf)}: ${STATUS_TEXT[r.status as keyof typeof STATUS_TEXT]}`, '',
     ...(r.overdue.length ? ['OVERDUE', ...r.overdue.map((i) => line(i, `was due ${d(i.dueDate)}${i.lateFee ? `, late fee ~${rs(i.lateFee)}` : ''}`)), ''] : []),
@@ -104,7 +104,7 @@ export async function sendReport(t: Tenant, clientId: string, opts: { to?: strin
     if (!claimed) return { sent: false, to };
   }
   const mail = renderReport(r);
-  const footer = `\n\nOpen in ComplyDesk: ${appUrl(`/clients/${clientId}`)}`;
+  const footer = `\n\nOpen in Statutra: ${appUrl(`/clients/${clientId}`)}`;
   try { for (const addr of to) await sendMail(addr, mail.subject, mail.text + footer, mail.html); }
   catch (e) { if (opts.period) await db.delete(cr).where(and(eq(cr.clientId, clientId), eq(cr.period, opts.period))); throw e; }
   if (!opts.period) await db.insert(cr).values({ tenantId: t.id, clientId, period: null, sentTo: to, sentBy: opts.by ?? null, summary: r.counts });

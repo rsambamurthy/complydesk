@@ -92,9 +92,10 @@ ok((await admin.call(`/platform/payments/${p3.id}`)).number === p3.invoiceNo, 'p
 const plans = (await admin.call('/platform/plans')).plans;
 await admin.call('/platform/plans', { method: 'PUT', body: plans.map((p: any) => (p.code === 'FIRM' ? { ...p, users: s.usage.users } : p)) });
 const roles = await admin.call('/admin/roles');
-const err = await admin.call('/admin/users', { body: { name: 'One Too Many', email: 'extra@demo.in', password: 'Extra@12345', roleIds: [roles[0].id], clientIds: [], status: 'ACTIVE' }, expect: 402 });
+const staffRole = roles.find((r: any) => !r.key?.startsWith('CLIENT_')) ?? roles[0];
+const err = await admin.call('/admin/users', { body: { name: 'One Too Many', email: 'extra@demo.in', password: 'Extra@12345', roleIds: [staffRole.id], clientIds: [], status: 'ACTIVE' }, expect: 402 });
 ok(err.error.includes('team members'), 'a user beyond the plan is refused');
 await admin.call('/platform/plans', { method: 'PUT', body: plans });
-await admin.call('/admin/users', { body: { name: 'One More', email: 'extra@demo.in', password: 'Extra@12345', roleIds: [roles[0].id], clientIds: [], status: 'ACTIVE' }, expect: 201 });
+await admin.call('/admin/users', { body: { name: 'One More', email: 'extra@demo.in', password: 'Extra@12345', roleIds: [staffRole.id], clientIds: [], status: 'ACTIVE' }, expect: 201 });
 ok(true, 'and allowed once the plan covers it');
 console.log('\nsubscription smoke passed');

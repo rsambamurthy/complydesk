@@ -1,5 +1,5 @@
 /**
- * Matching ComplyDesk's form fields to the fields on the MCA page, by their labels. Pure — tested in
+ * Matching Statutra's form fields to the fields on the MCA page, by their labels. Pure — tested in
  * server/tests/extension.test.ts. MCA V3 field ids are not published, so labels (and aliases) are the contract.
  */
 const STOP = new Set(['the', 'of', 'a', 'an', 'and', 'or', 'in', 'on', 'for', 'to', 'with', 'by', 'whether', 'if', 'any', 'as', 'is', 'please', 'enter', 'select']);

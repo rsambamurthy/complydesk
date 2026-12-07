@@ -1,4 +1,4 @@
-/** Help: the user manual inside ComplyDesk — contents, search, each section, and the assistant. /help and /help/:id. */
+/** Help: the user manual inside Statutra — contents, search, each section, and the assistant. /help and /help/:id. */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -41,7 +41,7 @@ export function Help() {
   return (
     <div className="page help-page">
       <div className="page-head">
-        <div><h1>Help</h1><p className="muted">The ComplyDesk user manual, and an assistant that answers from it.</p></div>
+        <div><h1>Help</h1><p className="muted">The Statutra user manual, and an assistant that answers from it.</p></div>
         {from !== '/help' && <div className="head-actions"><button className="btn btn-secondary" onClick={() => nav(from)}>Back to where I was</button></div>}
       </div>
       <div className="help-grid">
@@ -54,7 +54,7 @@ export function Help() {
             </div>
           ) : (
             <nav>
-              <Link to="/help" className={!id ? 'on' : ''}>Ask ComplyDesk</Link>
+              <Link to="/help" className={!id ? 'on' : ''}>Ask Statutra</Link>
               {top.map((s) => (
                 <div key={s.id}>
                   <Link to={`/help/${s.id}`} className={chapter === s.id ? 'on' : ''}>{s.title}</Link>
@@ -67,7 +67,7 @@ export function Help() {
         <main className="help-main">
           {!id && (
             <section className="card pad">
-              <h2 style={{ marginTop: 0 }}>Ask ComplyDesk</h2>
+              <h2 style={{ marginTop: 0 }}>Ask Statutra</h2>
               {idx ? <HelpAssistant page={from} index={idx} /> : <Spinner />}
               {idx?.pageSection && from !== '/help' && <p className="small muted" style={{ marginBottom: 0 }}>Help for the page you came from: <Link to={`/help/${idx.pageSection}?from=${encodeURIComponent(from)}`}>{short(idx.sections.find((s) => s.id === idx.pageSection)!.title)}</Link></p>}
             </section>
@@ -84,7 +84,7 @@ export function Help() {
                   {pos > 0 ? <Link to={`/help/${top[pos - 1].id}`}>← {short(top[pos - 1].title)}</Link> : <span />}
                   {pos >= 0 && pos < top.length - 1 ? <Link to={`/help/${top[pos + 1].id}`}>{short(top[pos + 1].title)} →</Link> : <span />}
                 </div>
-                <p className="small muted">Still stuck? <Link to="/help">Ask ComplyDesk</Link> or write to info@integratatech.ai.</p>
+                <p className="small muted">Still stuck? <Link to="/help">Ask Statutra</Link> or write to info@integratatech.ai.</p>
               </>}
             </section>
           )}

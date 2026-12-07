@@ -1,5 +1,5 @@
 /** Product name in one place: renaming the product is a one-line change. Same Integrata identity as VendorGate. */
-export const PRODUCT = 'ComplyDesk';
+export const PRODUCT = 'Statutra';
 export const COMPANY = 'Integratatech.ai Pvt Ltd';
 export const COMPANY_URL = 'https://integratatech.ai';
 

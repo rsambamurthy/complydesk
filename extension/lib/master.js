@@ -2,7 +2,7 @@
  * Reading MCA master data pages (View Company / LLP Master Data, View Director Master Data) into plain data.
  * Pure — tested in server/tests/master.test.ts. The page is given as its visible text (lines) and its tables
  * (header + rows of cell text); labels are matched after normalising, so layout changes on the portal don't matter
- * as long as the words stay. Nothing here talks to ComplyDesk or the portal.
+ * as long as the words stay. Nothing here talks to Statutra or the portal.
  */
 const norm = (s) => String(s ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 

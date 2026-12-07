@@ -39,7 +39,7 @@ const st = await ext.call('/ext/srn-status', { body: { updates: [
 ] } });
 ok(st.updated === 2 && st.results[2].error.includes('SRN'), 'approved and resubmission applied; wrong SRN refused');
 const hist = (await exec.call(`/obligations/${filed[0].id}`)).history;
-ok(hist.some((h: any) => h.action === 'approved' && h.note.includes('read by the ComplyDesk extension') && h.userName === 'Karthik S'), 'history: approved, by whom, read from the portal');
+ok(hist.some((h: any) => h.action === 'approved' && h.note.includes('read by the Statutra extension') && h.userName === 'Karthik S'), 'history: approved, by whom, read from the portal');
 const again = await ext.call('/ext/srn-status', { body: { updates: [{ obligationId: filed[0].id, srn: filed[0].srn, status: 'APPROVED' }] } });
 ok(again.updated === 0, 'already approved: nothing to do');
 ok(!(await ext.call('/ext/filed')).some((f: any) => f.id === filed[0].id || f.id === filed[1].id), 'they drop off the awaiting-MCA list');

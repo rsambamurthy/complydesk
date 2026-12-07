@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-// The Integrata UI kit first (tokens, fonts, frame, components), then ComplyDesk's own styles.
+// The Integrata UI kit first (tokens, fonts, frame, components), then Statutra's own styles.
 import '@integrata/ui/styles.css';
 import './styles.css';
 import { setLocale, setProduct } from '@integrata/ui';

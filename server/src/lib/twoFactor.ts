@@ -12,7 +12,7 @@ export const twoFactorAvailable = secretsAvailable;
 
 export async function startSetup(email: string, workspace: string) {
   assertSecrets('Two-factor authentication');
-  const t = await newTotp({ issuer: 'ComplyDesk', account: `${email} (${workspace})` });
+  const t = await newTotp({ issuer: 'Statutra', account: `${email} (${workspace})` });
   return { sealed: box.seal(t.secret), qr: t.qrDataUrl, secret: t.secret };
 }
 
