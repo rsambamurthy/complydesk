@@ -61,6 +61,8 @@ export const workspaceCode = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-
 export const signupInput = z.object({
   firmName: z.string().trim().min(3, 'Enter the firm’s name'),
   workspace: workspaceCode,
+  professionalBody: z.enum(['ICSI', 'ICAI', 'ICMAI', 'OTHER']).nullish().transform((v) => v || null),
+  /** Membership / COP number with the professional body (column kept as icsi_number). */
   icsiNumber: z.string().trim().max(30).nullish().transform((v) => v || null),
   city: z.string().trim().min(2, 'Enter the city'),
   gstin: z.string().trim().toUpperCase().nullish().transform((v) => v || null)
@@ -89,7 +91,7 @@ export async function signUp(input: z.output<typeof signupInput>) {
   const status = settings.requireApproval ? 'PENDING_APPROVAL' : 'TRIAL';
   const [t] = await db.update(tenants).set({
     status, trialEndsAt: status === 'TRIAL' ? new Date(Date.now() + settings.trialDays * DAY) : null,
-    icsiNumber: input.icsiNumber, city: input.city, gstin: input.gstin, contactEmail: input.email, contactMobile: input.mobile, source: 'SIGNUP',
+    professionalBody: input.professionalBody, icsiNumber: input.icsiNumber, city: input.city, gstin: input.gstin, contactEmail: input.email, contactMobile: input.mobile, source: 'SIGNUP',
   }).where(eq(tenants.id, tenant.id)).returning();
   // A self sign-up must confirm its email (workspaces and users created by an admin count as confirmed).
   await db.update(users).set({ mobile: input.mobile, emailVerifiedAt: null }).where(eq(users.id, admin.id));

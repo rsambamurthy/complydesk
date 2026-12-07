@@ -78,7 +78,7 @@ function GettingStarted() {
       <h3 style={{ margin: 0 }}>Welcome! Three steps to your first compliance calendar</h3>
       <ol style={{ margin: 0, paddingInlineStart: 20, lineHeight: 2 }}>
         <li><strong>Add your clients</strong> — <Link to="/clients/import">import them from Excel</Link> (with directors and shareholders) or <Link to="/clients">add one by one</Link>. Each client’s calendar appears straight away.</li>
-        {can('users.manage') && <li><strong>Invite your team</strong> — <Link to="/admin/users">add CS executives and partners</Link>.</li>}
+        {can('users.manage') && <li><strong>Invite your team</strong> — <Link to="/admin/users">add executives and partners</Link>.</li>}
         <li><strong>Check the rules</strong> — <Link to="/admin/rules">the due dates the calendar uses</Link>; change any your practice reads differently.</li>
       </ol>
     </section>

@@ -1,5 +1,5 @@
 /**
- * Database schema. One workspace (tenant) = one CS firm or one in-house secretarial team.
+ * Database schema. One workspace (tenant) = one practice (CS, CA or CMA firm) or one in-house secretarial team.
  * Every business table carries tenant_id; every query filters by it (see lib/tenant.ts).
  */
 import { randomUUID } from 'node:crypto';
@@ -61,6 +61,8 @@ export const tenants = pgTable('tenants', {
   /** Billing address and state code for Integrata's tax invoice (GSTIN above). */
   billingAddress: text('billing_address'),
   billingState: text('billing_state'),
+  /** The firm's professional body (ICSI, ICAI, ICMAI) and the sign-up member's membership / COP number. */
+  professionalBody: text('professional_body'),
   icsiNumber: text('icsi_number'),
   city: text('city'),
   gstin: text('gstin'),

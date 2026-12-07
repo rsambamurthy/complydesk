@@ -1,4 +1,4 @@
-/** Self sign-up for a CS firm (layout and live workspace-code check as in VendorGate's sign-up). */
+/** Self sign-up for a practice (CS, CA or CMA firm) (layout and live workspace-code check as in VendorGate's sign-up). */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, lastWorkspace } from '../lib/api';
@@ -8,10 +8,14 @@ import { Fields, useRecordForm, type FieldDef } from '../components/RecordForm';
 import { PoweredBy, Wordmark } from '../components/Brand';
 
 const FIELDS: FieldDef[] = [
-  { key: 'firmName', label: 'Firm name', required: true, wide: true, placeholder: 'e.g. Rao & Associates, Company Secretaries' },
+  { key: 'firmName', label: 'Firm name', required: true, wide: true, placeholder: 'e.g. Rao & Associates' },
   { key: 'workspace', label: 'Workspace code', required: true, help: 'Your team types this when they sign in.' },
   { key: 'city', label: 'City', required: true },
-  { key: 'icsiNumber', label: 'ICSI membership / COP no.', placeholder: 'Optional' },
+  { key: 'professionalBody', label: 'Your practice', type: 'select', options: [
+    { value: 'ICSI', label: 'Company Secretaries (ICSI)' }, { value: 'ICAI', label: 'Chartered Accountants (ICAI)' },
+    { value: 'ICMAI', label: 'Cost Accountants (ICMAI)' }, { value: 'OTHER', label: 'Other / in-house team' },
+  ] },
+  { key: 'icsiNumber', label: 'Membership / COP no.', placeholder: 'Optional' },
   { key: 'gstin', label: 'GSTIN', placeholder: 'Optional' },
   { key: 'adminName', label: 'Your name', required: true },
   { key: 'mobile', label: 'Mobile', required: true, placeholder: '10 digits' },

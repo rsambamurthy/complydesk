@@ -2,7 +2,7 @@
 
 ## 1. About ComplyDesk
 
-ComplyDesk keeps every client company's Companies Act / MCA compliance on one calendar and moves each filing from "to do" to "approved by MCA" with a reviewer's check on the way. It is built for company secretary firms and in-house CS teams looking after private limited companies and OPCs.
+ComplyDesk keeps every client company's Companies Act / MCA compliance on one calendar and moves each filing from "to do" to "approved by MCA" with a reviewer's check on the way. It is built for practices that look after private limited companies and OPCs: company secretary (CS) firms, chartered accountant (CA) firms that handle their clients' company-law work, cost accountant firms, and in-house secretarial teams.
 
 What it does for a firm:
 
@@ -16,13 +16,15 @@ What it does for a firm:
 
 - Sends each person one reminder email a day.
 
+Who signs is set by law, not by ComplyDesk: most e-forms (AOC-4, DIR-12, PAS-3, SH-7, CHG-1, MGT-14 and others) can be certified by a practising CS, CA or CMA; MGT-8 and the secretarial audit report are for a practising CS. Every filing is signed by the professional with their own DSC.
+
 ### Who can do what
 
 | Role                     | Who                             | Can                                                                                                              |
 |--------------------------|---------------------------------|------------------------------------------------------------------------------------------------------------------|
-| Firm Admin               | The firm's owner / lead CS      | Everything in the workspace: settings, users, rules, clients, filings, approvals                                 |
-| Partner / Reviewer       | Senior CS who signs off         | Work on clients and filings; approve filings prepared by others; approve over the pre-filing check with a reason; billing |
-| CS Executive             | Team member                     | Keep client records; prepare filings; read documents; use the MCA form filler                                    |
+| Firm Admin               | The firm's owner / lead partner | Everything in the workspace: settings, users, rules, clients, filings, approvals                                 |
+| Partner / Reviewer       | Senior professional who signs off | Work on clients and filings; approve filings prepared by others; approve over the pre-filing check with a reason; billing |
+| Executive                | Team member                     | Keep client records; prepare filings; read documents; use the MCA form filler                                    |
 | Client Admin             | The client company's own person | See their company's calendar; approve filings for filing                                                         |
 | Client Viewer            | The client company's own person | See their company's calendar (read-only)                                                                         |
 | Integrata platform admin | Integrata                       | Approve firm sign-ups, manage trials, maintain the built-in compliance rules                                     |
@@ -57,7 +59,7 @@ A firm signs up, verifies its email and starts a free trial straight away (or wa
 
 ### Sign up and sign in
 
-1.  Open ComplyDesk and choose **Sign up**. Enter the firm name, a short workspace code (e.g. raoassociates), city, ICSI membership number, your name, email, mobile and a password.
+1.  Open ComplyDesk and choose **Sign up**. Enter the firm name, a short workspace code (e.g. raoassociates), city, your practice (Company Secretaries, Chartered Accountants, Cost Accountants or in-house) and membership number, your name, email, mobile and a password.
 
 2.  Open the verification email and click the link. If it doesn't arrive, use **Resend link** on the banner.
 
@@ -77,7 +79,7 @@ Click **?** at the top right of any page to ask ComplyDesk a question. The assis
 
 ### Add your team
 
-1.  **Administration → Users → Add user**: name, email, role (Firm Admin, Partner / Reviewer, CS Executive).
+1.  **Administration → Users → Add user**: name, email, role (Firm Admin, Partner / Reviewer, Executive).
 
 2.  For a client's own people, choose Client Admin or Client Viewer and pick their companies (type to search by name or CIN) — or add them from the client's **Client users** tab.
 
@@ -229,13 +231,13 @@ Every filing moves through the same stages; the buttons on the filing show only 
 
 | Stage                        | Who moves it on                                       | Button                                       |
 |------------------------------|-------------------------------------------------------|----------------------------------------------|
-| To do                        | CS Executive                                          | Start collecting data / Form drafted         |
-| Collecting data              | CS Executive                                          | Form drafted                                 |
-| Drafted                      | CS Executive                                          | Send for review                              |
+| To do                        | Executive                                             | Start collecting data / Form drafted         |
+| Collecting data              | Executive                                             | Form drafted                                 |
+| Drafted                      | Executive                                             | Send for review                              |
 | With reviewer                | Partner / Firm Admin (not the preparer)               | Approve (reviewed) / Return for changes      |
 | With client (if switched on) | Client Admin, or the firm recording an email approval | Approve for filing / Send back with comments |
-| Ready to file                | CS Executive                                          | Uploaded on MCA (enter SRN)                  |
-| Filed                        | CS Executive                                          | Approved by MCA / MCA asked for resubmission |
+| Ready to file                | Executive                                             | Uploaded on MCA (enter SRN)                  |
+| Filed                        | Executive                                             | Approved by MCA / MCA asked for resubmission |
 | Approved by MCA              | —                                                     | Done                                         |
 
 **Not applicable** (with a reason) closes a filing that doesn't apply; **Reopen** brings it back.
@@ -264,7 +266,7 @@ The check sits on every filing (open from Drafted to Ready to file):
 
 - **Draft form against the records** (on request): AI reads the attached draft; ComplyDesk compares CIN, name, year, AGM date, capital, shares, directors, auditor FRN, event dates and DIN.
 
-Red = to fix; amber = to look at; green = matched. While anything is red, **Approve** and **Uploaded on MCA** stay closed. A Partner or Firm Admin can still approve by writing why — it's kept in the History, and holds until the filing is sent back. CS Executives can't override.
+Red = to fix; amber = to look at; green = matched. While anything is red, **Approve** and **Uploaded on MCA** stay closed. A Partner or Firm Admin can still approve by writing why — it's kept in the History, and holds until the filing is sent back. Executives can't override.
 
 ![A filing with the reviewer](/help/image10.png)
 

@@ -9,7 +9,7 @@ import type { Access } from '../lib/types';
 
 interface Settings { requireApproval: boolean; trialDays: number; trialClientLimit: number | null; mailConfigured: boolean }
 interface T {
-  id: string; slug: string; name: string; status: string; trialEndsAt: string | null; paidUntil: string | null; city: string | null; icsiNumber: string | null;
+  id: string; slug: string; name: string; status: string; trialEndsAt: string | null; paidUntil: string | null; city: string | null; professionalBody: string | null; icsiNumber: string | null;
   plan: string | null; gstin: string | null; contactEmail: string | null; contactMobile: string | null; source: string; platformNotes: string | null; createdAt: string;
   clients: number; users: number; lastLogin: string | null; admin: string | null; verified: boolean; access: Access;
 }
@@ -106,7 +106,7 @@ function TenantModal({ t, onClose, onDone }: { t: T; onClose: () => void; onDone
         <dt>Workspace code</dt><dd className="mono">{t.slug}</dd>
         <dt>Status</dt><dd><StatusCell t={t} />{t.trialEndsAt && <span className="small muted"> · trial to {fmtDate(t.trialEndsAt.slice(0, 10))}</span>}</dd>
         <dt>Contact</dt><dd>{t.contactEmail ?? t.admin} · {t.contactMobile ?? '—'}</dd>
-        <dt>City / ICSI / GSTIN</dt><dd>{t.city ?? '—'} · {t.icsiNumber ?? '—'} · {t.gstin ?? '—'}</dd>
+        <dt>City / membership / GSTIN</dt><dd>{t.city ?? '—'} · {[t.professionalBody, t.icsiNumber].filter(Boolean).join(' ') || '—'} · {t.gstin ?? '—'}</dd>
         <dt>Use</dt><dd>{t.clients} client companies · {t.users} users · last sign-in {fmtDateTime(t.lastLogin)}</dd>
       </dl>
       <div className="stack" style={{ marginTop: 16 }}>
