@@ -214,7 +214,11 @@ const OVERRIDES: Record<string, (n: Note) => Note | null> = {
   }),
   '400200': (n) => ({ ...n, title: 'Auditor’s report', status: () => 'required', parts: n.parts.filter((p) => p.kind !== 'table' || p.table !== 'DetailsRegardingAuditorsTable') }),
   '400300': (n) => ({ ...n, status: () => 'optional', parts: n.parts.filter((p) => p.kind === 'table' && p.table === 'DetailsOfManagerSigningFinancialStatementsTable'), why: 'Directors, CS and CFO signing come from the records; add a manager here if one signed.' }),
-  '400400': (n) => ({ ...n, title: 'Directors’ report', status: () => 'required', prefilled: 'Directors signing the report and the number of board meetings come from the records.' }),
+  '400400': (n) => ({
+    ...n, title: 'Directors’ report', status: () => 'required', prefilled: 'Directors signing the report and the number of board meetings come from the records.',
+    // Business rules v1.3: the main product or service with its NIC code is mandatory.
+    needs: [{ table: 'DetailsOfPrincipalBusinessActivitiesContributing10PercentOrMoreOfTotalTurnoverOfCompanyTable', label: 'Principal business activities (main product or service, NIC code, % of turnover)' }],
+  }),
 };
 const range = (stem: string, n: number) => Array.from({ length: n }, (_, i) => `${stem}${i + 1}Member`);
 

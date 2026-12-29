@@ -5,7 +5,13 @@ Builds server/src/xbrl/ci2016.notes.generated.ts from two files MCA publishes fo
   * the taxonomy workbook  Final_Taxonomy-2016-03-31.xlsx   (schema, labels, presentation, definition linkbases)
   * the business rules     Final_Business_Rule_CI_Taxonomy_2016_V*.xls
 
-  python3 -I server/scripts/xbrl-notes-taxonomy.py <taxonomy.xlsx> <business-rules.xls> server/src/xbrl/ci2016.notes.generated.ts
+  python3 -I server/scripts/xbrl-notes-taxonomy.py <taxonomy.xlsx> <business-rules.xls> server/src/xbrl/ci2016.notes.generated.ts [<taxonomy v1.3 export.xlsx>]
+
+The optional fourth file is the later export of the same taxonomy (sheets ELR / Elements / Presentation Link /
+Definition Link / Label Link) that carries the elements MCA added in v1.3 (Oct 2019). Elements it has and the first
+workbook lacks are added in place: label, position in the presentation (after the same preceding element), and line
+item of the same table. With business rules older than V1.3, the published V1.3 rule changes (V13_RULES) are applied
+on top; once the V1.3 business-rules file is used they come from it and V13_RULES is skipped.
 
 Dev-time only (needs openpyxl and xlrd). The app ships the generated data, not MCA's files.
 
@@ -25,6 +31,7 @@ import openpyxl
 import xlrd
 
 xlsx, xls, out = sys.argv[1], sys.argv[2], sys.argv[3]
+update = sys.argv[4] if len(sys.argv) > 4 else None
 wb = openpyxl.load_workbook(xlsx)
 
 
@@ -171,6 +178,43 @@ if role:
     (flush_not_all if 'not-all' in role_title.lower() else lambda n: cubes.setdefault(role, []).extend(flush_role(role, n)))(tops)
 cubes = {k: v for k, v in cubes.items() if v}
 
+# ---- v1.3 elements from the later export
+added = []
+if update:
+    up = openpyxl.load_workbook(update, read_only=True)
+    known = set(labels)
+    for r in up['Elements'].iter_rows(min_row=2, values_only=True):
+        if r[2] and r[2] not in known and not str(r[2]).endswith('Domain'):
+            added.append(r[2])
+    for r in up['Label Link'].iter_rows(min_row=3, values_only=True):
+        if len(r) > 3 and r[2] in added and r[3]:
+            labels[r[2]] = r[3]
+
+    def placements(sheet):
+        """[(role code, element, preceding element)] for the added elements in the export's linkbase."""
+        res, role, prev = [], None, []
+        for r in up[sheet].iter_rows(values_only=True):
+            if r[0] == 'LinkRole':
+                role, prev = re.match(r'\[(\d{6})', str(r[1])).group(1), []
+                continue
+            if not r[1] or r[0] in (None, 'prefix'):
+                continue
+            if r[1] in added:
+                res.append((role, r[1], prev[-1] if prev else None, r[2]))
+            prev.append(r[1])
+        return res
+    for code, el, before, label in placements('Presentation Link'):
+        lst = pres.setdefault(code, [])
+        i = next((k for k, x in enumerate(lst) if x[0] == before), None)
+        if i is None:
+            lst.append([el, 1, label or labels.get(el, el)])
+        else:
+            lst.insert(i + 1, [el, lst[i][1], label or labels.get(el, el)])
+    for code, el, before, _ in placements('Definition Link'):
+        for cube in cubes.get(code, []):
+            if before in cube['items'] and el not in cube['items']:
+                cube['items'].insert(cube['items'].index(before) + 1, el)
+
 # ---- business rules
 spec = book.sheet_by_name('Specific rules for elements')
 mandatory, nonneg = {}, set()
@@ -227,6 +271,36 @@ for i in range(3, s.nrows):
         table_items[tname] = {'items': element_names(text)}
 
 
+# Business-rule changes MCA published with v1.3 (Oct 2019), applied while the rules file is older than V1.3. The
+# conditions "for reporting periods starting on or after 1 April 2018" always hold for filings Statutra makes now.
+V13_RULES = {
+    'mandatory': {'400100': ['NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear', 'WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear'],
+                  'CASH': ['CashAndCashEquivalents']},
+    # Main product / service with its NIC code: every row of the directors' report's principal business activities.
+    'rowItems': {'DetailsOfPrincipalBusinessActivitiesContributing10PercentOrMoreOfTotalTurnoverOfCompanyTable': ['NameOfMainProductOrService', 'DescriptionOfMainProductOrService', 'NICCodeOfProductOrService']},
+    'tableItems': {'DetailsOfMaterialContractsArrangementsTransactionsAtArmsLengthBasisTable': [
+        'NameOfRelatedParty', 'NatureOfRelatedPartyRelationship', 'DescriptionOfNatureOfMaterialContractsArrangementsTransactionsWithRelatedParty',
+        'DurationOfMaterialContractsArrangementsTransactionsWithRelatedParty', 'WhetherApprovalTakenFromBoardForMaterialContractsorArrangementsorTransactionsWithRelatedParty']},
+}
+rules_version = re.search(r'V(\d+(?:\.\d+)?)', xls.split('/')[-1], re.I)
+if update and (not rules_version or float(rules_version.group(1)) < 1.3):
+    for code, els in V13_RULES['mandatory'].items():
+        if code == 'CASH':                       # the role whose presentation holds it
+            code = next((c for c, lst in pres.items() if any(x[0] == els[0] for x in lst) and c.startswith('2')), None)
+            if not code:
+                continue
+        have = mandatory.setdefault(code, [])
+        have.extend(e for e in els if e not in have and e in labels)
+    for table, els in V13_RULES['tableItems'].items():
+        table_items[table] = {'items': [e for e in els if e in labels]}
+    for table, els in V13_RULES['rowItems'].items():
+        cur = table_items.setdefault(table, {'items': []})
+        if 'items' in cur:
+            cur['items'] = list(dict.fromkeys(cur['items'] + [e for e in els if e in labels]))
+        else:
+            cur['except'] = [e for e in cur.get('except', []) if e not in els]
+
+
 def sheet_rows(name, first):
     sh = book.sheet_by_name(name)
     return [[str(c).strip() for c in sh.row_values(i)] for i in range(first, sh.nrows)]
@@ -248,7 +322,7 @@ rules = {'mandatory': mandatory, 'nonNegative': sorted(nonneg), 'tableItems': ta
          'exemptChild': exempt_child, 'calcExempt': calc_exempt, 'countries': countries}
 
 with open(out, 'w') as f:
-    f.write('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook and business rules. Do not edit. */\n/* eslint-disable */\n')
+    f.write('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook' + (' with the v1.3 additions' if update else '') + ' and business rules' + (f' {rules_version.group(0)}' if rules_version else '') + (' + published V1.3 rule changes' if update and (not rules_version or float(rules_version.group(1)) < 1.3) else '') + '. Do not edit. */\n/* eslint-disable */\n')
     for name, val, t in (('ROLES', roles, 'Record<string, { title: string; elr: string }>'), ('LABELS', labels, 'Record<string, string>'),
                          ('PRES', pres, 'Record<string, [string, number, string][]>'),
                          ('CUBES', cubes, 'Record<string, { table: string; axes: { axis: string; domain: string | null; parent: Record<string, string | null> }[]; items: string[]; notAll: Record<string, string[]> }[]>'),
@@ -256,4 +330,5 @@ with open(out, 'w') as f:
                          ('RULES', rules, '{ mandatory: Record<string, string[]>; nonNegative: string[]; tableItems: Record<string, { all?: boolean; except?: string[]; items?: string[] }>; exemptParent: string[][]; exemptChild: string[][]; calcExempt: string[]; countries: string[] }')):
         f.write(f'export const {name}: {t} = {json.dumps(val, separators=(",", ":"), ensure_ascii=False)};\n')
 print(f'{len(roles)} roles, {len(labels)} labels, {sum(len(v) for v in cubes.values())} tables, {len(not_all)} notAll, '
-      f'{sum(len(v) for v in mandatory.values())} mandatory, {len(nonneg)} non-negative, {len(table_items)} table rules')
+      f'{sum(len(v) for v in mandatory.values())} mandatory, {len(nonneg)} non-negative, {len(table_items)} table rules'
+      + (f', v1.3 elements added: {added}' if update else ''))

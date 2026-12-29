@@ -68,6 +68,10 @@ function typed(): Record<string, string> {
   const ps = [{ axis: 'TypesOfPrincipalProductOrServicesAxis', typed: '1' }];
   put('ProductOrServiceCategoryITC4DigitCode', 'CY', '9983', ps); put('DescriptionOfProductOrServiceCategory', 'CY', 'Software services', ps); put('TurnoverOfProductOrServiceCategory', 'CY', 9000000, ps);
   put('HighestTurnoverContributingProductOrServiceITC8DigitCode', 'CY', '99831310', ps); put('DescriptionOfProductOrService', 'CY', 'IT consulting', ps); put('TurnoverOfHighestContributingProductOrService', 'CY', 9000000, ps);
+  // Directors' report: principal business activity (business rules v1.3: main product / service with NIC code).
+  const ba = [{ axis: 'PrincipalBusinessActivitiesOfCompanyAxis', member: 'ProductOrService1Member' }];
+  put('NameOfMainProductOrService', 'CY', 'IT consulting', ba); put('DescriptionOfMainProductOrService', 'CY', 'Software consulting services', ba);
+  put('NICCodeOfProductOrService', 'CY', '62020', ba); put('PercentageToTotalTurnoverOfCompany', 'CY', 1, ba);
   // Directors' report: every mandatory text, briefly.
   for (const el of noteByKey('400400')!.parts.flatMap((p) => p.items).filter((i) => i.mandatory && (i.type === 'text' || i.type === 'string')).map((i) => i.el)) put(el, 'CY', 'Nil');
   return k;
@@ -180,6 +184,19 @@ describe('AOC-4 XBRL with notes', () => {
     expect(fixes.some((t) => /Long-term borrowings in the note = balance sheet: ₹0 in the note vs ₹3,00,000 \(current year\)/.test(t))).toBe(true);
     expect(fixes.some((t) => /Disclosure of revenue is required/.test(t))).toBe(true);
     expect(fixes.some((t) => /row 2\): Qualification/.test(t))).toBe(true);
+  });
+  it('business rules v1.3: employees and sustainability report reported once, board approval on every material related-party contract', () => {
+    const { xml } = aoc4Instance(full());
+    expect(xml.match(/<in-ca:NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear /g)).toHaveLength(1);
+    expect(xml.match(/<in-ca:WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear /g)).toHaveLength(1);
+    const notes = { ...noteDefaults(defaultsIn()), ...typed() };
+    const row = [{ axis: 'MaterialContractsArrangementsTransactionsAtArmsLengthBasisAxis', typed: '1' }];
+    notes[factKey('WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis', 'CY')] = 'true';
+    for (const [el, v] of [['NameOfRelatedParty', 'Acme Holdings'], ['NatureOfRelatedPartyRelationship', 'Holding company'], ['DescriptionOfNatureOfMaterialContractsArrangementsTransactionsWithRelatedParty', 'Rent'], ['DurationOfMaterialContractsArrangementsTransactionsWithRelatedParty', '3 years']]) notes[factKey(el, 'CY', row)] = v;
+    const fixes = aoc4Instance(sample(notes)).issues.filter((i) => i.level === 'fix').map((i) => i.text).join(' | ');
+    expect(fixes).toMatch(/Whether approval taken from board for material contracts/);
+    delete notes[factKey('NICCodeOfProductOrService', 'CY', [{ axis: 'PrincipalBusinessActivitiesOfCompanyAxis', member: 'ProductOrService1Member' }])];
+    expect(aoc4Instance(sample(notes)).issues.map((i) => i.text).join(' | ')).toMatch(/NIC code/i);
   });
   it('a note that doesn’t apply is left out; a cash flow statement for a company that needs one is required', () => {
     const d = full();
