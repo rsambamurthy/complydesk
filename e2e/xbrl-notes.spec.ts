@@ -14,7 +14,7 @@ test('AOC-4 XBRL notes: filled from the records, edited and saved on the form pa
   await page.goto(`/filings/${xb.id}/form`);
   const notes = page.locator('section', { has: page.getByRole('heading', { name: 'Notes to accounts (XBRL)' }) });
   await expect(notes).toBeVisible();
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notes-list.png`, fullPage: true });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notes-list.png` });
 
   // Share capital comes from the register of members.
   await notes.getByRole('row', { name: /\[200100\]/ }).click();
@@ -22,7 +22,7 @@ test('AOC-4 XBRL notes: filled from the records, edited and saved on the form pa
   await expect(dialog.getByRole('heading', { name: 'Classes of share capital' }).or(dialog.getByText('Classes of share capital').first())).toBeVisible();
   await dialog.getByRole('link', { name: /Equity shares 1/ }).first().click();
   await expect(dialog.locator('input[title^="From the client"]').first()).toBeVisible();
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notes-share-capital.png`, fullPage: true });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notes-share-capital.png` });
   await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
 
   // The accounting policies note: typed and saved.
@@ -31,5 +31,5 @@ test('AOC-4 XBRL notes: filled from the records, edited and saved on the form pa
   await dialog.getByRole('button', { name: 'Save note' }).click();
   await expect(dialog.getByRole('button', { name: 'Save note' })).toBeDisabled();
   await expect(dialog.locator('textarea').first()).toHaveValue(/historical cost/);
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notes-policies.png`, fullPage: true });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/notes-policies.png` });
 });
