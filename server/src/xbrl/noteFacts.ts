@@ -93,7 +93,9 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   }
 
   // 5. Totals that must agree with the statements.
-  for (const note of NOTES) for (const tie of note.ties ?? []) {
+  // Until the statements are read every balance-sheet figure is a nil placeholder: nothing to agree with yet.
+  const statementsRead = input.base.some((f) => !f.dims?.length && typeof f.value === 'number' && f.value !== 0 && concept(f.concept)?.type === 'monetary');
+  if (statementsRead) for (const note of NOTES) for (const tie of note.ties ?? []) {
     if (statuses.find((s) => s.key === note.key)?.status === 'na') continue;
     for (const p of years) {
       const target = num(tie.equals, p);
