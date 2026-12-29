@@ -15,7 +15,7 @@ Statutra writes the XBRL instance document for AOC-4 XBRL filings of companies f
 ## How it's built (`server/src/xbrl/`)
 - `ci2016.generated.ts` — element names, types, period types, balances, typed domains, axis defaults, enumerations / patterns and calculation arcs, generated from MCA's package by `scripts/xbrl-taxonomy.py` (the package the MCA validator downloads, `Taxonomy-2016-03-31`). The package itself is not in the repo.
 - `instance.ts` — pure. `checkFact` refuses elements not in the taxonomy, abstract ones, wrong types, values outside enumerations or patterns (CIN, PAN, DIN, SRN), wrong axes / members, and default members (never written). `checkCalculations` applies the calculation linkbase and MCA generic business rule 1 (a non-zero parent needs a part; parts need their parent). `writeInstance` writes contexts (CIN scheme, dimensions in the scenario, no unused or duplicate contexts), units (INR, shares, pure, INR per share) and facts (`decimals`, never `precision`); schemaRef `https://www.mca.gov.in/V3XBRL/2016/07/26/Taxonomy/CnI/in-ci-ent-2016-03-31.xsd`.
-- `aoc4.ts` — pure. Statutra data → facts; MCA business rules (mandatory BS / P&L elements reported as 0 when nil, non-negative elements, equity and liabilities = assets, EPS, share capital note when share capital > 0, paid-up × par = share capital, auditor and signatory fields); `COVERAGE` (what's included, partly, not yet).
+- `aoc4.ts` — pure. Statutra data → facts; MCA business rules for the statements (mandatory BS / P&L elements reported as 0 when nil, non-negative elements, equity and liabilities = assets, EPS, auditor and signatory fields); adds the notes' facts (`noteFacts.ts`); `coverageOf` (one line per note from its status and issues).
 - `services/xbrl.ts` — gathers the data; `GET /api/obligations/:id/xbrl` (issues, coverage, fact count) and `GET /api/obligations/:id/xbrl.xml` (download, audited).
 
 ## Checking
@@ -23,8 +23,18 @@ Statutra writes the XBRL instance document for AOC-4 XBRL filings of companies f
 - Dev: `python3 -I server/scripts/xbrl-schema-check.py <taxonomy dir> <instance.xml>` validates against the official schemas (offline) and checks dimensional validity against the definition linkbases, unused / duplicate contexts and units. Needs `pip install xmlschema`.
 - Not done here: MCA's XBRL validation tool (business rules in full, the PDF). Run it before filing.
 
-## Not covered yet (listed on the page)
-Cash flow statement; notes on reserves, borrowings, investments, sub-classification of assets and liabilities, tangible / intangible assets, related parties, income and expenses; KMP remuneration; directors' report; CARO remarks; preference shares and shareholders over 5%. Each is a new section in `aoc4.ts` with its data source.
+## Notes to accounts (standalone, all notes)
+Every note of the C&I 2016 taxonomy for standalone statements (44 notes, 80 tables) is built from the taxonomy itself, not hand-written:
+- `scripts/xbrl-notes-taxonomy.py` reads MCA's taxonomy workbook (`Final_Taxonomy-2016-03-31.xlsx`) and business rules (`Final_Business_Rule_CI_Taxonomy_2016_*.xls`) into `ci2016.notes.generated.ts` (roles, labels, presentation, tables = hypercubes with axes / members / line items, not-all exclusions, mandatory / non-negative elements, rules per table). Never edit the generated file; rerun:
+  `python3 -I server/scripts/xbrl-notes-taxonomy.py <taxonomy.xlsx> <business-rules.xls> server/src/xbrl/ci2016.notes.generated.ts`
+- `taxonomy.ts` — reading it: tables of an element, members of an axis (with parents), `checkDims` (dimensional validity, every fact is checked), mandatory items, rule exemptions.
+- `notes.ts` — the notes: plain fields from the presentation linkbase and one table part per hypercube; `OVERRIDES` add what the taxonomy can't say (when a note is required, which members a row may pick, gross / accumulated layers → carrying amount, opening balances, totals that must agree with the balance sheet). Values are stored per filing in `obligations.xbrl_notes` as flat keys: `Element@CY`, `Element@PY|Axis=Member,Axis2=#3` (PY0 = start of last year, #n = typed row). `decode` / `encode` give the structured shape the screen edits.
+- `noteDefaults.ts` — what the records give: share classes and reconciliation and holders over 5% (register of members), directors and KMP, board's report signers and meetings, profit to surplus, EPS numerator (and weighted shares when equity didn't change), yes/no answers that follow from the company type. Typed values win; a blank typed value clears a default.
+- `noteFacts.ts` — facts and checks: carrying amounts and parent members worked out, calculation totals filled, mandatory amounts reported as 0, generic rule 2 (required items per row), sequential numbering, ties to the balance sheet (skipped until the statements are read), calculation consistency per context, rule 6 (previous year), non-negative and country checks.
+- `services/xbrlNotes.ts` + routes `GET /api/obligations/:id/xbrl/notes`, `GET|PUT …/notes/:key`, `POST …/notes/read` (AI, `extract/notesReader.ts`, forced tool call, mock with `EXTRACT_DRIVER=mock`; nothing saved), `POST …/notes/apply`. Writes need `compliance.work` and are audited.
+- Web: `components/XbrlNotes.tsx` on the form pack (list, note editor, AI read).
+
+Ind AS (taxonomy 2015/2016 Ind AS) and consolidated statements are not covered.
 
 ## Updating the taxonomy
 Download MCA's package, unzip, run `python3 -I server/scripts/xbrl-taxonomy.py <dir> server/src/xbrl/ci2016.generated.ts`, run the tests.

@@ -10,6 +10,7 @@ import { fmtDate } from '../lib/format';
 import { useSession } from '../lib/session';
 import { Alert, Spinner } from '../components/ui';
 import { XbrlPanel } from '../components/XbrlPanel';
+import { XbrlNotes } from '../components/XbrlNotes';
 
 interface Field { key: string; label: string; value: string | null; source: 'records' | 'client' | 'filing'; missing: boolean; optional: boolean; help?: string; fixAt?: string; input?: { scope: string; type?: string; options?: string[] } }
 interface Table { key: string; title: string; columns: string[]; rows: (string | number | null)[][]; empty: string }
@@ -75,6 +76,7 @@ export function FormPack() {
         <p className="muted small" style={{ margin: '8px 0 0' }}>Open the form on the MCA V3 portal, enter the CIN (it pre-fills the registration details), then copy the values below in order. Values typed here are kept: client-profile ones are reused every year.{p.note && <> {p.note}</>}</p>
       </section>
       {p.form === 'AOC-4 XBRL' && <XbrlPanel obligationId={ob.id} version={version} />}
+      {p.form === 'AOC-4 XBRL' && editable && <XbrlNotes obligationId={ob.id} onSaved={() => setVersion((x) => x + 1)} />}
 
       {p.parts.map((part) => (
         <section key={part.title} className="card" style={{ marginBottom: 14 }}>

@@ -1,0 +1,1 @@
+ALTER TABLE "obligations" ADD COLUMN "xbrl_notes" jsonb DEFAULT '{}'::jsonb NOT NULL;

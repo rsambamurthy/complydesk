@@ -1,0 +1,140 @@
+/**
+ * AOC-4 XBRL notes on a filing: the list (status of every note), one note to edit (its parts, values, what the records
+ * give, figures from the statements shown read-only, its issues), saving a note, and reading the notes to accounts with
+ * AI (proposed values a person reviews, then applies). Values live in obligations.xbrl_notes (keys as xbrl/notes.ts);
+ * a blank value clears what the records would give.
+ */
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { db, schema, HttpError, logger } from '../lib/core.js';
+import { storage } from '../lib/storage.js';
+import { aiModeFor } from '../lib/ai.js';
+import type { StaffCtx } from '../auth/session.js';
+import { buildAoc4Xbrl } from '../xbrl/aoc4.js';
+import { belongsTo, decode, encode, NOTES, noteByKey, parseKey, type NoteValue } from '../xbrl/notes.js';
+import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
+import { assertDailyLimit } from './extract.js';
+import { notesSources, xbrlData } from './xbrl.js';
+
+const { obligations: o, extractions: x, attachments } = schema;
+
+async function built(tenantId: string, obligationId: string) {
+  const { data, clientId } = await xbrlData(tenantId, obligationId);
+  const out = buildAoc4Xbrl(data);
+  // Elements the statements and records already report (no dimensions): shown on the notes, not typed again.
+  const fixed = new Map<string, Record<string, string>>();
+  for (const f of out.base) if (!f.dims?.length) (fixed.get(f.concept) ?? fixed.set(f.concept, {}).get(f.concept)!)[f.period] = String(f.value);
+  return { data, clientId, out, fixed };
+}
+const issuesFor = (issues: { level: string; section: string; text: string }[], role: string) => issues.filter((i) => i.section.startsWith(`[${role}]`));
+
+/** Every note with its status, for the list on the form pack page. */
+export async function listNotes(staff: StaffCtx, obligationId: string) {
+  const { out, data } = await built(staff.tenant.id, obligationId);
+  const saved = Object.keys(data.notes).length;
+  return {
+    aiEnabled: !!aiModeFor(staff.tenant),
+    notes: out.statuses.map((s) => {
+      const note = noteByKey(s.key)!;
+      const is = issuesFor(out.issues, note.role);
+      return { key: s.key, role: note.role, title: s.title, status: s.status, why: s.why ?? null, facts: s.facts, fixes: is.filter((i) => i.level === 'fix').length, looks: is.filter((i) => i.level === 'look').length };
+    }),
+    values: saved,
+  };
+}
+
+/** One note to edit. */
+export async function getNote(tenantId: string, obligationId: string, key: string) {
+  const note = noteByKey(key);
+  if (!note) throw new HttpError(404, 'Note not found');
+  const { out, data, fixed } = await built(tenantId, obligationId);
+  const status = out.statuses.find((s) => s.key === key)!;
+  const is = issuesFor(out.issues, note.role);
+  const src = await notesSources(tenantId, obligationId);
+  const fixedHere: Record<string, Record<string, string>> = {};
+  for (const p of note.parts) if (p.kind === 'fields') for (const i of p.items) if (fixed.has(i.el)) fixedHere[i.el] = fixed.get(i.el)!;
+  return {
+    key: note.key, role: note.role, title: note.title, status: status.status, why: note.why ?? null, prefilled: note.prefilled ?? null,
+    parts: note.parts, value: decode(note, data.notes), defaults: decode(note, src.defaults), fixed: fixedHere,
+    fixes: is.filter((i) => i.level === 'fix').map((i) => i.text), looks: is.filter((i) => i.level === 'look').map((i) => i.text),
+    facts: status.facts, firstYear: data.firstYear,
+  };
+}
+
+/** Saves one note: its keys are replaced; values the records would give but the person cleared are kept as blank. */
+export async function saveNote(tenantId: string, obligationId: string, key: string, value: NoteValue) {
+  const note = noteByKey(key);
+  if (!note) throw new HttpError(404, 'Note not found');
+  const src = await notesSources(tenantId, obligationId);
+  const { keys, errors } = encode(note, value ?? {});
+  if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted values', Object.fromEntries(Object.entries(errors).slice(0, 20)));
+  const next: Record<string, string> = {};
+  for (const [k, v] of Object.entries(src.saved)) if (!belongsTo(note, k)) next[k] = v;
+  for (const [k, v] of Object.entries(keys)) if (src.defaults[k] !== v) next[k] = v;          // same as the records: not stored
+  for (const k of Object.keys(src.defaults)) if (belongsTo(note, k) && !(k in keys)) next[k] = '';  // cleared on purpose
+  await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
+  return getNote(tenantId, obligationId, key);
+}
+
+/** Reads the notes to accounts (PDF or image) with AI; returns proposed values per note — nothing is saved yet. */
+export async function readNotesDocument(staff: StaffCtx, obligationId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+  if (!aiModeFor(staff.tenant)) throw new HttpError(503, 'Reading documents is switched off for your workspace.');
+  if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype)) throw new HttpError(400, 'Use a PDF or an image (PNG, JPG)');
+  const tenantId = staff.tenant.id;
+  await assertDailyLimit(tenantId);
+  const { out, data, clientId, fixed } = await built(tenantId, obligationId);
+  const applying = NOTES.filter((n) => out.statuses.find((s) => s.key === n.key)?.status !== 'na');
+  const fixedSet = new Set(fixed.keys());
+  const ext = file.mimetype === 'application/pdf' ? 'pdf' : file.mimetype.split('/')[1];
+  const storageKey = `${tenantId}/extract/${randomUUID()}.${ext}`;
+  await (await storage()).put(storageKey, file.buffer, file.mimetype);
+  const fileName = file.originalname.replace(/[^\w.\- ()&]+/g, '_').slice(0, 150) || `notes.${ext}`;
+  const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: 'NOTES_TO_ACCOUNTS', clientId, obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, status: 'READ' }).returning();
+  try {
+    const r = await readNotes(file.buffer, file.mimetype, applying, fixedSet, () => notesFixture(data.fy));
+    const t = toKeys(r.facts, applying, fixedSet);
+    await db.update(x).set({ result: { kept: t.kept, dropped: t.dropped.length } as any, model: r.model, inputTokens: r.inputTokens ?? null, outputTokens: r.outputTokens ?? null, status: 'APPLIED' }).where(eq(x.id, row.id));
+    await db.insert(attachments).values({ tenantId, clientId, entity: 'obligation', entityId: obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, uploadedById: staff.user.id, uploadedByName: staff.user.name });
+    const perNote = applying.map((n) => ({ key: n.key, title: n.title, count: Object.keys(t.keys).filter((k) => belongsTo(n, k)).length, changes: Object.entries(t.keys).filter(([k, v]) => belongsTo(n, k) && data.notes[k] !== v).length })).filter((n) => n.count);
+    return { readId: row.id, keys: t.keys, notes: perNote, kept: t.kept, left: t.dropped.slice(0, 20).map((d) => `${d.fact.element}: ${d.why}`), leftCount: t.dropped.length };
+  } catch (e: any) {
+    logger.error({ err: e?.message ?? e }, 'notes read failed');
+    await db.update(x).set({ status: 'FAILED', error: String(e?.message ?? e).slice(0, 500) }).where(eq(x.id, row.id));
+    throw new HttpError(502, 'Couldn’t read this document. Try a clearer copy, or type the notes in.');
+  }
+}
+
+/** Applies values a person accepted from a read: checked again against the notes, merged over what was saved. */
+export async function applyNoteValues(tenantId: string, obligationId: string, keys: Record<string, string>, only?: string[]) {
+  const src = await notesSources(tenantId, obligationId);
+  const notes = NOTES.filter((n) => !only?.length || only.includes(n.key));
+  const next = { ...src.saved };
+  let applied = 0;
+  for (const [k, v] of Object.entries(keys ?? {})) {
+    const f = parseKey(k);
+    const note = f && notes.find((n) => belongsTo(n, k));
+    if (!note || typeof v !== 'string' || v.length > 100_000) continue;
+    const enc = encode(note, decode(note, { [k]: v }));
+    if (!(k in enc.keys)) continue;
+    next[k] = enc.keys[k]; applied++;
+  }
+  await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
+  return { applied };
+}
+
+/** Demo / test answers for EXTRACT_DRIVER=mock: a few notes of a small trading company. */
+function notesFixture(fy: number): ReadFact[] {
+  void fy;
+  return [
+    { note: '200800', element: 'DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock', period: 'CY', value: 'The financial statements are prepared under the historical cost convention on the accrual basis, in accordance with the Accounting Standards notified under Section 133 of the Companies Act, 2013.' },
+    { note: '201200', element: 'DisclosureOfEmployeeBenefitsExplanatoryTextBlock', period: 'CY', value: 'Gratuity is provided on an actuarial basis; contributions to provident fund are charged to the statement of profit and loss.' },
+    { note: '300100', element: 'DisclosureOfRevenueExplanatoryTextBlock', period: 'CY', value: 'Revenue from the sale of goods is recognised when the significant risks and rewards of ownership pass to the buyer.' },
+    { note: '200200', element: 'Reserves', period: 'CY', dims: [{ axis: 'ComponentsOfReservesAxis', member: 'SurplusMember' }], value: 2500000 },
+    { note: '200200', element: 'Reserves', period: 'PY', dims: [{ axis: 'ComponentsOfReservesAxis', member: 'SurplusMember' }], value: 1800000 },
+    { note: '200200', element: 'Reserves', period: 'PY_OPENING', dims: [{ axis: 'ComponentsOfReservesAxis', member: 'SurplusMember' }], value: 1200000 },
+    { note: '300500', element: 'PaymentsToAuditor', period: 'CY', value: 75000 },
+    { note: '300500', element: 'PaymentsToAuditor', period: 'PY', value: 60000 },
+    { note: '300500', element: 'Rent', period: 'CY', value: 480000 },
+    { note: '300500', element: 'Rent', period: 'PY', value: 420000 },
+  ];
+}

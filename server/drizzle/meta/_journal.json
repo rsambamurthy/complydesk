@@ -148,6 +148,13 @@
       "when": 1796626475226,
       "tag": "0020_professional_body",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798525900981,
+      "tag": "0021_xbrl_notes",
+      "breakpoints": true
     }
   ]
 }

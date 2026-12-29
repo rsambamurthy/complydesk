@@ -336,6 +336,8 @@ export const obligations = pgTable('obligations', {
   notes: text('notes'),
   /** Values typed for this filing's MCA form that the records don't hold (turnover, reason for cessation…). */
   formData: jsonb('form_data').$type<Record<string, string>>().notNull().default({}),
+  /** AOC-4 XBRL notes typed or read for this filing: one value per fact, keyed as xbrl/notes.ts (Element@CY|Axis=Member). */
+  xbrlNotes: jsonb('xbrl_notes').$type<Record<string, string>>().notNull().default({}),
   /** Engine no longer produces it (e.g. a flag changed) and it was never started. */
   stale: boolean('stale').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

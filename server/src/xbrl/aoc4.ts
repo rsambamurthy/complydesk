@@ -5,6 +5,7 @@
  */
 import type { Figures, Year } from '../financials/statements.js';
 import { checkCalculations, writeInstance, type Fact, type Issue, type Period } from './instance.js';
+import { buildNoteFacts, type NoteStatus } from './noteFacts.js';
 
 /** Our Schedule III lines (financials/statements.ts) → taxonomy elements. Totals we compute are not listed here. */
 export const LINE_ELEMENT: Record<string, string> = {
@@ -40,29 +41,17 @@ export interface XbrlData {
   figures: Figures;
   /** Splits the statements don't carry as lines: revenue by kind, depreciation vs amortisation, CSR spend, EPS. */
   extra: Partial<Record<'revProducts' | 'revServices' | 'revOther' | 'revDuties' | 'depreciationOnly' | 'amortisation' | 'csr' | 'epsBasic' | 'epsDiluted', Pair>>;
-  /** Equity shares (one class): numbers at each year end, the par value, and shares at the start of the previous year. */
-  shares: { par: number; authorised: Pair; issued: Pair; paidUp: Pair; pyOpening: number | null } | null;
+  /** Par value of equity shares (for the P&L's nominal value per share), when known. */
+  par: number | null;
+  /** Note values: what was typed on the notes, over what the records give (xbrl/noteDefaults.ts). Keys as xbrl/notes.ts. */
+  notes: Record<string, string>;
+  size: { opc: boolean; small: boolean };
   signatories: { directors: Person[]; cs: Person | null; cfo: Person | null };
   auditor: { category: 'Individual' | 'Auditors firm'; firmName: string | null; signingName: string | null; frn: string | null; membershipNo: string | null; address: string | null; pan: string | null; adt1Srn: string | null; reportDate: string | null; bsSignDate: string | null } | null;
 }
 
-/** What the instance covers and what still has to be tagged before MCA's validator accepts it. */
-export const COVERAGE: { section: string; status: 'done' | 'partial' | 'todo'; note: string }[] = [
-  { section: '[400100] General information about the company', status: 'done', note: 'Company, document and reporting period details' },
-  { section: '[100100] Balance sheet', status: 'done', note: 'Every Schedule III line, both years, with sub-totals' },
-  { section: '[100200] Statement of profit and loss', status: 'done', note: 'Lines, revenue split, depreciation / amortisation, tax, profit chain, EPS' },
-  { section: '[200100] Notes — share capital', status: 'partial', note: 'Equity shares (one class): authorised, issued, subscribed, paid-up, reconciliation of shares. Not yet: preference shares, shareholders holding more than 5%' },
-  { section: '[400300] Signatories of financial statements', status: 'done', note: 'Directors, company secretary, CFO from the records' },
-  { section: '[400200] Auditors report', status: 'partial', note: 'Auditor details. Not yet: CARO remarks (DisclosureOfAuditorsQualifications… table)' },
-  { section: '[100300]/[100400] Cash flow statement', status: 'todo', note: 'Not generated yet' },
-  { section: '[200200] Notes — reserves and surplus', status: 'todo', note: 'Statement of changes in reserves is mandatory when reserves are not zero' },
-  { section: '[200300]–[200600] Notes — borrowings, investments, sub-classification of assets and liabilities', status: 'todo', note: 'Mandatory tables for borrowings, loans and advances, trade receivables, inventories' },
-  { section: '[201000]/[201100] Notes — tangible and intangible assets', status: 'todo', note: 'Movement tables and depreciation method' },
-  { section: '[201600] Notes — related party', status: 'todo', note: 'Related parties and transactions' },
-  { section: '[300500]/[300600] Notes — income and expenses, additional P&L information', status: 'todo', note: 'Breakup of other expenses, payments to auditor, foreign currency' },
-  { section: '[300700] KMP and directors remuneration', status: 'todo', note: '' },
-  { section: '[400400] Directors report', status: 'todo', note: 'Includes principal products / services and CSR' },
-];
+/** What the instance covers: one line per part, from the notes' status and their issues. */
+export type Coverage = { section: string; status: 'done' | 'partial' | 'todo'; note: string; key?: string };
 
 const v = (p: Pair | undefined, y: Year) => p?.[y] ?? null;
 const PER: Record<Year, Period> = { cy: 'CY', py: 'PY' };
@@ -171,7 +160,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
     const eb = v(d.extra.epsBasic, y); const ed = v(d.extra.epsDiluted, y);
     add(PL, 'BasicEarningPerEquityShare', p, eb); add(PL, 'DilutedEarningsPerEquityShare', p, ed ?? eb);
     if (eb === null) issues.push({ level: 'fix', section: PL, text: `Basic earnings per share (${y === 'cy' ? 'current' : 'previous'} year) is mandatory.` });
-    if (d.shares) add(PL, 'NominalValueOfPerEquityShare', p, d.shares.par);
+    if (d.par) add(PL, 'NominalValueOfPerEquityShare', p, d.par);
   }
   if (zeroFilled.size) issues.push({ level: 'look', section: BS, text: `${zeroFilled.size} mandatory line${zeroFilled.size === 1 ? '' : 's'} not in the statements reported as 0: ${[...zeroFilled].slice(0, 6).join(', ')}${zeroFilled.size > 6 ? '…' : ''}.` });
   for (const y of years) {
@@ -179,49 +168,6 @@ export function buildAoc4Xbrl(d: XbrlData) {
     if (el !== null && as !== null && Math.abs(el - as) > 1) issues.push({ level: 'fix', section: BS, text: `Equity and liabilities must equal assets (${y === 'cy' ? 'current' : 'previous'} year).` });
   }
   for (const f of facts) if (NON_NEGATIVE.includes(f.concept) && typeof f.value === 'number' && f.value < 0) issues.push({ level: 'fix', section: f.section, concept: f.concept, text: `${f.concept} must not be negative.` });
-
-  // ---- [200100] Share capital: one class of equity shares at the parent members (ShareCapital member is the default, so no dimension)
-  const SC = '[200100] Share capital';
-  const shareCapital = fig('shareCapital', 'cy') ?? 0;
-  if (d.shares && d.shares.par > 0) {
-    const s = d.shares;
-    const levels = [[], [{ axis: 'ClassesOfShareCapitalAxis', member: 'EquitySharesMember' }], [{ axis: 'ClassesOfShareCapitalAxis', member: 'EquityShares1Member' }]];
-    for (const dims of levels) {
-      const leaf = dims.length && dims[0].member === 'EquityShares1Member';
-      for (const y of years) {
-        const p = PER[y];
-        const [au, is, pu] = [v(s.authorised, y), v(s.issued, y), v(s.paidUp, y)];
-        if (au === null || is === null || pu === null) { if (leaf) issues.push({ level: 'fix', section: SC, text: `Number of shares authorised / issued / paid up (${y === 'cy' ? 'current' : 'previous'} year) is missing.` }); continue; }
-        const money = (n: number) => Math.round(n * s.par * 100) / 100;
-        add(SC, 'NumberOfSharesAuthorised', p, au, dims); add(SC, 'ValueOfSharesAuthorised', p, money(au), dims);
-        add(SC, 'NumberOfSharesIssued', p, is, dims); add(SC, 'ValueOfSharesIssued', p, money(is), dims);
-        add(SC, 'NumberOfSharesSubscribedAndFullyPaid', p, pu, dims); add(SC, 'ValueOfSharesSubscribedAndFullyPaid', p, money(pu), dims);
-        add(SC, 'NumberOfSharesSubscribedButNotFullyPaid', p, 0, dims); add(SC, 'ValueOfSharesSubscribedButNotFullyPaid', p, 0, dims);
-        add(SC, 'NumberOfSharesSubscribed', p, pu, dims); add(SC, 'ValueOfSharesSubscribed', p, money(pu), dims);
-        add(SC, 'NumberOfSharesPaidUp', p, pu, dims); add(SC, 'ValueOfSharesCalled', p, money(pu), dims); add(SC, 'ValueOfSharesPaidUp', p, money(pu), dims);
-        add(SC, 'NumberOfSharesOutstanding', p, pu, dims);
-        if (dims.length) add(SC, 'ShareCapital', p, money(pu), dims); // the default member's share capital is the balance sheet fact
-        if (leaf) { add(SC, 'TypeOfShare', p, 'Equity shares', dims); add(SC, 'ParValuePerShare', p, s.par, dims); add(SC, 'AmountPerShareCalledInCaseSharesNotFullyCalled', p, 0, dims); }
-        // Reconciliation: change in the year = closing − opening (opening of the previous year is asked for separately).
-        const opening = y === 'cy' ? v(s.paidUp, 'py') : s.pyOpening;
-        if (opening === null || opening === undefined) { if (leaf && !d.firstYear) issues.push({ level: 'look', section: SC, text: 'Shares outstanding at the start of the previous year not given — the previous-year reconciliation is left out.' }); continue; }
-        if (y === 'py') { add(SC, 'NumberOfSharesOutstanding', 'PY0', opening, dims); if (dims.length) add(SC, 'ShareCapital', 'PY0', money(opening), dims); else add(SC, 'ShareCapital', 'PY0', money(opening)); }
-        const change = pu - opening;
-        add(SC, 'IncreaseDecreaseInNumberOfSharesOutstanding', p, change, dims);
-        add(SC, 'IncreaseDecreaseInShareCapital', p, money(change), dims);
-        if (change > 0) {
-          add(SC, 'NumberOfOtherIssuesOfShares', p, change, dims); add(SC, 'AggregateNumberOfSharesIssuedDuringPeriod', p, change, dims);
-          add(SC, 'AmountOfOtherIssuesDuringPeriod', p, money(change), dims); add(SC, 'AggregateAmountOfIncreaseInShareCapitalDuringPeriod', p, money(change), dims);
-          if (leaf) issues.push({ level: 'look', section: SC, text: `${change} shares issued in the ${y === 'cy' ? 'current' : 'previous'} year are reported as “other issues” — classify them (rights, private placement, bonus…) if needed.` });
-        } else if (change < 0) {
-          add(SC, 'OtherDecreaseInNumberOfShares', p, -change, dims); add(SC, 'DecreaseInNumberOfSharesDuringPeriod', p, -change, dims);
-          add(SC, 'DecreaseInShareCapitalDuringPeriod', p, money(-change), dims);
-        }
-      }
-    }
-    const pu = v(s.paidUp, 'cy');
-    if (pu !== null && Math.abs(pu * s.par - shareCapital) > 1) issues.push({ level: 'fix', section: SC, text: `Paid-up shares × par value (₹${Math.round(pu * s.par).toLocaleString('en-IN')}) must equal share capital in the balance sheet (₹${shareCapital.toLocaleString('en-IN')}).` });
-  } else if (shareCapital > 0) issues.push({ level: 'fix', section: SC, text: 'The share capital note is mandatory when share capital is more than zero: number of shares and par value are missing.' });
 
   // ---- [400300] Signatories (current year only)
   const SG = '[400300] Signatories';
@@ -253,16 +199,34 @@ export function buildAoc4Xbrl(d: XbrlData) {
     if (missing.length) issues.push({ level: 'fix', section: AU, text: `Auditor: ${missing.join(', ')} missing.` });
   } else issues.push({ level: 'fix', section: AU, text: 'No current auditor on record.' });
 
-  // ---- Previous year for every monetary fact (business rule 6), calculations, then write.
+  // ---- Previous year for every monetary fact (business rule 6), calculations.
   issues.push(...checkCalculations(facts, ['BalanceSheet', 'StatementOfProfitAndLoss']));
-  return { facts, issues };
+
+  // ---- Notes ([100300] onwards): typed and from the records; derived totals; MCA's table and tie rules.
+  const n = buildNoteFacts({ values: d.notes, base: facts, firstYear: d.firstYear, opc: d.size.opc, small: d.size.small });
+  return { facts: [...facts, ...n.facts], base: facts, issues: [...issues, ...n.issues], statuses: n.statuses };
+}
+
+/** Coverage for the page: the statements and records first, then every note that applies. */
+function coverageOf(statuses: NoteStatus[], issues: Issue[]): Coverage[] {
+  const fixesIn = (section: string) => issues.filter((i) => i.level === 'fix' && i.section === section).length;
+  const head: Coverage[] = [
+    { section: '[400100] General information', status: fixesIn('[400100] General information') ? 'partial' : 'done', note: 'Company, document and reporting period details' },
+    { section: '[100100] Balance sheet · [100200] Statement of profit and loss', status: fixesIn('[100100] Balance sheet') + fixesIn('[100200] Statement of profit and loss') ? 'partial' : 'done', note: 'From the financial statements read on this filing' },
+    { section: '[400300] Signatories · [400200] Auditor', status: fixesIn('[400300] Signatories') + fixesIn('[400200] Auditor') ? 'partial' : 'done', note: 'From Directors & KMP and the auditor on record' },
+  ];
+  const notes = statuses.filter((s) => s.status !== 'na' && (s.status === 'required' || s.facts > 0)).map((s): Coverage => {
+    const fixes = issues.filter((i) => i.level === 'fix' && i.section.endsWith(` ${s.title}`) && i.section.startsWith(`[${s.key}]`)).length;
+    return { key: s.key, section: `[${s.key}] ${s.title}`, status: !s.facts ? 'todo' : fixes ? 'partial' : 'done', note: `${s.status === 'required' ? 'Required' : 'Filled in'} · ${s.facts} fact${s.facts === 1 ? '' : 's'}${fixes ? ` · ${fixes} to fix` : ''}` };
+  });
+  return [...head, ...notes];
 }
 
 /** Builds the facts and the XML, and merges the issues (business rules first, then anything the writer refused). */
 export function aoc4Instance(d: XbrlData) {
-  const { facts, issues } = buildAoc4Xbrl(d);
+  const { facts, issues, statuses } = buildAoc4Xbrl(d);
   const out = writeInstance(d.company.cin, d.fy, facts);
   const all = [...issues, ...out.issues];
-  return { xml: out.xml, facts: out.written, issues: all, fixes: all.filter((i) => i.level === 'fix').length, coverage: COVERAGE };
+  return { xml: out.xml, facts: out.written, issues: all, fixes: all.filter((i) => i.level === 'fix').length, coverage: coverageOf(statuses, all), statuses };
 }
 

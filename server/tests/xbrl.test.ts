@@ -23,7 +23,7 @@ const sample = (): XbrlData => ({
   details: { rounding: 'Lakhs', employees: 42, boardMeetingDate: '2026-08-20', cashFlowMethod: 'Indirect Method', booksElectronic: true, sustainabilityReport: false },
   figures: figures(),
   extra: { revServices: { cy: 9000000, py: 8000000 }, csr: { cy: 0, py: 0 }, epsBasic: { cy: 4.5, py: 5 }, epsDiluted: { cy: 4.5, py: 5 } },
-  shares: { par: 10, authorised: { cy: 100000, py: 100000 }, issued: { cy: 50000, py: 40000 }, paidUp: { cy: 50000, py: 40000 }, pyOpening: 40000 },
+  par: 10, notes: {}, size: { opc: false, small: true },
   signatories: {
     directors: [{ name: 'Anita Rao', din: '01234567', designation: 'Managing Director', date: '2026-08-20' }, { name: 'Suresh Kumar Iyer', din: '07654321', designation: 'Director', date: '2026-08-20' }],
     cs: { name: 'Priya Shah', pan: 'ABCPS1234F', date: '2026-08-20' }, cfo: null,
@@ -55,12 +55,14 @@ describe('taxonomy checks', () => {
 });
 
 describe('AOC-4 XBRL instance', () => {
-  it('a complete small company has no business-rule errors', () => {
+  // The notes are tested in xbrlNotes.test.ts; here only the statements, general information and signatures.
+  const baseOnly = (issues: { section: string; level: string }[]) => issues.filter((i) => i.level === 'fix' && !i.section.startsWith('['));
+  it('a complete small company has no business-rule errors in the statements', () => {
     const out = aoc4Instance(sample());
     // XBRL_OUT=/tmp/x.xml npx vitest run tests/xbrl.test.ts → then scripts/xbrl-schema-check.py against MCA's taxonomy
     if (process.env.XBRL_OUT) writeFileSync(process.env.XBRL_OUT, out.xml);
-    expect(out.issues.filter((i) => i.level === 'fix')).toEqual([]);
-    expect(out.facts).toBeGreaterThan(150);
+    expect(baseOnly(out.issues)).toEqual([]);
+    expect(out.facts).toBeGreaterThan(100);
   });
   it('writes the MCA conventions: V3 schemaRef, CIN scheme, scenario dimensions, units, no precision', () => {
     const { xml } = aoc4Instance(sample());
@@ -68,7 +70,6 @@ describe('AOC-4 XBRL instance', () => {
     expect(xml).toContain('<xbrli:identifier scheme="http://www.mca.gov.in/CIN">U72900TN2015PTC101234</xbrli:identifier>');
     expect(xml).toMatch(/<in-gaap:ShareCapital contextRef="I_CY" unitRef="INR" decimals="0">500000<\/in-gaap:ShareCapital>/);
     expect(xml).toMatch(/<xbrli:scenario><xbrldi:typedMember dimension="in-ca:DirectorsSigningFinancialStatementsAxis"><in-ca:DirectorsSigningFinancialStatementsDomain>1<\/in-ca:DirectorsSigningFinancialStatementsDomain>/);
-    expect(xml).toContain('<xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>');
     expect(xml).not.toContain('in-gaap:ShareCapitalMember');
     expect(xml).not.toContain('precision=');
     expect(xml).toContain('<xbrli:unit id="INRPerShare">');
@@ -77,24 +78,24 @@ describe('AOC-4 XBRL instance', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(xml).toContain(`contextRef="${id}"`);
   });
-  it('profit chain, subtotals and the share capital reconciliation', () => {
+  it('profit chain and subtotals', () => {
     const { facts } = buildAoc4Xbrl(sample());
     const get = (c: string, p = 'CY', dim?: string) => facts.find((f) => f.concept === c && f.period === p && (dim ? f.dims?.[0]?.member === dim : !f.dims))?.value;
     expect(get('ShareholdersFunds')).toBe(1700000);
     expect(get('NoncurrentAssets')).toBe(800000);
     expect(get('ProfitBeforePriorPeriodItemsExceptionalItemsExtraordinaryItemsAndTax')).toBe(300000);
     expect(get('TaxExpense')).toBe(75000);
-    expect(get('IncreaseDecreaseInNumberOfSharesOutstanding', 'CY', 'EquityShares1Member')).toBe(10000);
-    expect(get('NumberOfSharesOutstanding', 'PY0', 'EquityShares1Member')).toBe(40000);
     expect(get('CSRExpenditure')).toBe(0);
   });
   it('tells what is missing instead of guessing', () => {
-    const d = sample(); d.extra = {}; d.details.employees = null; d.shares = null; d.auditor = null;
-    const texts = buildAoc4Xbrl(d).issues.map((i) => i.text).join(' | ');
+    const d = sample(); d.extra = {}; d.details.employees = null; d.auditor = null;
+    const out = buildAoc4Xbrl(d);
+    const texts = out.issues.map((i) => i.text).join(' | ');
     expect(texts).toMatch(/Split revenue from operations/);
     expect(texts).toMatch(/Basic earnings per share/);
     expect(texts).toMatch(/Number of employees/);
-    expect(texts).toMatch(/share capital note is mandatory/);
+    // An empty mandatory note shows as required with nothing in it.
+    expect(out.statuses.find((x) => x.key === '200100')).toMatchObject({ status: 'required', facts: 0 });
     expect(texts).toMatch(/No current auditor/);
   });
   it('the balance sheet must balance', () => {

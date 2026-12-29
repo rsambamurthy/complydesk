@@ -253,3 +253,4 @@ ul.plain { list-style: none; margin: 0; padding: 0; } ul.plain li + li { margin-
 .plan-card.current { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 .plan-price { font-size: 22px; font-weight: 700; }
 .plan-limits { margin: 0; padding-inline-start: 18px; display: grid; gap: 3px; }
+tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--ig-soft); }

@@ -433,10 +433,11 @@ Statutra prepares the XBRL instance document (C&I taxonomy 2016, for companies f
 
 1. Read the financial statements on the AOC-4 XBRL filing (as for AOC-4).
 2. Open the form data and fill the **XBRL details**: number of employees, the board meeting that approved the accounts, the level of rounding, revenue split into products / services / other, depreciation and amortisation, CSR spend, earnings per share, and the signing auditor's name, membership number, PAN, address and report date. Company details, directors who signed, the company secretary and CFO, the register of members (for the share capital note) and the ADT-1 SRN come from your records.
-3. The **XBRL instance document** box on the same page lists what MCA's business rules still need, what's worth a look, and which sections the document covers. Save the values to refresh it.
-4. **Download XML** and check it with MCA's XBRL validation tool (which also makes the human-readable PDF) before attaching it to the form.
+3. Fill the **Notes to accounts (XBRL)** below it. Each note shows whether MCA requires it for this company. Share capital, shareholders over 5%, directors and KMP, the board's report details and the yes/no questions are already filled from your records (shaded fields) — check them. Open a note, type the values for this year and last year, and press **Save note**; tables (borrowings, fixed assets, related parties and so on) take one row per item. Totals that must agree with the balance sheet are checked when you save. To save typing, press **Read the notes with AI**, upload the audited accounts with their notes, pick the notes to apply and check them afterwards.
+4. The **XBRL instance document** box lists what MCA's business rules still need and which notes are still empty.
+5. **Download XML** and check it with MCA's XBRL validation tool (which also makes the human-readable PDF) before attaching it to the form.
 
-The document covers general information, the balance sheet, the statement of profit and loss, the share capital note (one class of equity shares), signatories and auditor details. Notes such as the cash flow statement, reserves, borrowings, fixed assets, related parties and the directors' report are listed as **Not yet**: add them in your XBRL tool (most tools import an instance document) before filing. Ind AS companies use a different taxonomy and aren't covered yet.
+The document covers general information, the balance sheet, the statement of profit and loss, the cash flow statement, every note to accounts for standalone statements, the directors' report, CARO remarks, signatories and auditor details. Ind AS companies and consolidated statements use other taxonomies and aren't covered yet.
 
 ### MCA master data from the portal
 

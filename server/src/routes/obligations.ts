@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { reviewFor, checkDraft } from '../services/review.js';
+import multer from 'multer';
 import { xbrlReport, xbrlXml } from '../services/xbrl.js';
+import { listNotes, getNote, saveNote, readNotesDocument, applyNoteValues } from '../services/xbrlNotes.js';
 import { formPack, saveInputs, formWorkbook, hasPack } from '../services/eforms.js';
 import { db, schema, h, audit } from '../lib/core.js';
 import { requirePerm, clientScope, assertClientVisible } from '../auth/session.js';
@@ -105,6 +107,44 @@ obligationsRouter.get('/:id/xbrl.xml', h(async (req, res) => {
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
   res.send(xml);
+}));
+// AOC-4 XBRL notes: firm staff (reviewers) only; values typed or read from the notes to accounts with AI.
+const notesUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
+const notesObligation = async (req: any) => {
+  reviewer(req);
+  const ob = await getObligation(tid(req), req.params.id);
+  assertClientVisible(req, ob.clientId);
+  return ob;
+};
+const notesWriter = (req: any) => { if (req.staff!.user.clientIds.length) throw new HttpError(403, 'You can’t do this'); };
+obligationsRouter.get('/:id/xbrl/notes', h(async (req, res) => {
+  const ob = await notesObligation(req);
+  res.json(await listNotes(req.staff!, ob.id));
+}));
+obligationsRouter.get('/:id/xbrl/notes/:key', h(async (req, res) => {
+  const ob = await notesObligation(req);
+  res.json(await getNote(tid(req), ob.id, req.params.key));
+}));
+obligationsRouter.put('/:id/xbrl/notes/:key', requirePerm('compliance.work'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  const { value } = parse(z.object({ value: z.record(z.string(), z.any()) }), req.body);
+  const out = await saveNote(tid(req), ob.id, req.params.key, value as any);
+  await audit(req, 'filing.xbrl_note', 'obligation', ob.id, { note: req.params.key });
+  res.json(out);
+}));
+obligationsRouter.post('/:id/xbrl/notes/read', requirePerm('compliance.work'), notesUpload.single('file'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  if (!req.file) throw new HttpError(400, 'Choose the notes to accounts (PDF or image)');
+  const out = await readNotesDocument(req.staff!, ob.id, req.file);
+  await audit(req, 'filing.xbrl_notes_read', 'obligation', ob.id, { readId: out.readId, kept: out.kept });
+  res.json(out);
+}));
+obligationsRouter.post('/:id/xbrl/notes/apply', requirePerm('compliance.work'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  const { keys, only } = parse(z.object({ keys: z.record(z.string().max(400), z.string().max(100_000)), only: z.array(z.string().max(20)).max(60).optional() }), req.body);
+  const out = await applyNoteValues(tid(req), ob.id, keys, only);
+  await audit(req, 'filing.xbrl_notes_apply', 'obligation', ob.id, { applied: out.applied, only });
+  res.json(out);
 }));
 obligationsRouter.get('/:id/form.xlsx', h(async (req, res) => {
   reviewer(req);

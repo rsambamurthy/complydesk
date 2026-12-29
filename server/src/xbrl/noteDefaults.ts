@@ -1,0 +1,158 @@
+/**
+ * What the notes can take from Statutra's records — pure. Returns note values (the same keys a person types) that
+ * sit underneath anything typed: share classes and their reconciliation from the register of members, shareholders
+ * holding more than 5%, directors and KMP, directors signing the board's report, board meetings held, profit for the
+ * year into surplus, CSR spent, and the applicability answers that follow from the company's size.
+ * Tested in tests/xbrlNotes.test.ts.
+ */
+import { factKey, type P } from './notes.js';
+import type { Dim } from './taxonomy.js';
+
+export interface Member { name: string; pan?: string | null; shareClass: string; shares: number; faceValue: number; nationality?: string | null }
+export interface Officer { name: string; din?: string | null; pan?: string | null; dob?: string | null; designation: string; appointedOn?: string | null; ceasedOn?: string | null }
+export interface DefaultsIn {
+  fy: number; firstYear: boolean; opc: boolean; small: boolean; privateCo: boolean;
+  members: Member[];                         // register of members at year end
+  authorisedCapital: number | null;
+  sharesPy: number | null; sharesPyOpening: number | null;   // equity shares paid up at the end / start of the previous year, when they changed
+  officers: Officer[];                       // directors and KMP on record
+  signers: { name: string; din: string; designation: string; date: string | null }[];
+  boardMeetings: number | null;              // board meetings held in the year
+  boardReportDate: string | null;
+  pat: { cy: number | null; py: number | null }; csr: number | null;
+  paidUp: number | null; reserves: number | null; borrowings: number | null; revenue: number | null; pbt: number | null;
+}
+
+const DESIG: Record<string, string> = {
+  MANAGING_DIRECTOR: 'Managing Director', WHOLE_TIME_DIRECTOR: 'Whole Time Director', INDEPENDENT_DIRECTOR: 'Independent Director',
+  NOMINEE_DIRECTOR: 'Nominee Director', DIRECTOR: 'Director', CS: 'Company Secretary', CFO: 'CFO', CEO: 'CEO',
+};
+const CR = 10_000_000;
+
+export function noteDefaults(d: DefaultsIn): Record<string, string> {
+  const out: Record<string, string> = {};
+  const put = (el: string, p: P, v: string | number | boolean | null | undefined, dims: Dim[] = []) => {
+    if (v === null || v === undefined || v === '' || (typeof v === 'number' && !Number.isFinite(v))) return;
+    if (d.firstYear && p !== 'CY') return;
+    out[factKey(el, p, dims)] = String(v);
+  };
+  const yearStart = `${d.fy}-04-01`; const yearEnd = `${d.fy + 1}-03-31`;
+
+  // ---- [200100] Share capital: one row per class (equity first), from the register of members at year end.
+  const classes = groupClasses(d.members);
+  let eq = 0; let pref = 0;
+  for (const cl of classes) {
+    const member = cl.kind === 'PREFERENCE' ? `PreferenceShares${++pref}Member` : `EquityShares${++eq}Member`;
+    if (eq > 10 || pref > 10) continue;
+    const dims: Dim[] = [{ axis: 'ClassesOfShareCapitalAxis', member }];
+    const firstEquity = member === 'EquityShares1Member';
+    const n = cl.shares; const par = cl.par;
+    const py = firstEquity ? d.sharesPy ?? n : n;
+    const authorised = firstEquity && d.authorisedCapital && classes.filter((c) => c.kind !== 'PREFERENCE').length === 1 ? Math.round(d.authorisedCapital / par) : null;
+    const money = (x: number) => Math.round(x * par * 100) / 100;
+    put('TypeOfShare', 'CY', cl.kind === 'PREFERENCE' ? `Preference shares of ₹${par} each` : `Equity shares of ₹${par} each`, dims);
+    for (const [p, shares] of [['CY', n], ['PY', py]] as const) {
+      put('ParValuePerShare', p, par, dims);
+      if (authorised !== null) { put('NumberOfSharesAuthorised', p, authorised, dims); put('ValueOfSharesAuthorised', p, money(authorised), dims); }
+      for (const [num, val] of [['NumberOfSharesIssued', 'ValueOfSharesIssued'], ['NumberOfSharesSubscribedAndFullyPaid', 'ValueOfSharesSubscribedAndFullyPaid'], ['NumberOfSharesSubscribed', 'ValueOfSharesSubscribed']] as const) {
+        put(num, p, shares, dims); put(val, p, money(shares), dims);
+      }
+      put('NumberOfSharesSubscribedButNotFullyPaid', p, 0, dims); put('ValueOfSharesSubscribedButNotFullyPaid', p, 0, dims);
+      put('NumberOfSharesPaidUp', p, shares, dims); put('ValueOfSharesCalled', p, money(shares), dims); put('ValueOfSharesPaidUp', p, money(shares), dims);
+      put('AmountPerShareCalledInCaseSharesNotFullyCalled', p, 0, dims);
+      put('NumberOfSharesOutstanding', p, shares, dims); put('ShareCapital', p, money(shares), dims);
+    }
+    // Reconciliation: change in the year = closing − opening; the opening of the previous year is asked for separately.
+    const opening = { CY: py, PY: firstEquity ? d.sharesPyOpening : n } as const;
+    if (opening.PY !== null && opening.PY !== undefined) { put('NumberOfSharesOutstanding', 'PY0', opening.PY, dims); put('ShareCapital', 'PY0', money(opening.PY), dims); }
+    for (const [p, close] of [['CY', n], ['PY', py]] as const) {
+      const open = opening[p];
+      if (open === null || open === undefined) continue;
+      const change = close - open;
+      put('IncreaseDecreaseInNumberOfSharesOutstanding', p, change, dims); put('IncreaseDecreaseInShareCapital', p, money(change), dims);
+      if (change > 0) {
+        put('NumberOfOtherIssuesOfShares', p, change, dims); put('AggregateNumberOfSharesIssuedDuringPeriod', p, change, dims);
+        put('AmountOfOtherIssuesDuringPeriod', p, money(change), dims); put('AggregateAmountOfIncreaseInShareCapitalDuringPeriod', p, money(change), dims);
+      } else if (change < 0) {
+        put('OtherDecreaseInNumberOfShares', p, -change, dims); put('DecreaseInNumberOfSharesDuringPeriod', p, -change, dims);
+        put('OtherDecreaseInAmountOfShares', p, money(-change), dims); put('DecreaseInShareCapitalDuringPeriod', p, money(-change), dims);
+      }
+    }
+    // Shareholders holding more than 5% of the class.
+    const big = cl.holders.filter((h) => n > 0 && h.shares / n > 0.05).sort((a, b) => b.shares - a.shares).slice(0, 20);
+    big.forEach((h, i) => {
+      const hd: Dim[] = [...dims, { axis: 'NameOfShareholderAxis', member: `Shareholder${i + 1}Member` }];
+      put('TypeOfShare', 'CY', cl.kind === 'PREFERENCE' ? 'Preference shares' : 'Equity shares', hd);
+      put('NameOfShareholder', 'CY', h.name, hd);
+      put('PANOfShareholder', 'CY', h.pan?.toUpperCase() ?? null, hd);
+      put('CountryOfIncorporationOrResidenceOfShareholder', 'CY', !h.nationality || /indian?/i.test(h.nationality) ? 'INDIA' : null, hd);
+      put('NumberOfSharesHeldInCompany', 'CY', h.shares, hd);
+      put('PercentageOfShareholdingInCompany', 'CY', Math.round((h.shares / n) * 10000) / 10000, hd);
+    });
+  }
+  if (classes.length) put('WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany', 'CY', classes.some((c) => c.holders.some((h) => c.shares > 0 && h.shares / c.shares > 0.05)));
+
+  // ---- [300300] Earnings per share: profit for the year as the numerator; weighted shares only when equity didn't change
+  // in the year (otherwise the weighting needs the issue dates, so the CS enters it).
+  const equityEnd = classes.filter((c) => c.kind !== 'PREFERENCE').reduce((s, c) => s + c.shares, 0);
+  const equityPy = d.sharesPy ?? equityEnd;
+  const unchanged = { CY: equityPy === equityEnd, PY: d.sharesPyOpening === null || d.sharesPyOpening === equityPy } as const;
+  for (const p of ['CY', 'PY'] as const) {
+    const pat = p === 'CY' ? d.pat.cy : d.pat.py;
+    put('NumeratorToCalculateBasicEarningsPerShare', p, pat); put('NumeratorToCalculateDilutedEarningsPerShare', p, pat);
+    if (equityEnd > 0 && unchanged[p]) {
+      const w = p === 'CY' ? equityEnd : equityPy;
+      put('BasicWeightedAverageShares', p, w); put('DilutedWeightedAverageShares', p, w); put('AdjustedWeightedAverageShares', p, 0);
+    }
+  }
+
+  // ---- [200200] Profit for the year goes to surplus.
+  for (const p of ['CY', 'PY'] as const) put('ProfitLossForPeriod', p, p === 'CY' ? d.pat.cy : d.pat.py, [{ axis: 'ComponentsOfReservesAxis', member: 'SurplusMember' }]);
+
+  // ---- [300700] Directors and KMP in office at any time during the year.
+  const inYear = d.officers.filter((o) => (!o.appointedOn || o.appointedOn <= yearEnd) && (!o.ceasedOn || o.ceasedOn >= yearStart));
+  inYear.forEach((o, i) => {
+    const dims: Dim[] = [{ axis: 'KeyManagerialPersonnelsAndDirectorsAxis', typed: String(i + 1) }];
+    put('NameOfKeyManagerialPersonnelOrDirector', 'CY', o.name, dims);
+    put('DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector', 'CY', o.din ?? null, dims);
+    put('PermanentAccountNumberOfKeyManagerialPersonnelOrDirector', 'CY', o.pan?.toUpperCase() ?? null, dims);
+    put('DateOfBirthOfKeyManagerialPersonnelOrDirector', 'CY', o.dob ?? null, dims);
+    put('DesignationOfKeyManagerialPersonnelOrDirector', 'CY', DESIG[o.designation] ?? 'Director', dims);
+    const held = d.members.filter((m) => (o.pan && m.pan && m.pan.toUpperCase() === o.pan.toUpperCase()) || m.name.trim().toLowerCase() === o.name.trim().toLowerCase()).reduce((s, m) => s + m.shares, 0);
+    put('SharesHeldByKeyManagerialPersonnelOrDirector', 'CY', held, dims);
+  });
+
+  // ---- [400400] Directors' report: who signed, when it was approved, board meetings held.
+  d.signers.forEach((s, i) => {
+    const dims: Dim[] = [{ axis: 'DirectorsSigningBoardReportAxis', typed: String(i + 1) }];
+    const w = s.name.trim().split(/\s+/);
+    put('FirstNameOfDirector', 'CY', w[0], dims); put('MiddleNameOfDirector', 'CY', w.length > 2 ? w.slice(1, -1).join(' ') : null, dims); put('LastNameOfDirector', 'CY', w.length > 1 ? w[w.length - 1] : null, dims);
+    put('DesignationOfDirector', 'CY', s.designation, dims); put('DirectorIdentificationNumberOfDirector', 'CY', s.din, dims);
+    put('DateOfSigningBoardReport', 'CY', s.date ?? d.boardReportDate, dims);
+  });
+  put('NumberOfMeetingsOfBoard', 'CY', d.boardMeetings);
+  put('DateOfBoardOfDirectorsMeetingInWhichBoardReportReferredToUnderSection134WasApproved', 'CY', d.boardReportDate);
+
+  // ---- Applicability that follows from the company's size (the person can change any of these).
+  put('WhetherCashFlowStatementIsApplicableOnCompany', 'CY', !(d.opc || d.small));
+  const caroExempt = d.opc || d.small || (d.privateCo && (d.paidUp ?? 0) + (d.reserves ?? 0) <= CR && (d.borrowings ?? 0) <= CR && (d.revenue ?? 0) <= 10 * CR);
+  put('WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany', 'CY', !caroExempt);
+  if (d.privateCo || d.opc) { put('WhetherSecretarialAuditReportIsApplicableOnCompany', 'CY', false); put('WhetherMoneyRaisedFromPublicOfferingDuringYear', 'CY', false); }
+  if ((d.csr ?? 0) > 0) { put('WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany', 'CY', true); put('AmountCSRSpentForFinancialYear', 'CY', d.csr); }
+  else if ((d.pbt ?? 0) < 5 * CR && (d.revenue ?? 0) < 1000 * CR && (d.paidUp ?? 0) + (d.reserves ?? 0) < 500 * CR) put('WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany', 'CY', false);
+  return out;
+}
+
+function groupClasses(members: Member[]) {
+  const map = new Map<string, { kind: 'EQUITY' | 'PREFERENCE'; par: number; shares: number; holders: { name: string; pan?: string | null; shares: number; nationality?: string | null }[] }>();
+  for (const m of members) {
+    const kind = m.shareClass === 'PREFERENCE' ? 'PREFERENCE' : 'EQUITY';
+    const k = `${kind}|${m.faceValue}`;
+    const g = map.get(k) ?? { kind, par: Number(m.faceValue), shares: 0, holders: [] };
+    g.shares += m.shares;
+    const same = g.holders.find((h) => (m.pan && h.pan === m.pan) || h.name.trim().toLowerCase() === m.name.trim().toLowerCase());
+    if (same) same.shares += m.shares; else g.holders.push({ name: m.name, pan: m.pan, shares: m.shares, nationality: m.nationality });
+    map.set(k, g);
+  }
+  return [...map.values()].sort((a, b) => (a.kind === b.kind ? b.shares - a.shares : a.kind === 'EQUITY' ? -1 : 1));
+}

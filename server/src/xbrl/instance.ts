@@ -7,6 +7,7 @@
  * no duplicate or unused contexts / units, no precision attribute, default members never written, V3 schemaRef.
  */
 import { AXIS_DEFAULTS, CALC, CONCEPTS, TYPES } from './ci2016.generated.js';
+import { checkDims } from './taxonomy.js';
 
 export const SCHEMA_REF = 'https://www.mca.gov.in/V3XBRL/2016/07/26/Taxonomy/CnI/in-ci-ent-2016-03-31.xsd';
 const NS: Record<string, string> = {
@@ -16,7 +17,7 @@ const NS: Record<string, string> = {
 
 export type Period = 'CY' | 'PY' | 'PY0';            // PY0 = the start of the previous year (opening balances only)
 export interface Dim { axis: string; member?: string; typed?: string }
-export interface Fact { concept: string; period: Period; value: string | number | boolean; dims?: Dim[]; section: string }
+export interface Fact { concept: string; period: Period; value: string | number | boolean; dims?: Dim[]; section: string; /** Worked out (a total, a parent member), not given. */ derived?: boolean }
 export interface Issue { level: 'fix' | 'look'; section: string; text: string; concept?: string }
 
 export interface Concept { name: string; prefix: string; type: string; periodType: 'i' | 'd' | ''; balance: string; abstract: boolean; dimension: boolean; typedDomain: string }
@@ -53,6 +54,8 @@ export function checkFact(f: Fact): string | null {
     if (!m || m.type !== 'member') return `${d.member ?? '(none)'} is not a member of ${d.axis}`;
     if (AXIS_DEFAULTS[d.axis] === d.member) return `${d.member} is the default of ${d.axis} and must not be written`;
   }
+  const dimErr = checkDims(f.concept, f.dims ?? []);                // the definition linkbase: which tables allow this
+  if (dimErr) return dimErr;
   const v = f.value;
   if (NUMERIC.has(c.type)) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return `${f.concept} needs a number`;
@@ -78,29 +81,39 @@ const decimalsOf = (type: string, v: number) => (type === 'perShare' || type ===
  * Calculation linkbase checks for the facts given (no dimensions): every parent equals its weighted children (when any
  * child is reported), and — MCA generic business rule 1 — a non-zero parent needs at least one child and a child its parent.
  */
-export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1, only: Period[] = ['CY', 'PY']): Issue[] {
+export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1, only: Period[] = ['CY', 'PY'], opts: { dims?: boolean; section?: (role: string) => string } = {}): Issue[] {
   const out: Issue[] = [];
-  const val = new Map<string, number>();
-  for (const f of facts) if (!f.dims?.length && typeof f.value === 'number') val.set(`${f.concept}|${f.period}`, f.value);
-  const periodsSeen = [...new Set(facts.map((f) => f.period))].filter((p) => only.includes(p));
+  // Facts grouped by context: no dimensions (the statements), or — with opts.dims — every dimension combination too.
+  const groups = new Map<string, Map<string, number>>();
+  for (const f of facts) {
+    if (typeof f.value !== 'number' || !only.includes(f.period)) continue;
+    if (f.dims?.length && !opts.dims) continue;
+    const g = `${f.period}|${dimSig(f.dims)}`;
+    if (!groups.has(g)) groups.set(g, new Map());
+    groups.get(g)!.set(f.concept, f.value);
+  }
   for (const role of roles) {
     const arcs = CALC[role] ?? [];
     const kids = new Map<string, [string, number][]>();
     for (const [p, ch, w] of arcs) kids.set(p, [...(kids.get(p) ?? []), [ch, w]]);
-    for (const [parent, children] of kids) for (const p of periodsSeen) {
-      const pv = val.get(`${parent}|${p}`);
-      const present = children.filter(([ch]) => val.has(`${ch}|${p}`));
+    const section = opts.section?.(role) ?? role;
+    for (const [g, val] of groups) for (const [parent, children] of kids) {
+      const [p, sig] = g.split('|');
+      const where = sig ? ` for ${sig.replace(/Member/g, '').replace(/Axis=/g, ': ')}` : '';
+      const pv = val.get(parent);
+      const present = children.filter(([ch]) => val.has(ch));
       if (pv === undefined) {
-        if (present.some(([ch]) => val.get(`${ch}|${p}`) !== 0)) out.push({ level: 'fix', section: role, concept: parent, text: `${parent} (${p}) is missing but its parts are reported` });
+        if (present.some(([ch]) => val.get(ch) !== 0)) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p})${where} is missing but its parts are reported` });
         continue;
       }
-      if (!present.length) { if (pv !== 0) out.push({ level: 'fix', section: role, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` }); continue; }
-      const sum = present.reduce((s, [ch, w]) => s + w * val.get(`${ch}|${p}`)!, 0);
-      if (Math.abs(sum - pv) > tolerance) out.push({ level: 'fix', section: role, concept: parent, text: `${parent} (${p}) is ${pv}; its parts add up to ${Math.round(sum * 100) / 100}` });
+      if (!present.length) { if (pv !== 0 && !sig) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` }); continue; }
+      const sum = present.reduce((s, [ch, w]) => s + w * val.get(ch)!, 0);
+      if (Math.abs(sum - pv) > tolerance) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p})${where} is ${pv}; its parts add up to ${Math.round(sum * 100) / 100}` });
     }
   }
   return out;
 }
+export const dimSig = (dims?: Dim[]) => [...(dims ?? [])].sort((a, b) => a.axis.localeCompare(b.axis)).map((d) => `${d.axis}=${d.member ?? `#${d.typed}`}`).join(',');
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
