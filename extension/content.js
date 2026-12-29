@@ -116,5 +116,13 @@
     return { lines, tables };
   }
 
-  window.__cdx = { scan, fill, fillFocused, flash, labelFor, rows, page };
+  /** Every link with the text of the row it sits in — for MCA Watch (Statutra picks the notices). Read only. */
+  function links() {
+    return [...document.querySelectorAll('a[href]')].slice(0, 2000).map((a) => {
+      const row = a.closest('tr, li, [role=row], .card, p, dd, article');
+      return { text: text(a).slice(0, 500), href: a.href, row: row ? text(row).slice(0, 600) : '' };
+    }).filter((l) => /^https?:/.test(l.href));
+  }
+
+  window.__cdx = { scan, fill, fillFocused, flash, labelFor, rows, page, links };
 })();

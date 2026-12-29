@@ -10,7 +10,7 @@ import { readMasterData } from './lib/master.js';
 
 const $app = document.getElementById('app');
 const $who = document.getElementById('who');
-const state = { conn: null, filings: [], q: '', pack: null, page: [], matches: {}, tick: {}, results: {}, msg: null, busy: false, srn: null, master: null };
+const state = { conn: null, filings: [], q: '', pack: null, page: [], matches: {}, tick: {}, results: {}, msg: null, busy: false, srn: null, master: null, watch: null };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtDate = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
@@ -181,6 +181,43 @@ function bindMaster() {
   document.querySelectorAll('[data-client]').forEach((el) => el.addEventListener('click', () => openInStatutra(`/clients/${el.dataset.client}`)));
 }
 
+// ---- MCA Watch: send the notices on this MCA page to Statutra (Integrata reviews them) -------------------------
+async function upload(path, blob, name) {
+  const fd = new FormData(); fd.append('file', blob, name);
+  const r = await fetch(`${state.conn.base}/api/ext${path}`, { method: 'POST', headers: { Authorization: `Bearer ${state.conn.token}`, 'X-Requested-With': 'fetch' }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `Statutra said ${r.status}`);
+  return j;
+}
+async function sendUpdates() {
+  const tab = await mcaTab();
+  if (!/^https:\/\/([a-z0-9-]+\.)*mca\.gov\.in\//i.test(tab.url ?? '')) throw new Error('Open an MCA page (notifications, circulars, notices or XBRL) first');
+  const res = await inPage(() => window.__cdx.links());
+  const links = res.flatMap((r) => r.result ?? []);
+  const out = await api('/mca-watch', { pageUrl: tab.url, links });
+  // The PDFs Statutra hasn't got: MCA refuses servers, so this browser fetches them.
+  let docs = 0; let failed = 0;
+  for (const d of out.needDocument ?? []) {
+    try {
+      const r = await fetch(d.url, { credentials: 'include' });
+      if (!r.ok) throw new Error(String(r.status));
+      const blob = await r.blob();
+      if (blob.size > 15 * 1024 * 1024) throw new Error('too large');
+      await upload(`/mca-watch/${d.id}/document`, blob, d.url.split('/').pop()?.split('?')[0] || 'document.pdf');
+      docs++;
+    } catch { failed++; }
+  }
+  state.watch = { found: out.found, added: out.added, docs, failed };
+  state.msg = null;
+}
+function watchCard() {
+  const w = state.watch;
+  return `<div class="card"><div class="row"><h2 class="grow">MCA updates</h2><button id="wsend" ${state.busy ? 'disabled' : ''}>Send MCA updates</button></div>
+    <p class="muted small" style="margin:0">On an MCA page that lists notifications, circulars, notices or XBRL releases, press <b>Send MCA updates</b>. Statutra keeps the new ones for Integrata to review — nothing changes in your workspace.</p>
+    ${w ? `<div class="small ${w.added ? 'ok' : 'muted'}" style="margin-top:6px">${w.found} document${w.found === 1 ? '' : 's'} on this page · ${w.added} new to Statutra${w.docs ? ` · ${w.docs} PDF${w.docs === 1 ? '' : 's'} sent` : ''}${w.failed ? ` · ${w.failed} PDF${w.failed === 1 ? '' : 's'} couldn’t be opened` : ''}</div>` : ''}</div>`;
+}
+function bindWatch() { on('#wsend', 'click', () => run(sendUpdates)); }
+
 // ---- Rendering ----------------------------------------------------------------------------------------------
 function render() {
   $who.textContent = state.conn?.who ?? '';
@@ -200,8 +237,8 @@ function render() {
       <h2>Which filing are you entering?</h2>
       <div class="row"><input id="q" placeholder="Search company, CIN or form" value="${esc(state.q)}"><button id="go">Search</button></div>
       <div class="list" style="margin-top:8px">${state.filings.length ? state.filings.map((f) => `<button class="filing" data-id="${f.id}"><span><b>${esc(f.form)}</b> · ${esc(f.clientName)}</span><span class="muted small">${esc(f.periodLabel || `FY ${f.fy}-${String((f.fy + 1) % 100).padStart(2, '0')}`)} · due ${fmtDate(f.dueDate)}</span></button>`).join('') : '<p class="muted small">No open filings with MCA form data.</p>'}</div>
-      </div>${srnCard()}${masterCard()}<p class="small"><button class="link" id="disc">Disconnect</button></p>`;
-    bindSrn(); bindMaster();
+      </div>${srnCard()}${masterCard()}${watchCard()}<p class="small"><button class="link" id="disc">Disconnect</button></p>`;
+    bindSrn(); bindMaster(); bindWatch();
     const search = () => { state.q = val('#q'); run(loadFilings); };
     on('#go', 'click', search);
     on('#q', 'keydown', (e) => e.key === 'Enter' && search());

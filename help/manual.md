@@ -452,6 +452,10 @@ On **View Director Master Data** (a DIN), the panel lists the director's compani
 
 Reading a page doesn't count towards the daily limit for AI reads.
 
+### Sending new MCA notices to Statutra
+
+On an MCA page that lists notifications, circulars, notices or XBRL releases, press **Send MCA updates** in the Statutra panel. Statutra keeps the ones it hasn't seen (and their PDFs) for Integrata to read and check; when one affects your clients, it reaches you as a regulatory update. Nothing in your workspace changes when you send.
+
 ### Filing status from the MCA portal
 
 Filings marked **Uploaded on MCA** wait for MCA's decision. Instead of checking each SRN by hand:

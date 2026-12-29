@@ -14,6 +14,7 @@ import { runMonthlyReports } from './services/clientReport.js';
 import { runWhatsappReminders } from './services/messaging.js';
 import { runRenewalReminders } from './services/subscription.js';
 import { deliver, useQueue } from './services/integrations.js';
+import { runDaily as runWatch } from './services/watch.js';
 
 export async function nightly() {
   const ts = await db.select({ id: schema.tenants.id }).from(schema.tenants);
@@ -30,6 +31,7 @@ jobs.defineJob('calendar.nightly', () => nightly(), daily);
 jobs.defineJob('reminders.email', async () => { await runReminders(); }, daily);
 jobs.defineJob('reminders.whatsapp', async () => { await runWhatsappReminders(); }, daily);
 jobs.defineJob('subscription.renewals', async () => { await runRenewalReminders(); }, daily);
+jobs.defineJob('watch.daily', async () => { await runWatch(); }, daily);         // MCA Watch: server sources + reading
 jobs.defineJob('reports.monthly', async () => { await runMonthlyReports(); }, daily); // sends only on the 1st
 
 // Webhook deliveries: one job per attempt; retries are new attempts at the kit's delays (services/integrations.ts).
@@ -43,5 +45,6 @@ export async function startJobs() {
     { name: 'reports.monthly', cron: '0 9 * * *' },       // 09:00 IST
     { name: 'subscription.renewals', cron: '30 9 * * *' },// 09:30 IST
     { name: 'reminders.whatsapp', cron: '0 10 * * *' },   // 10:00 IST
+    { name: 'watch.daily', cron: '0 7 * * *' },           // 07:00 IST
   ]);
 }

@@ -19,6 +19,8 @@ import { FORM_SPECS } from '../eforms/forms.js';
 import { formPack } from '../services/eforms.js';
 import { getObligation } from '../services/obligations.js';
 import { companyPage, directorPage, readCompanyPage, readDirectorPage } from '../services/mcaMaster.js';
+import multer from 'multer';
+import { addLinks, attachDocument, linksInput, MCA_PAGES, waitingForDocument } from '../services/watch.js';
 
 const { obligations: o, clients: c, apiTokens: k } = schema;
 export const extRouter = Router();
@@ -90,6 +92,23 @@ extRouter.post('/mca-master', h(async (req, res) => {
   }
   if (kind === 'DIRECTOR') return res.json(await readDirectorPage(req.staff!, clientScope(req), parse(directorPage, req.body)));
   throw new HttpError(400, 'This isn’t an MCA master data page');
+}));
+
+// MCA Watch: the extension sends the links of an MCA listing page it is open on, then the PDFs Statutra hasn't got
+// (MCA refuses servers, so the person's browser fetches them). Integrata reviews everything before anything changes.
+extRouter.get('/mca-watch/pages', h(async (_req, res) => res.json(MCA_PAGES)));
+extRouter.post('/mca-watch', h(async (req, res) => {
+  const out = await addLinks('EXTENSION', `${req.staff!.user.email} (${req.staff!.tenant.name})`, parse(linksInput, req.body));
+  if (out.added.length) await audit(req, 'watch.found', 'watch_item', null, { page: req.body?.pageUrl, added: out.added.length });
+  res.json({ found: out.found, added: out.added.length, needDocument: out.needDocument });
+}));
+const watchUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
+extRouter.post('/mca-watch/:id/document', watchUpload.single('file'), h(async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'Attach the PDF');
+  // Only for an item still waiting for its document — the extension can't replace one already read.
+  if (!(await waitingForDocument(req.params.id))) throw new HttpError(409, 'Statutra already has this document');
+  await attachDocument(req.params.id, { buffer: req.file.buffer, mimetype: req.file.mimetype });
+  res.json({ ok: true });
 }));
 
 // ---- For the signed-in user (cookie session) -----------------------------------------------------------------

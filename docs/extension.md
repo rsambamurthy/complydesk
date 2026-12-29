@@ -37,3 +37,8 @@ Next: publish on the Chrome Web Store (so firms install with one click instead o
 - API: `POST /api/ext/mca-master` (`services/mcaMaster.ts`). Company page → matched to a client by CIN; stored as an MCA_MASTER read (`extractions`, `model = mca-portal`, no file, no AI) with notes from `portalNotes` (director in office here but not on MCA, ceased on MCA, appointment dates, open charges missing from the register of charges, company status / ACTIVE compliance) and MCA's last AGM / balance sheet date / charges; the panel opens `/clients/:id?mca=<read id>` (or `/clients?mca=…` for a new company) and the person saves in the usual review screen. Needs `clients.manage`. Director page → `compareDirector` against people with that DIN; read only.
 - Harness: `extension-test/mock-mca-master.html?cin=…&name=…` with `harness.html?mca=…`.
 - Smoke: `scripts/smoke-master.ts`.
+
+## MCA updates for MCA Watch
+
+- `content.js` `links()` returns every link on the page with the text of its row — read only. The panel's **MCA updates** card sends them from an MCA page (`POST /api/ext/mca-watch`); Statutra picks the documents (`server/src/watch/items.ts`) and answers which new items still need their PDF. The panel fetches those PDFs in the user's browser (MCA refuses servers) and uploads each once (`POST /api/ext/mca-watch/:id/document`).
+- Items go to Integrata's MCA Watch console only; nothing changes in the user's workspace. See `docs/mca-watch.md`.

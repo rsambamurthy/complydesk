@@ -18,6 +18,7 @@ import { Billing } from './pages/Billing';
 import { Regulatory } from './pages/Regulatory';
 import { Team } from './pages/Team';
 import { PlatformRegUpdates } from './pages/PlatformRegUpdates';
+import { PlatformWatch } from './pages/PlatformWatch';
 import { InvoiceDetail } from './pages/InvoiceDetail';
 import { InvoicePrint } from './pages/InvoicePrint';
 import { ClientReport } from './pages/ClientReport';
@@ -66,6 +67,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/regulatory" element={<Regulatory />} />
             <Route path="/team" element={<Team />} />
             <Route path="/platform/updates" element={<PlatformRegUpdates />} />
+            <Route path="/platform/watch" element={<PlatformWatch />} />
             <Route path="/billing/invoices/:id" element={<InvoiceDetail />} />
             <Route path="/account" element={<Account />} />
             <Route path="/help" element={<Help />} />

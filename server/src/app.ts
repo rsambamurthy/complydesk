@@ -22,6 +22,7 @@ import { billingRouter } from './routes/billing.js';
 import { teamRouter } from './routes/team.js';
 import { platformRegRouter, regulatoryRouter } from './routes/regulatory.js';
 import { extRouter, extTokensRouter, extDownload } from './routes/ext.js';
+import { watchRouter } from './routes/watch.js';
 import { requireExtension } from './auth/session.js';
 import { subscriptionRouter, razorpayWebhook } from './routes/subscription.js';
 import { v1Router } from './routes/v1.js';
@@ -47,6 +48,7 @@ export function createApp() {
   app.use('/api/admin/integrations', requireStaff, requireWritable, integrationsRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/platform/reg-updates', requireStaff, platformRegRouter);
+  app.use('/api/platform/watch', requireStaff, watchRouter);
   app.use('/api/platform', requireStaff, platformRouter);
   app.use('/api/clients', requireStaff, requireWritable, clientsRouter);
   app.use('/api/obligations', requireStaff, requireWritable, obligationsRouter);

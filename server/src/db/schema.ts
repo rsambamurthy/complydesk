@@ -684,6 +684,41 @@ export const regUpdates = pgTable('reg_updates', {
   createdAt: createdAt(),
 }, (t) => [index('reg_updates_status_ix').on(t.status, t.publishedAt)]);
 
+/**
+ * MCA Watch: notices, notifications, circulars and taxonomy releases found on MCA and related sites (by the browser
+ * extension, the daily server check, or added by Integrata), the AI's reading of each, and what Integrata did with it.
+ * Platform-wide (no tenant). Proposals never apply themselves: Integrata applies each one (services/watch.ts).
+ */
+export const watchItems = pgTable('watch_items', {
+  id: id(),
+  /** MCA_NOTIFICATION | MCA_CIRCULAR | MCA_NOTICE | MCA_XBRL | EGAZETTE | XBRL_INDIA | OTHER */
+  source: text('source').notNull(),
+  /** Dedupe key: the item's link without query noise (or a hash of the title for items without one). */
+  key: text('key').notNull(),
+  title: text('title').notNull(),
+  url: text('url'),
+  issuedOn: date('issued_on'),
+  /** EXTENSION | SERVER | MANUAL */
+  via: text('via').notNull(),
+  foundBy: text('found_by'),
+  /** The page the item was listed on. */
+  pageUrl: text('page_url'),
+  /** The document (PDF / page text) when we have it. */
+  storageKey: text('storage_key'),
+  contentType: text('content_type'),
+  text: text('text'),
+  /** NEW (no document yet) | READY (document in hand) | ANALYSED | DONE | IGNORED | FAILED */
+  status: text('status').notNull().default('NEW'),
+  analysis: jsonb('analysis').$type<Record<string, any>>(),
+  model: text('model'),
+  error: text('error'),
+  /** What Integrata did with each proposal: { [index]: { status: 'APPLIED' | 'DISMISSED', ref?, by, at } }. */
+  actions: jsonb('actions').$type<Record<string, { status: string; ref?: string | null; by: string; at: string; note?: string | null }>>().notNull().default({}),
+  foundAt: createdAt(),
+  analysedAt: timestamp('analysed_at', { withTimezone: true }),
+}, (t) => [uniqueIndex('watch_items_key_ux').on(t.key), index('watch_items_status_ix').on(t.status, t.foundAt)]);
+export type WatchItem = typeof watchItems.$inferSelect;
+
 /** A firm marking an update as reviewed (once per firm). */
 export const regReviews = pgTable('reg_reviews', {
   tenantId: tenantId(),

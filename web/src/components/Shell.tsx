@@ -36,6 +36,7 @@ export function Shell() {
       { to: '/platform', label: 'Firms & sign-up', icon: 'shield', end: true, show: true },
       { to: '/platform/subscriptions', label: 'Plans & payments', icon: 'billing', show: true },
       { to: '/platform/rules', label: 'Built-in rules', icon: 'rules', show: true },
+      { to: '/platform/watch', label: 'MCA Watch', icon: 'search', show: true },
       { to: '/platform/updates', label: 'Regulatory updates', icon: 'mail', show: true },
     ]) : null,
     group('admin', 'Administration', 'config', [
