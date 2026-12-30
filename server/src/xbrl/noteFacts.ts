@@ -245,7 +245,16 @@ function tableRules(part: TablePart, section: string, out: Fact[], has: Has, key
       const p: Period = item.periods.includes('CY') ? 'CY' : item.periods[0];
       const layerDims = part.layers ? part.layers.members.map((m) => [...dims, { axis: part.layers!.axis, member: m.member }]) : [];
       const found = has.has(keyOf(el, p, dims)) || layerDims.some((d) => has.has(keyOf(el, p, d)));
-      if (!found) issues.push({ level: 'fix', section, concept: el, text: `${part.title} (${where}): ${item.label} is required.` });
+      if (found) continue;
+      // A required amount left blank is reported as 0, like a mandatory statement line — flagged so the CS checks it.
+      if (item.type === 'monetary' && !part.layers) {
+        const rowPeriods = new Set(out.filter((f) => f.section === section && f.dims && dimSig(f.dims.filter((d) => axisSet.has(d.axis))) === dimSig(dims)).map((f) => f.period));
+        for (const per of item.periods.filter((x) => rowPeriods.has(x))) {
+          const f: Fact = { section, concept: el, period: per, value: 0, dims, derived: true };
+          out.push(f); has.set(keyOf(el, per, dims), f);
+        }
+        issues.push({ level: 'look', section, concept: el, text: `${part.title} (${where}): ${item.label} is required by MCA and was blank — reported as 0.` });
+      } else issues.push({ level: 'fix', section, concept: el, text: `${part.title} (${where}): ${item.label} is required.` });
     }
   }
   // Numbered rows (members 1…n, or typed rows) must run in order without gaps.

@@ -186,8 +186,12 @@ describe('AOC-4 XBRL with notes', () => {
     expect(fixes.some((t) => /row 2\): Qualification/.test(t))).toBe(true);
   });
   it('business rules v1.3: employees and sustainability report reported once, board approval on every material related-party contract', () => {
-    const { xml } = aoc4Instance(full());
+    const out0 = aoc4Instance(full());
+    const { xml } = out0;
     expect(xml.match(/<in-ca:NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear /g)).toHaveLength(1);
+    // MCA's mandatory line items: a blank required amount on a row is reported as 0 and flagged for a look.
+    expect(xml).toMatch(/<in-gaap:CSRExpenditureProvision contextRef="[^"]*ShortTerm[^"]*" unitRef="INR" decimals="0">0</);
+    expect(out0.issues.some((i) => i.level === 'look' && /CSR expenditure provision is required by MCA and was blank/.test(i.text))).toBe(true);
     expect(xml.match(/<in-ca:WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear /g)).toHaveLength(1);
     const notes = { ...noteDefaults(defaultsIn()), ...typed() };
     const row = [{ axis: 'MaterialContractsArrangementsTransactionsAtArmsLengthBasisAxis', typed: '1' }];

@@ -220,8 +220,12 @@ spec = book.sheet_by_name('Specific rules for elements')
 mandatory, nonneg = {}, set()
 code = None
 MAND = re.compile(r'^(this|it) (is|shall be) (a )?mandatory (field|element|item)|^this (item|field|element) (is|will be) mandatory|^this is a mandatory field|^mandatory line item', re.I)
-for i in range(2, spec.nrows):
-    _, name, rule = (spec.row_values(i) + ['', '', ''])[:3]
+# V1.0 has a serial-number column before the element; V1.3 doesn't — find the columns by the header.
+hdr = next(i for i in range(spec.nrows) if any('Element Name' in str(c) for c in spec.row_values(i)))
+c_name = next(j for j, c in enumerate(spec.row_values(hdr)) if 'Element Name' in str(c))
+for i in range(hdr + 1, spec.nrows):
+    row = spec.row_values(i) + ['', '', '', '']
+    name, rule = row[c_name], row[c_name + 1]
     name, rule = str(name).strip(), str(rule).strip().replace('\n', ' ')
     m = re.match(r'\[(\w+)\]', name)
     if m:
@@ -229,6 +233,8 @@ for i in range(2, spec.nrows):
         continue
     if not rule or not code:
         continue
+    # V1.3 (Oct 2019): "Mandatory if DateOfStartOfReportingPeriod is more than 01/04/2018" — always true for filings now.
+    rule = re.sub(r'^Mandatory if\s*["“]?DateOfStartOfReportingPeriod["”]?\s*is more than 01/04/2018\.?', 'This is a mandatory field.', rule, flags=re.I)
     first = re.split(r'(?<=[.])\s', rule)[0]
     # Statutra writes the standalone document for the current year: those conditions always hold.
     first = re.sub(r'\s*(only\s+)?(in case|for)\s+(of\s+)?(the\s+)?(current financial year|stand ?alone (instance document|intance document)?)(\s+only)?(\s+and\s+stand ?alone instance document( only)?)?', '', first, flags=re.I)
@@ -254,7 +260,8 @@ def element_names(text):
     return list(dict.fromkeys(found))
 
 
-s = book.sheet_by_name('Mandatory line-items')
+# Two copies of this sheet exist; 'Mandatory Line Items' has the tables' exact names (and V1.3's change), 'Mandatory line-items' doesn't.
+s = book.sheet_by_name('Mandatory Line Items' if 'Mandatory Line Items' in book.sheet_names() else 'Mandatory line-items')
 for i in range(3, s.nrows):
     _, table, text = (s.row_values(i) + ['', '', ''])[:3]
     table, text = str(table), str(text)
@@ -271,6 +278,16 @@ for i in range(3, s.nrows):
         table_items[tname] = {'items': element_names(text)}
 
 
+# A mandatory element that is a line item of a table is required on each row of that table (e.g. V1.3: main product,
+# its description and NIC code on every principal business activity).
+for code, els in mandatory.items():
+    for cube in cubes.get(code, []):
+        for el in els:
+            if el in cube['items']:
+                cur = table_items.setdefault(cube['table'], {'items': []})
+                if 'items' in cur and el not in cur['items']:
+                    cur['items'].append(el)
+
 # Business-rule changes MCA published with v1.3 (Oct 2019), applied while the rules file is older than V1.3. The
 # conditions "for reporting periods starting on or after 1 April 2018" always hold for filings Statutra makes now.
 V13_RULES = {
@@ -283,6 +300,11 @@ V13_RULES = {
         'DurationOfMaterialContractsArrangementsTransactionsWithRelatedParty', 'WhetherApprovalTakenFromBoardForMaterialContractsorArrangementsorTransactionsWithRelatedParty']},
 }
 rules_version = re.search(r'V(\d+(?:\.\d+)?)', xls.split('/')[-1], re.I)
+# MCA's V1.3 change log makes cash and cash equivalents mandatory, but its sheet row for the element was left blank:
+# applied from the change log, in the cash and bank balances note (always present).
+cash_role = next((c for c, lst in pres.items() if c.startswith('2006') and any(x[0] == 'CashAndCashEquivalents' for x in lst)), None)
+if cash_role and 'CashAndCashEquivalents' not in mandatory.get(cash_role, []):
+    mandatory.setdefault(cash_role, []).append('CashAndCashEquivalents')
 if update and (not rules_version or float(rules_version.group(1)) < 1.3):
     for code, els in V13_RULES['mandatory'].items():
         if code == 'CASH':                       # the role whose presentation holds it
