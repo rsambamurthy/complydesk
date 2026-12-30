@@ -1,19 +1,16 @@
 /**
  * XBRL instance documents for AOC-4 XBRL — pure. Facts are built from plain data (xbrl/aoc4.ts), checked against
- * MCA's C&I taxonomy 2016 (element names, types, period types, dimensions, axis defaults and calculation linkbases are
- * generated from the official package into ci2016.generated.ts), and written as XML. Tested in tests/xbrl.test.ts.
+ * the taxonomy in use (xbrl/pack.ts: C&I 2016 or Ind AS 2017 — element names, types, period types, dimensions, axis
+ * defaults and calculation linkbases generated from the official packages), and written as XML. Tested in tests/xbrl.test.ts.
  *
  * Filing Manual rules followed: one CIN entity with scheme http://www.mca.gov.in/CIN, dimensions in the scenario,
  * no duplicate or unused contexts / units, no precision attribute, default members never written, V3 schemaRef.
  */
-import { AXIS_DEFAULTS, CALC, CONCEPTS, TYPES } from './ci2016.generated.js';
 import { checkDims } from './taxonomy.js';
+import { pack } from './pack.js';
 
-export const SCHEMA_REF = 'https://www.mca.gov.in/V3XBRL/2016/07/26/Taxonomy/CnI/in-ci-ent-2016-03-31.xsd';
-const NS: Record<string, string> = {
-  'in-gaap': 'http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap',
-  'in-ca': 'http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca',
-};
+/** The schemaRef of the taxonomy in use (xbrl/pack.ts). */
+export const schemaRef = () => pack().schemaRef;
 
 export type Period = 'CY' | 'PY' | 'PY0';            // PY0 = the start of the previous year (opening balances only)
 export interface Dim { axis: string; member?: string; typed?: string }
@@ -22,7 +19,7 @@ export interface Issue { level: 'fix' | 'look'; section: string; text: string; c
 
 export interface Concept { name: string; prefix: string; type: string; periodType: 'i' | 'd' | ''; balance: string; abstract: boolean; dimension: boolean; typedDomain: string }
 export function concept(name: string): Concept | null {
-  const raw = CONCEPTS[name];
+  const raw = pack().CONCEPTS[name];
   if (!raw) return null;
   const [prefix, type, pt, balance, flags, typedDomain] = raw.split('|');
   return { name, prefix, type, periodType: pt as Concept['periodType'], balance, abstract: flags.includes('a'), dimension: flags.includes('d'), typedDomain };
@@ -43,7 +40,7 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Dat
 /** Checks one fact against the taxonomy: the element, its type, period type and dimensions. */
 export function checkFact(f: Fact): string | null {
   const c = concept(f.concept);
-  if (!c) return `${f.concept} is not in the C&I 2016 taxonomy`;
+  if (!c) return `${f.concept} is not in the ${pack().title}`;
   if (c.abstract) return `${f.concept} is an abstract element`;
   if (f.period === 'PY0' && c.periodType !== 'i') return `${f.concept} is a ${c.periodType === 'd' ? 'duration' : '?'} element; the opening date can only carry balances`;
   for (const d of f.dims ?? []) {
@@ -52,7 +49,7 @@ export function checkFact(f: Fact): string | null {
     if (ax.typedDomain) { if (!d.typed) return `${d.axis} needs a typed value`; continue; }
     const m = d.member ? concept(d.member) : null;
     if (!m || m.type !== 'member') return `${d.member ?? '(none)'} is not a member of ${d.axis}`;
-    if (AXIS_DEFAULTS[d.axis] === d.member) return `${d.member} is the default of ${d.axis} and must not be written`;
+    if (pack().AXIS_DEFAULTS[d.axis] === d.member) return `${d.member} is the default of ${d.axis} and must not be written`;
   }
   const dimErr = checkDims(f.concept, f.dims ?? []);                // the definition linkbase: which tables allow this
   if (dimErr) return dimErr;
@@ -66,7 +63,7 @@ export function checkFact(f: Fact): string | null {
   if (c.type === 'boolean') return typeof v === 'boolean' ? null : `${f.concept} needs true / false`;
   if (c.type === 'date') return typeof v === 'string' && isDate(v) ? null : `${f.concept} needs a date (yyyy-mm-dd)`;
   if (typeof v !== 'string' || !v.trim()) return `${f.concept} needs text`;
-  const t = TYPES[c.type];
+  const t = pack().TYPES[c.type];
   if (t?.enum && !t.enum.includes(v)) return `${f.concept} must be one of: ${t.enum.join(', ')}`;
   if (t?.pattern && !t.pattern.some((p) => new RegExp(`^(?:${p})$`).test(v))) return `${f.concept}: “${v}” is not in the required format`;
   return null;
@@ -93,7 +90,7 @@ export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1,
     groups.get(g)!.set(f.concept, f.value);
   }
   for (const role of roles) {
-    const arcs = CALC[role] ?? [];
+    const arcs = pack().CALC[role] ?? [];
     const kids = new Map<string, [string, number][]>();
     for (const [p, ch, w] of arcs) kids.set(p, [...(kids.get(p) ?? []), [ch, w]]);
     const section = opts.section?.(role) ?? role;
@@ -169,9 +166,9 @@ export function writeInstance(cin: string, fy: number, facts: Fact[]): { xml: st
   };
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<!-- AOC-4 XBRL instance document prepared with Statutra. C&I taxonomy 2016. Validate with MCA's XBRL validation tool before filing. -->`,
-    `<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:in-gaap="${NS['in-gaap']}" xmlns:in-ca="${NS['in-ca']}">`,
-    `  <link:schemaRef xlink:type="simple" xlink:href="${SCHEMA_REF}"/>`,
+    `<!-- AOC-4 XBRL instance document prepared with Statutra. ${pack().title}. Validate with MCA's XBRL validation tool before filing. -->`,
+    `<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" ${Object.entries(pack().ns).map(([k, v]) => `xmlns:${k}="${v}"`).join(' ')}>`,
+    `  <link:schemaRef xlink:type="simple" xlink:href="${pack().schemaRef}"/>`,
     ...ctxXml,
     ...[...units].map((u) => `  ${UNIT_XML[u]}`),
     ...lines,

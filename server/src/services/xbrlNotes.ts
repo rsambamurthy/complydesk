@@ -11,7 +11,7 @@ import { storage } from '../lib/storage.js';
 import { aiModeFor } from '../lib/ai.js';
 import type { StaffCtx } from '../auth/session.js';
 import { buildAoc4Xbrl } from '../xbrl/aoc4.js';
-import { belongsTo, decode, encode, NOTES, noteByKey, parseKey, type NoteValue } from '../xbrl/notes.js';
+import { belongsTo, decode, encode, notes, noteByKey, parseKey, type NoteValue } from '../xbrl/notes.js';
 import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
 import { assertDailyLimit } from './extract.js';
 import { notesSources, xbrlData } from './xbrl.js';
@@ -83,7 +83,7 @@ export async function readNotesDocument(staff: StaffCtx, obligationId: string, f
   const tenantId = staff.tenant.id;
   await assertDailyLimit(tenantId);
   const { out, data, clientId, fixed } = await built(tenantId, obligationId);
-  const applying = NOTES.filter((n) => out.statuses.find((s) => s.key === n.key)?.status !== 'na');
+  const applying = notes().filter((n) => out.statuses.find((s) => s.key === n.key)?.status !== 'na');
   const fixedSet = new Set(fixed.keys());
   const ext = file.mimetype === 'application/pdf' ? 'pdf' : file.mimetype.split('/')[1];
   const storageKey = `${tenantId}/extract/${randomUUID()}.${ext}`;
@@ -107,12 +107,12 @@ export async function readNotesDocument(staff: StaffCtx, obligationId: string, f
 /** Applies values a person accepted from a read: checked again against the notes, merged over what was saved. */
 export async function applyNoteValues(tenantId: string, obligationId: string, keys: Record<string, string>, only?: string[]) {
   const src = await notesSources(tenantId, obligationId);
-  const notes = NOTES.filter((n) => !only?.length || only.includes(n.key));
+  const chosen = notes().filter((n) => !only?.length || only.includes(n.key));
   const next = { ...src.saved };
   let applied = 0;
   for (const [k, v] of Object.entries(keys ?? {})) {
     const f = parseKey(k);
-    const note = f && notes.find((n) => belongsTo(n, k));
+    const note = f && chosen.find((n) => belongsTo(n, k));
     if (!note || typeof v !== 'string' || v.length > 100_000) continue;
     const enc = encode(note, decode(note, { [k]: v }));
     if (!(k in enc.keys)) continue;

@@ -1,5 +1,5 @@
 /**
- * AOC-4 XBRL notes (C&I taxonomy 2016, standalone) — pure. Every note is built from the taxonomy itself: its plain
+ * AOC-4 XBRL notes (standalone; the taxonomy in use — C&I 2016 or Ind AS 2017, xbrl/pack.ts) — pure. Every note is built from the taxonomy itself: its plain
  * fields from the presentation linkbase, its tables from the definition linkbase (axes → what a row picks, line items →
  * what a row holds). `OVERRIDES` adds what the taxonomy can't say: when MCA requires a note, which members a row may
  * pick, layers (gross / accumulated → carrying amount), opening balances, totals that must agree with the balance sheet.
@@ -8,10 +8,9 @@
  * (#n = the n-th row of a typed axis). `decode` / `encode` turn those keys into the structured shape the screen edits.
  * Tested in tests/xbrlNotes.test.ts.
  */
-import { TYPES } from './ci2016.generated.js';
-import { CUBES as CUBE_ROLES } from './ci2016.notes.generated.js';
 import { concept } from './instance.js';
-import { axisDefault, cube, isTyped, label, members, mandatoryIn, presentation, requiredItems, ROLES, type Dim } from './taxonomy.js';
+import { pack, perPack, type PackId } from './pack.js';
+import { axisDefault, cube, isTyped, label, members, mandatoryIn, presentation, requiredItems, type Dim } from './taxonomy.js';
 
 export type P = 'CY' | 'PY' | 'PY0';
 export type Status = 'required' | 'optional' | 'na';
@@ -55,17 +54,17 @@ function periodsOf(el: string, opening = false, cyOnly = false): P[] {
 }
 function item(el: string, role: string, opts: { opening?: boolean; cyOnly?: boolean; mandatory?: Set<string>; depth?: number } = {}): Item {
   const c = concept(el)!;
-  const en = TYPES[c.type]?.enum;
+  const en = pack().TYPES[c.type]?.enum;
   return { el, label: label(el, role), type: c.type, periods: periodsOf(el, opts.opening, opts.cyOnly), mandatory: opts.mandatory?.has(el) || undefined, depth: opts.depth, ...(en ? { enum: en } : {}) };
 }
 
 /** Roles whose facts are current-year only (generic business rule 12). */
-const CY_ONLY = new Set(['400200', '202400', '202500', '400100', '202800', '300700', '400300', '400400', '202300', '400500', '301000']);
+const cyOnlyRoles = perPack((p) => new Set(p.cyOnly));
 
 /** The auto note for a role: plain fields from the presentation order, one table part per dimensional table. */
 function autoNote(role: string): Note {
   const mand = new Set(mandatoryIn(role));
-  const cyOnly = CY_ONLY.has(role);
+  const cyOnly = cyOnlyRoles().has(role);
   const inTable = new Set((cubesForRole(role)).flatMap((c) => c.items));
   const pres = presentation(role);
   const items: Item[] = [];
@@ -83,7 +82,7 @@ function autoNote(role: string): Note {
   const parts: Part[] = [];
   if (kept.some((i) => !i.heading)) parts.push({ kind: 'fields', key: 'fields', title: 'Details', role, items: kept });
   for (const c of cubesForRole(role)) if (c.axes.length) parts.push(tablePart(role, c.table, { cyOnly, mandatory: mand }));
-  const r = ROLES[role];
+  const r = pack().ROLES[role];
   return { key: role, role, title: r.title.replace(/^(Notes|Disclosures?) - /, ''), parts, status: () => (mand.size ? 'required' : 'optional') };
 }
 function nextNonHeadingUnder(items: Item[], i: number) {
@@ -91,7 +90,7 @@ function nextNonHeadingUnder(items: Item[], i: number) {
   for (let j = i + 1; j < items.length && (items[j].depth ?? 0) > d; j++) if (!items[j].heading) return true;
   return false;
 }
-const cubesForRole = (role: string) => Object.entries(CUBE_ROLES).filter(([k]) => k.slice(0, 5) === role.slice(0, 5) && (k === role || !ROLES[k])).flatMap(([, v]) => v);
+const cubesForRole = (role: string) => Object.entries(pack().CUBES).filter(([k]) => k.slice(0, 5) === role.slice(0, 5) && (k === role || !pack().ROLES[k])).flatMap(([, v]) => v);
 
 function tablePart(role: string, table: string, opts: { cyOnly?: boolean; mandatory?: Set<string>; opening?: boolean; key?: string; title?: string; layerAxis?: string; axisMembers?: Record<string, string[]>; sequence?: string[] } = {}): TablePart {
   const c = cube(table)!;
@@ -124,7 +123,7 @@ function tablePart(role: string, table: string, opts: { cyOnly?: boolean; mandat
 // What the taxonomy can't say: when each note is required, row choices, layers, opening balances, ties.
 const nz = (c: NoteCtx, ...els: string[]) => els.some((e) => (c.fig(e) ?? 0) !== 0);
 
-const OVERRIDES: Record<string, (n: Note) => Note | null> = {
+const OVERRIDES_CI: Record<string, (n: Note) => Note | null> = {
   '100300': (n) => ({ ...n, title: 'Cash flow statement (direct method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? (c.opc || c.small ? 'optional' : 'required') : 'na'), why: 'Not required for one person companies and small companies (Section 2(40)).' }),
   '100400': (n) => ({ ...n, title: 'Cash flow statement (indirect method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? 'na' : c.opc || c.small ? 'optional' : 'required'), why: 'Not required for one person companies and small companies (Section 2(40)).' }),
   '200100': (n) => ({
@@ -222,12 +221,20 @@ const OVERRIDES: Record<string, (n: Note) => Note | null> = {
 };
 const range = (stem: string, n: number) => Array.from({ length: n }, (_, i) => `${stem}${i + 1}Member`);
 
-/** All notes, in taxonomy order, standalone only. */
-export const NOTES: Note[] = Object.keys(ROLES)
-  .filter((r) => /^(1003|1004|2|3|4)/.test(r) && r !== '990000' && r !== '100100' && r !== '100200')
-  .map((r) => { const n = autoNote(r); return OVERRIDES[r] ? OVERRIDES[r](n) : n; })
-  .filter((n): n is Note => !!n && n.parts.length > 0);
-export const noteByKey = (key: string) => NOTES.find((n) => n.key === key);
+/** Which roles are notes, per pack (standalone only). C&I: the statements are built from the financial statements read
+ * (aoc4.ts), so only cash flow, notes and disclosures. Ind AS: everything is a note, statements included. */
+const ROLE_FILTER: Record<PackId, (r: string) => boolean> = {
+  ci2016: (r) => /^(1003|1004|2|3|4)/.test(r) && r !== '990000' && r !== '100100' && r !== '100200',
+  indas2017: (r) => /^\d{6}$/.test(r) && r !== '613400',           // 613400 = consolidated financial statements
+};
+const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci2016: OVERRIDES_CI, indas2017: {} };
+
+/** All notes of the pack in use, in taxonomy order. */
+export const notes = perPack((p) => Object.keys(p.ROLES)
+  .filter(ROLE_FILTER[p.id])
+  .map((r) => { const n = autoNote(r); const o = OVERRIDES[p.id][r]; return o ? o(n) : n; })
+  .filter((n): n is Note => !!n && n.parts.length > 0));
+export const noteByKey = (key: string) => notes().find((n) => n.key === key);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Keys ⇄ structured values

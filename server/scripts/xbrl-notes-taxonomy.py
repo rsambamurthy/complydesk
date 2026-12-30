@@ -13,6 +13,15 @@ workbook lacks are added in place: label, position in the presentation (after th
 item of the same table. With business rules older than V1.3, the published V1.3 rule changes (V13_RULES) are applied
 on top; once the V1.3 business-rules file is used they come from it and V13_RULES is skipped.
 
+Ind AS (taxonomy V1.2, 31-03-2017) is the second pack:
+
+  python3 -I server/scripts/xbrl-notes-taxonomy.py --pack indas2017 <unzipped Ind AS taxonomy dir> <Business_Rules_IndAS_Taxonomy_V1.2.xlsx> server/src/xbrl/indas2017.notes.generated.ts
+
+It reads roles, labels and presentation from the workbook inside the package ("IndAS taxonomy As on 31.03.2017.xlsx",
+depth = indent) and the tables from the definition linkbase files themselves (arc roles all / notAll /
+hypercube-dimension / dimension-domain / domain-member and xbrldt:usable — the workbook doesn't carry them). Both packs
+end in the same normalised rows, so everything after reading is shared.
+
 Dev-time only (needs openpyxl and xlrd). The app ships the generated data, not MCA's files.
 
 What it extracts:
@@ -30,9 +39,14 @@ import json, re, sys
 import openpyxl
 import xlrd
 
-xlsx, xls, out = sys.argv[1], sys.argv[2], sys.argv[3]
-update = sys.argv[4] if len(sys.argv) > 4 else None
-wb = openpyxl.load_workbook(xlsx)
+argv = sys.argv[1:]
+PACK = 'ci2016'
+if argv and argv[0] == '--pack':
+    PACK, argv = argv[1], argv[2:]
+xlsx, xls, out = argv[0], argv[1], argv[2]
+update = argv[3] if len(argv) > 3 else None
+if PACK == 'ci2016':
+    wb = openpyxl.load_workbook(xlsx)
 
 
 def strip(eid):
@@ -42,49 +56,6 @@ def strip(eid):
 def rows(sheet, first):
     for r in wb[sheet].iter_rows(min_row=first):
         yield r
-
-
-# ---- roles (code -> title) and ELR ids from the business rules
-book = xlrd.open_workbook(xls)
-elr_of = {}
-s = book.sheet_by_name('Applicable ELR')
-for i in range(1, s.nrows):
-    _, eid, name, _ = s.row_values(i)[:4]
-    m = re.match(r'\[(\w+)\]', str(name))
-    if m:
-        elr_of[m.group(1)] = str(eid).strip()
-roles = {}
-for r in rows('Roles', 4):
-    v = r[2].value
-    m = re.match(r'\[(\w+)\]\s*(.*)', str(v or ''))
-    if m:
-        roles[m.group(1)] = {'title': m.group(2), 'elr': elr_of.get(m.group(1), '')}
-
-# ---- labels
-labels = {}
-for r in rows('Label English', 4):
-    name, std = r[3].value, r[4].value
-    if name and std:
-        labels[name] = std
-
-# ---- presentation
-pres = {}
-role = None
-for r in rows('Presentation', 4):
-    v = r[1].value
-    if v is None:
-        continue
-    ind = int(r[1].alignment.indent or 0)
-    if ind == 0 and str(v).startswith('['):
-        role = re.match(r'\[(\d{6})', v).group(1)
-        pres.setdefault(role, [])
-        continue
-    if role:
-        pres[role].append([strip(v), ind, r[2].value or labels.get(strip(v), strip(v))])
-
-# ---- definition linkbase: tables, axes, members, line items, notAll
-cubes, not_all = {}, {}
-role, stack = None, []
 
 
 def flush_role(code, nodes):
@@ -156,26 +127,177 @@ def flush_not_all(nodes):
         not_all[top['name']] = axes
 
 
-tops = []
-for r in rows('Definition', 4):
-    v = r[1].value
-    if v is None:
-        continue
-    ind = int(r[1].alignment.indent or 0)
-    if ind == 0 and str(v).startswith('['):
+
+
+def read_ci():
+    global book, roles, labels, pres, cubes, not_all
+    # ---- roles (code -> title) and ELR ids from the business rules
+    book = xlrd.open_workbook(xls)
+    elr_of = {}
+    s = book.sheet_by_name('Applicable ELR')
+    for i in range(1, s.nrows):
+        _, eid, name, _ = s.row_values(i)[:4]
+        m = re.match(r'\[(\w+)\]', str(name))
+        if m:
+            elr_of[m.group(1)] = str(eid).strip()
+    roles = {}
+    for r in rows('Roles', 4):
+        v = r[2].value
+        m = re.match(r'\[(\w+)\]\s*(.*)', str(v or ''))
+        if m:
+            roles[m.group(1)] = {'title': m.group(2), 'elr': elr_of.get(m.group(1), '')}
+
+    # ---- labels
+    labels = {}
+    for r in rows('Label English', 4):
+        name, std = r[3].value, r[4].value
+        if name and std:
+            labels[name] = std
+
+    # ---- presentation
+    pres = {}
+    role = None
+    for r in rows('Presentation', 4):
+        v = r[1].value
+        if v is None:
+            continue
+        ind = int(r[1].alignment.indent or 0)
+        if ind == 0 and str(v).startswith('['):
+            role = re.match(r'\[(\d{6})', v).group(1)
+            pres.setdefault(role, [])
+            continue
         if role:
-            (flush_not_all if 'not-all' in role_title.lower() else lambda n: cubes.setdefault(role, []).extend(flush_role(role, n)))(tops)
-        role = re.match(r'\[(\d{6})', v).group(1)           # [200100a], [200401] /total … belong to role 200100 / 200400
-        role_title = v
-        tops, stack = [], []
-        continue
-    node = {'name': strip(v), 'depth': ind, 'arc': r[5].value, 'usable': r[7].value, 'children': []}
-    while stack and stack[-1]['depth'] >= ind:
-        stack.pop()
-    (stack[-1]['children'] if stack else tops).append(node)
-    stack.append(node)
-if role:
-    (flush_not_all if 'not-all' in role_title.lower() else lambda n: cubes.setdefault(role, []).extend(flush_role(role, n)))(tops)
+            pres[role].append([strip(v), ind, r[2].value or labels.get(strip(v), strip(v))])
+
+    # ---- definition linkbase: tables, axes, members, line items, notAll
+    cubes, not_all = {}, {}
+    role, stack = None, []
+
+
+    tops = []
+    for r in rows('Definition', 4):
+        v = r[1].value
+        if v is None:
+            continue
+        ind = int(r[1].alignment.indent or 0)
+        if ind == 0 and str(v).startswith('['):
+            if role:
+                (flush_not_all if 'not-all' in role_title.lower() else lambda n: cubes.setdefault(role, []).extend(flush_role(role, n)))(tops)
+            role = re.match(r'\[(\d{6})', v).group(1)           # [200100a], [200401] /total … belong to role 200100 / 200400
+            role_title = v
+            tops, stack = [], []
+            continue
+        node = {'name': strip(v), 'depth': ind, 'arc': r[5].value, 'usable': r[7].value, 'children': []}
+        while stack and stack[-1]['depth'] >= ind:
+            stack.pop()
+        (stack[-1]['children'] if stack else tops).append(node)
+        stack.append(node)
+    if role:
+        (flush_not_all if 'not-all' in role_title.lower() else lambda n: cubes.setdefault(role, []).extend(flush_role(role, n)))(tops)
+
+
+
+class XlsxBook:
+    """The few xlrd calls the rules code makes, over an .xlsx (the Ind AS rules come as .xlsx)."""
+    class Sheet:
+        def __init__(self, ws):
+            self._rows = [[('' if c is None else c) for c in r] for r in ws.iter_rows(values_only=True)]
+            self.nrows = len(self._rows)
+            self.ncols = max((len(r) for r in self._rows), default=0)
+
+        def row_values(self, i):
+            r = self._rows[i]
+            return r + [''] * (self.ncols - len(r))
+
+        def cell_value(self, i, j):
+            r = self.row_values(i)
+            return r[j] if j < len(r) else ''
+
+    def __init__(self, path):
+        self._wb = openpyxl.load_workbook(path, read_only=True)
+
+    def sheet_names(self):
+        return self._wb.sheetnames
+
+    def sheet_by_name(self, name):
+        return XlsxBook.Sheet(self._wb[name])
+
+
+def read_indas():
+    """Ind AS V1.2: roles, labels, presentation from the package's workbook; tables from the definition linkbases."""
+    import glob, os
+    import xml.etree.ElementTree as ET
+    global book, roles, labels, pres, cubes, not_all
+    book = XlsxBook(xls)
+    elr_of = {}
+    s = book.sheet_by_name('Applicable ELR')
+    for i in range(s.nrows):
+        r = s.row_values(i)
+        m = re.match(r'\[(\w+)\]', str(r[2]))
+        if m:
+            elr_of[m.group(1)] = str(r[1]).strip()
+    tw = openpyxl.load_workbook(glob.glob(os.path.join(xlsx, '..', '*.xlsx'))[0] if not glob.glob(os.path.join(xlsx, '*.xlsx')) else glob.glob(os.path.join(xlsx, '*.xlsx'))[0])
+    roles = {}
+    for r in tw['Roles'].iter_rows(min_row=2, values_only=True):
+        m = re.match(r'\[(\w+)\]\s*(.*)', str(r[1] or ''))
+        if m and m.group(1) not in roles:
+            roles[m.group(1)] = {'title': m.group(2).strip(), 'elr': elr_of.get(m.group(1), '')}
+    labels = {}
+    for r in tw['Label'].iter_rows(min_row=2, values_only=True):
+        if r[2] and r[3]:
+            labels[r[2]] = r[3]
+    pres = {}
+    role = None
+    for r in tw['Presentation Link'].iter_rows(min_row=1):
+        a, v = r[0].value, r[1].value
+        if a == 'Definition':
+            m = re.match(r'\[(\d{6})', str(v))
+            role = m.group(1) if m else None
+            if role:
+                pres.setdefault(role, [])
+            continue
+        if not role or not v or a in ('LinkRole', 'prefix') or a is None:
+            continue
+        ind = int(r[1].alignment.indent or 0)
+        pres[role].append([v, ind, r[2].value or labels.get(v, v)])
+    # Definition linkbases: one tree per role (roots = elements no arc points to), children in arc order.
+    XL, LB, DT = '{http://www.w3.org/1999/xlink}', '{http://www.xbrl.org/2003/linkbase}', '{http://xbrl.org/2005/xbrldt}'
+    cubes, not_all = {}, {}
+    for fn in sorted(glob.glob(os.path.join(xlsx, '*', 'Definition', '*.xml'))):
+        root = ET.parse(fn).getroot()
+        for dl in root.iter(LB + 'definitionLink'):
+            m = re.search(r'_(\d{6})', dl.get(XL + 'role'))
+            if not m:
+                continue
+            code = m.group(1)
+            loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in dl.findall(LB + 'loc')}
+            kids, targets, order = {}, set(), []
+            arcs = sorted(dl.findall(LB + 'definitionArc'), key=lambda a: float(a.get('order') or 0))
+            for a in arcs:
+                arc = a.get(XL + 'arcrole').split('/')[-1]
+                if arc == 'dimension-default':
+                    continue
+                f, t = loc[a.get(XL + 'from')], loc[a.get(XL + 'to')]
+                kids.setdefault(f, []).append((t, arc, a.get(DT + 'usable')))
+                targets.add(t)
+                for x in (f, t):
+                    if x not in order:
+                        order.append(x)
+
+            def build(name, arc, usable, seen=()):
+                return {'name': name, 'arc': arc, 'usable': usable,
+                        'children': [build(t, ar, u, seen + (name,)) for t, ar, u in kids.get(name, []) if t not in seen]}
+            nodes = {k: build(k, None, None) for k in order if k not in targets}
+            tops = list(nodes.values())
+            cubes.setdefault(code, []).extend(flush_role(code, tops))
+            # Hypercubes reached only by notAll arcs (their own role, e.g. 400100b): the excluded members.
+            flush_not_all([n for n in tops if any(c['arc'] == 'hypercube-dimension' for c in n['children'])])
+
+
+if PACK == 'indas2017':
+    read_indas()
+else:
+    read_ci()
 cubes = {k: v for k, v in cubes.items() if v}
 
 # ---- v1.3 elements from the later export
@@ -220,12 +342,30 @@ spec = book.sheet_by_name('Specific rules for elements')
 mandatory, nonneg = {}, set()
 code = None
 MAND = re.compile(r'^(this|it) (is|shall be) (a )?mandatory (field|element|item)|^this (item|field|element) (is|will be) mandatory|^this is a mandatory field|^mandatory line item', re.I)
-# V1.0 has a serial-number column before the element; V1.3 doesn't — find the columns by the header.
-hdr = next(i for i in range(spec.nrows) if any('Element Name' in str(c) for c in spec.row_values(i)))
-c_name = next(j for j, c in enumerate(spec.row_values(hdr)) if 'Element Name' in str(c))
-for i in range(hdr + 1, spec.nrows):
-    row = spec.row_values(i) + ['', '', '', '']
-    name, rule = row[c_name], row[c_name + 1]
+
+
+def spec_rows():
+    """(name, rule) per row of "Specific rules for elements"; a role starts with a name like "[100100] Balance sheet"."""
+    if PACK == 'indas2017':                 # linkbase layout: Definition rows name the role, rule in "Business Rule"
+        col = None
+        for i in range(spec.nrows):
+            r = spec.row_values(i)
+            if r[0] == 'Definition':
+                yield str(r[1]), ''
+            elif r[0] == 'prefix':
+                col = next((j for j, c in enumerate(r) if 'Business Rule' in str(c)), 5)
+            elif r[0] and r[1] and col is not None and r[0] != 'LinkRole':
+                yield r[1], r[col] if col < len(r) else ''
+        return
+    # V1.0 has a serial-number column before the element; V1.3 doesn't — find the columns by the header.
+    hdr = next(i for i in range(spec.nrows) if any('Element Name' in str(c) for c in spec.row_values(i)))
+    c_name = next(j for j, c in enumerate(spec.row_values(hdr)) if 'Element Name' in str(c))
+    for i in range(hdr + 1, spec.nrows):
+        row = spec.row_values(i) + ['', '', '', '']
+        yield row[c_name], row[c_name + 1]
+
+
+for name, rule in spec_rows():
     name, rule = str(name).strip(), str(rule).strip().replace('\n', ' ')
     m = re.match(r'\[(\w+)\]', name)
     if m:
@@ -302,7 +442,7 @@ V13_RULES = {
 rules_version = re.search(r'V(\d+(?:\.\d+)?)', xls.split('/')[-1], re.I)
 # MCA's V1.3 change log makes cash and cash equivalents mandatory, but its sheet row for the element was left blank:
 # applied from the change log, in the cash and bank balances note (always present).
-cash_role = next((c for c, lst in pres.items() if c.startswith('2006') and any(x[0] == 'CashAndCashEquivalents' for x in lst)), None)
+cash_role = PACK == 'ci2016' and next((c for c, lst in pres.items() if c.startswith('2006') and any(x[0] == 'CashAndCashEquivalents' for x in lst)), None)
 if cash_role and 'CashAndCashEquivalents' not in mandatory.get(cash_role, []):
     mandatory.setdefault(cash_role, []).append('CashAndCashEquivalents')
 if update and (not rules_version or float(rules_version.group(1)) < 1.3):
@@ -323,28 +463,42 @@ if update and (not rules_version or float(rules_version.group(1)) < 1.3):
             cur['except'] = [e for e in cur.get('except', []) if e not in els]
 
 
-def sheet_rows(name, first):
-    sh = book.sheet_by_name(name)
-    return [[str(c).strip() for c in sh.row_values(i)] for i in range(first, sh.nrows)]
+def sheet(name):
+    """A sheet by name, ignoring case, spaces, hyphens and a trailing s (the packs spell them differently)."""
+    key = lambda n: re.sub(r'[^a-z]', '', n.lower()).rstrip('s')
+    return book.sheet_by_name(next(n for n in book.sheet_names() if key(n) == key(name)))
 
 
-exempt_parent = [r[:3] for r in sheet_rows('Exempt parent member-Dimension', 4) if r[0] and r[1] and r[2]]
+def table_rows(name):
+    """Rows of an exemption sheet from its "Name of Table" column on (Ind AS puts a serial number before it)."""
+    sh = sheet(name)
+    hdr = next(i for i in range(sh.nrows) if any('Name of Table' in str(c) for c in sh.row_values(i)))
+    col = next(j for j, c in enumerate(sh.row_values(hdr)) if 'Name of Table' in str(c))
+    return [[str(c).strip() for c in sh.row_values(i)[col:]] for i in range(hdr + 1, sh.nrows)]
+
+
+exempt_parent = [r[:3] for r in table_rows('Exempt parent member-Dimension') if r[0] and r[1] and r[2]]
 exempt_child = []
 last = ['', '', '']
-for r in sheet_rows('Exempt Child member-Dimension', 4):
+for r in table_rows('Exempt Child member-Dimension'):
     t, a, p, c = (r + ['', '', '', ''])[:4]
     t, a, p = t or last[0], a or last[1], p or last[2]
     if c:
         exempt_child.append([t, a, p, c])
     last = [t, a, p]
-calc_exempt = [r[1] for r in sheet_rows('Parent child exempt-calculation', 2) if len(r) > 1 and r[1]]
-countries = sorted({c for r in sheet_rows('Country Code', 1) for c in (r[0], r[2] if len(r) > 2 else '') if c and c != 'Country Name'})
+_ce = sheet('Parent child exempt-calculation')
+_ce_rows = [[str(c).strip() for c in _ce.row_values(i)] for i in range(_ce.nrows)]
+_ce_hdr = next(i for i, r in enumerate(_ce_rows) if any("Abstract" in c for c in r))
+_ce_col = next(j for j, c in enumerate(_ce_rows[_ce_hdr]) if 'Abstract' in c)
+calc_exempt = [r[_ce_col] for r in _ce_rows[_ce_hdr + 1:] if len(r) > _ce_col and r[_ce_col]]
+_cc = sheet('Country Code')
+countries = sorted({str(c).strip() for i in range(1, _cc.nrows) for c in (_cc.row_values(i)[0], _cc.row_values(i)[2] if _cc.ncols > 2 else '') if str(c).strip() and str(c).strip() != 'Country Name'})
 
 rules = {'mandatory': mandatory, 'nonNegative': sorted(nonneg), 'tableItems': table_items, 'exemptParent': exempt_parent,
          'exemptChild': exempt_child, 'calcExempt': calc_exempt, 'countries': countries}
 
 with open(out, 'w') as f:
-    f.write('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook' + (' with the v1.3 additions' if update else '') + ' and business rules' + (f' {rules_version.group(0)}' if rules_version else '') + (' + published V1.3 rule changes' if update and (not rules_version or float(rules_version.group(1)) < 1.3) else '') + '. Do not edit. */\n/* eslint-disable */\n')
+    f.write(('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s Ind AS taxonomy V1.2 (2017-03-31) and business rules V1.2. Do not edit. */\n/* eslint-disable */\n') if PACK == 'indas2017' else '/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook' + (' with the v1.3 additions' if update else '') + ' and business rules' + (f' {rules_version.group(0)}' if rules_version else '') + (' + published V1.3 rule changes' if update and (not rules_version or float(rules_version.group(1)) < 1.3) else '') + '. Do not edit. */\n/* eslint-disable */\n')
     for name, val, t in (('ROLES', roles, 'Record<string, { title: string; elr: string }>'), ('LABELS', labels, 'Record<string, string>'),
                          ('PRES', pres, 'Record<string, [string, number, string][]>'),
                          ('CUBES', cubes, 'Record<string, { table: string; axes: { axis: string; domain: string | null; parent: Record<string, string | null> }[]; items: string[]; notAll: Record<string, string[]> }[]>'),

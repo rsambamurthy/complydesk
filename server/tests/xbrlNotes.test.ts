@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { aoc4Instance, type XbrlData } from '../src/xbrl/aoc4.js';
 import { checkFact } from '../src/xbrl/instance.js';
 import { checkDims, label, members, requiredItems } from '../src/xbrl/taxonomy.js';
-import { NOTES, noteByKey, decode, encode, factKey, parseKey, belongsTo } from '../src/xbrl/notes.js';
+import { notes, noteByKey, decode, encode, factKey, parseKey, belongsTo } from '../src/xbrl/notes.js';
 import { noteDefaults, type DefaultsIn } from '../src/xbrl/noteDefaults.js';
 import { catalogue, toKeys } from '../src/extract/notesReader.js';
 import type { Figures } from '../src/financials/statements.js';
@@ -114,10 +114,10 @@ describe('taxonomy tables (definition linkbase)', () => {
 
 describe('notes', () => {
   it('cover every standalone role of the taxonomy, consolidated statements excluded', () => {
-    const roles = NOTES.map((n) => n.role);
+    const roles = notes().map((n) => n.role);
     for (const r of ['100400', '200100', '200200', '200300', '200600', '201000', '201600', '300500', '300700', '301000', '400400', '400500']) expect(roles).toContain(r);
     expect(roles).not.toContain('202600');
-    expect(NOTES.flatMap((n) => n.parts).filter((p) => p.kind === 'table').length).toBeGreaterThan(70);
+    expect(notes().flatMap((n) => n.parts).filter((p) => p.kind === 'table').length).toBeGreaterThan(70);
   });
   it('keys ⇄ structured values round-trip', () => {
     const note = noteByKey('200200')!;

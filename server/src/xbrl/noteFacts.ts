@@ -5,10 +5,10 @@
  * mandatory amounts left blank, and the checks — required notes and line items, totals that must agree with the balance
  * sheet, previous-year figures, non-negative amounts, countries, numbered rows in order. Tested in tests/xbrlNotes.test.ts.
  */
-import { AXIS_DEFAULTS, CALC } from './ci2016.generated.js';
+import { pack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
-import { NOTES, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
-import { checkDims, childrenOf, cubesOf, elrOf, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
+import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
+import { calcKey, checkDims, childrenOf, cubesOf, elrOf, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
 
 const NUMERIC = new Set(['monetary', 'shares', 'perShare', 'decimal', 'percent', 'pure', 'integer']);
 
@@ -44,7 +44,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   const years: Period[] = input.firstYear ? ['CY'] : ['PY', 'CY'];
 
   const statuses: NoteStatus[] = [];
-  for (const note of NOTES) {
+  for (const note of notes()) {
     const status = note.status(ctx);
     const section = titleOf(note);
     const before = out.length;
@@ -95,7 +95,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   // 5. Totals that must agree with the statements.
   // Until the statements are read every balance-sheet figure is a nil placeholder: nothing to agree with yet.
   const statementsRead = input.base.some((f) => !f.dims?.length && typeof f.value === 'number' && f.value !== 0 && concept(f.concept)?.type === 'monetary');
-  if (statementsRead) for (const note of NOTES) for (const tie of note.ties ?? []) {
+  if (statementsRead) for (const note of notes()) for (const tie of note.ties ?? []) {
     if (statuses.find((s) => s.key === note.key)?.status === 'na') continue;
     for (const p of years) {
       const target = num(tie.equals, p);
@@ -106,7 +106,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   }
 
   // 6. Calculation consistency within every row, previous year for amounts, signs, countries.
-  const noteRoles = [...new Set(NOTES.map((n) => elrRole(n.role)).filter(Boolean))] as string[];
+  const noteRoles = [...new Set(notes().map((n) => elrRole(n.role)).filter(Boolean))] as string[];
   issues.push(...checkCalculations(out, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }).filter((i) => !i.text.includes('needs at least one')));
   if (!input.firstYear) for (const f of out) {
     const c = concept(f.concept);
@@ -121,10 +121,10 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 }
 
 const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
-const isCyOnly = (role: string) => ['400200', '202400', '202500', '400100', '202800', '300700', '400300', '400400', '202300', '400500', '301000'].includes(role);
-const elrRole = (role: string) => { const e = elrOf(role); return e ? (['BalanceSheet', 'StatementOfProfitAndLoss'].includes(e) ? null : CALC_NAME(e)) : null; };
-const CALC_NAME = (e: string) => (CALC[e] ? e : CALC[`Notes${e}`] ? `Notes${e}` : CALC[`Disclosures${e}`] ? `Disclosures${e}` : null);
-const sectionForElr = (calcRole: string) => { const n = NOTES.find((x) => elrRole(x.role) === calcRole); return n ? titleOf(n) : calcRole; };
+const isCyOnly = (role: string) => pack().cyOnly.includes(role);
+/** The calculation role checked with a note. C&I's balance sheet and P&L are checked with the statements (aoc4.ts). */
+const elrRole = (role: string) => (pack().id === 'ci2016' && ['BalanceSheet', 'StatementOfProfitAndLoss'].includes(elrOf(role)) ? null : calcKey(role));
+const sectionForElr = (calcRole: string) => { const n = notes().find((x) => elrRole(x.role) === calcRole); return n ? titleOf(n) : calcRole; };
 function labelOf(note: Note, el: string) { for (const p of note.parts) { const i = p.items.find((x) => x.el === el); if (i) return i.label; } return el; }
 function dedupe(list: Issue[]) { const seen = new Set<string>(); return list.filter((i) => { const k = `${i.level}|${i.text}`; if (seen.has(k)) return false; seen.add(k); return true; }); }
 
@@ -191,10 +191,10 @@ function derive(part: TablePart, section: string, out: Fact[], has: Has, add: (f
     if (!added) break;
   }
 }
-const AXIS_DEFAULT = (axis: string) => AXIS_DEFAULTS[axis] ?? null;
+const AXIS_DEFAULT = (axis: string) => pack().AXIS_DEFAULTS[axis] ?? null;
 const PARENTS = new Map<string, string | null>();
 function memberParent(table: string, axis: string, member: string) {
-  const k = `${table}|${axis}|${member}`;
+  const k = `${pack().id}|${table}|${axis}|${member}`;
   if (!PARENTS.has(k)) PARENTS.set(k, members(table, axis).find((m) => m.member === member)?.parent ?? null);
   return PARENTS.get(k)!;
 }
@@ -204,7 +204,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 function deriveCalc(note: Note, section: string, out: Fact[], add: (f: Fact) => boolean, num: Num) {
   const role = elrRole(note.role);
   if (!role) return;
-  const arcs = CALC[role] ?? [];
+  const arcs = pack().CALC[role] ?? [];
   const kids = new Map<string, [string, number][]>();
   for (const [p, c, w] of arcs) kids.set(p, [...(kids.get(p) ?? []), [c, w]]);
   // Parents in order of height (leaves' parents first), so a total is only worked out once its parts are.
@@ -300,7 +300,7 @@ function tieTotal(tie: NonNullable<Note['ties']>[number], p: Period, has: Has, k
   return total;
 }
 function tableOfAxis(axis: string) {
-  for (const n of NOTES) for (const p of n.parts) if (p.kind === 'table' && (p.axes.some((a) => a.axis === axis) || p.layers?.axis === axis)) return p.table;
+  for (const n of notes()) for (const p of n.parts) if (p.kind === 'table' && (p.axes.some((a) => a.axis === axis) || p.layers?.axis === axis)) return p.table;
   return null;
 }
 function layerDim(tie: NonNullable<Note['ties']>[number]): Dim | null {

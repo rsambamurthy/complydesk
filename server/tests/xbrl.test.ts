@@ -38,7 +38,7 @@ describe('taxonomy checks', () => {
     expect(concept('MadeUpElement')).toBeNull();
   });
   it('refuses wrong elements, types, enumerations, patterns and default members', () => {
-    expect(checkFact({ section: 's', concept: 'Madeup', period: 'CY', value: 1 })).toMatch(/not in the C&I 2016/);
+    expect(checkFact({ section: 's', concept: 'Madeup', period: 'CY', value: 1 })).toMatch(/not in the C&I taxonomy 2016/);
     expect(checkFact({ section: 's', concept: 'ShareCapital', period: 'CY', value: 'x' })).toMatch(/number/);
     expect(checkFact({ section: 's', concept: 'LevelOfRoundingUsedInFinancialStatements', period: 'CY', value: 'Hundreds' })).toMatch(/one of/);
     expect(checkFact({ section: 's', concept: 'SRNOfFormADT1', period: 'CY', value: 'AB12', dims: [{ axis: 'AuditorsAxis', typed: '1' }] })).toMatch(/format/);

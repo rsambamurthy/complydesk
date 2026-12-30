@@ -1,41 +1,44 @@
 /**
- * The C&I taxonomy 2016 as Statutra uses it for notes — pure lookups over the generated data:
+ * The taxonomy in use (C&I 2016 or Ind AS 2017 — xbrl/pack.ts) as Statutra uses it for notes — pure lookups over the generated data:
  * labels, presentation order, dimensional tables (which axes and members each element may carry) and MCA's
  * business-rule lists. `checkDims` is the dimensional validity check MCA's validator applies. Tested in tests/xbrlNotes.test.ts.
  */
-import { AXIS_DEFAULTS, CALC } from './ci2016.generated.js';
-import { CUBES, LABELS, NOT_ALL, PRES, ROLES, RULES } from './ci2016.notes.generated.js';
+import type { CUBES } from './ci2016.notes.generated.js';
 import { concept } from './instance.js';
+import { pack, perPack } from './pack.js';
 
-export { CALC, CUBES, LABELS, PRES, ROLES, RULES };
 export type Cube = (typeof CUBES)[string][number];
+/** The pack's roles (code → title, extended link id). */
+export const roles = () => pack().ROLES;
 export interface Dim { axis: string; member?: string; typed?: string }
 
 /** Base role of a sub-role: 200401 (non-current investments / total) belongs to 200400. */
-export const baseRole = (code: string) => (ROLES[code] ? code : `${code.slice(0, 5)}0`);
-export const elrOf = (code: string) => ROLES[baseRole(code)]?.elr ?? '';
+export const baseRole = (code: string) => (pack().ROLES[code] ? code : `${code.slice(0, 5)}0`);
+export const elrOf = (code: string) => pack().ROLES[baseRole(code)]?.elr ?? '';
 
 /** English label: the role's presentation label when given, else the standard label, else the name split into words. */
 export function label(el: string, role?: string): string {
-  if (role) { const p = (PRES[role] ?? []).find((r) => r[0] === el); if (p) return clean(p[2]); }
-  return clean(LABELS[el] ?? el.replace(/([a-z])([A-Z])/g, '$1 $2'));
+  if (role) { const p = (pack().PRES[role] ?? []).find((r) => r[0] === el); if (p) return clean(p[2]); }
+  return clean(pack().LABELS[el] ?? el.replace(/([a-z])([A-Z])/g, '$1 $2'));
 }
 const clean = (s: string) => s.replace(/\s*\[(Abstract|Table|Axis|Member|Line items|Domain|Text Block)\]\s*$/i, '').replace(/ explanatory$/i, '').trim();
 
 /** Every cube (dimensional table) an element is a line item of, across roles. */
-const BY_ITEM = new Map<string, Cube[]>();
-const BY_TABLE = new Map<string, Cube[]>();
-for (const [code, list] of Object.entries(CUBES)) for (const c of list) {
-  for (const it of c.items) BY_ITEM.set(it, [...(BY_ITEM.get(it) ?? []), c]);
-  BY_TABLE.set(c.table, [...(BY_TABLE.get(c.table) ?? []), c]);
-  void code;
-}
-export const cubesOf = (el: string) => BY_ITEM.get(el) ?? [];
+const index = perPack((p) => {
+  const byItem = new Map<string, Cube[]>();
+  const byTable = new Map<string, Cube[]>();
+  for (const list of Object.values(p.CUBES)) for (const c of list) {
+    for (const it of c.items) byItem.set(it, [...(byItem.get(it) ?? []), c]);
+    byTable.set(c.table, [...(byTable.get(c.table) ?? []), c]);
+  }
+  return { byItem, byTable };
+});
+export const cubesOf = (el: string) => index().byItem.get(el) ?? [];
 /** The dimensional version of a table (the one with axes), e.g. DetailsOfNoncurrentInvestmentsTable. */
-export const cube = (table: string) => (BY_TABLE.get(table) ?? []).find((c) => c.axes.length) ?? BY_TABLE.get(table)?.[0];
+export const cube = (table: string) => (index().byTable.get(table) ?? []).find((c) => c.axes.length) ?? index().byTable.get(table)?.[0];
 
 export const isTyped = (axis: string) => !!concept(axis)?.typedDomain;
-export const axisDefault = (axis: string) => AXIS_DEFAULTS[axis] ?? null;
+export const axisDefault = (axis: string) => pack().AXIS_DEFAULTS[axis] ?? null;
 
 /** Members of an explicit axis in a table, in taxonomy order, with their parent and depth. */
 export function members(table: string, axis: string): { member: string; parent: string | null; depth: number }[] {
@@ -74,14 +77,14 @@ function fits(c: Cube, el: string, dims: Dim[]): string | null {
     if (!a) return `${el} in ${c.table} has no ${d.axis}`;
     if (isTyped(d.axis)) { if (!d.typed) return `${d.axis} needs a value`; continue; }
     if (!d.member || !(d.member in a.parent)) return `${d.member ?? '(none)'} is not a member of ${d.axis} in ${c.table}`;
-    if (AXIS_DEFAULTS[d.axis] === d.member) return `${d.member} is the default of ${d.axis} and is never written`;
+    if (axisDefault(d.axis) === d.member) return `${d.member} is the default of ${d.axis} and is never written`;
   }
-  for (const a of c.axes) if (!dims.some((d) => d.axis === a.axis) && (isTyped(a.axis) || !AXIS_DEFAULTS[a.axis])) return `${el} in ${c.table} needs ${a.axis}`;
+  for (const a of c.axes) if (!dims.some((d) => d.axis === a.axis) && (isTyped(a.axis) || !axisDefault(a.axis))) return `${el} in ${c.table} needs ${a.axis}`;
   for (const t of c.notAll[el] ?? []) {
-    const ex = NOT_ALL[t] ?? {};
+    const ex = pack().NOT_ALL[t] ?? {};
     const hit = Object.entries(ex).every(([axis, ms]) => {
       const d = dims.find((x) => x.axis === axis);
-      const m = d?.member ?? AXIS_DEFAULTS[axis];
+      const m = d?.member ?? axisDefault(axis);
       return !!m && ms.includes(m);
     });
     if (hit && Object.keys(ex).length) return `${el} can't be reported for ${dims.map((d) => d.member ?? d.typed).join(', ') || 'the total'} (${t})`;
@@ -90,26 +93,35 @@ function fits(c: Cube, el: string, dims: Dim[]): string | null {
 }
 
 /** Elements MCA marks "mandatory" (unconditionally) in a role; and those that must not be negative. */
-export const mandatoryIn = (role: string) => RULES.mandatory[baseRole(role)] ?? [];
-const NON_NEG = new Set(RULES.nonNegative);
-export const mustBeNonNegative = (el: string) => NON_NEG.has(el);
-const COUNTRIES = new Set(RULES.countries.map((c) => c.toUpperCase()));
-export const isCountry = (s: string) => COUNTRIES.has(s.trim().toUpperCase());
+export const mandatoryIn = (role: string) => pack().RULES.mandatory[baseRole(role)] ?? [];
+const sets = perPack((p) => ({
+  nonNeg: new Set(p.RULES.nonNegative),
+  countries: new Set(p.RULES.countries.map((c) => c.toUpperCase())),
+  exParent: new Set(p.RULES.exemptParent.map(([t, a, m]) => `${t}|${a}|${m}`)),
+  exChild: new Set(p.RULES.exemptChild.map(([t, a, pa, c]) => `${t}|${a}|${pa}|${c}`)),
+  calcExempt: new Set(p.RULES.calcExempt),
+}));
+export const mustBeNonNegative = (el: string) => sets().nonNeg.has(el);
+export const isCountry = (s: string) => sets().countries.has(s.trim().toUpperCase());
 
 /** Line items MCA requires for each member used in a table (generic business rule 2). */
+// C&I 2016: the rule sheet names some tables differently from the taxonomy.
 const TABLE_ALIAS: Record<string, string> = {
   DetailsOfDirectorsSigningBalanceSheetTable: 'DetailsOfDirectorsSigningFinancialStatementsTable',
   DetailsOfManagerSigningBalanceSheetTable: 'DetailsOfManagerSigningFinancialStatementsTable',
   DetailsOfContractsArrangementsTransactionsNotAtArmsLengthWithRelatedPartyTable: 'DetailsOfContractsArrangementsTransactionsNotAtArmsLengthBasisTable',
   DetailsOfMaterialContractsArrangementsTransactionsAtArmsLengthWithRelatedPartyTable: 'DetailsOfMaterialContractsArrangementsTransactionsAtArmsLengthBasisTable',
 };
-const TABLE_ITEMS = new Map(Object.entries(RULES.tableItems).map(([t, v]) => [TABLE_ALIAS[t] ?? t, v]));
-// The KMP table's rule names its items with labels the 2016 package spells differently; stated here from the rule's text.
-TABLE_ITEMS.set('DisclosureOfKeyManagerialPersonnelsAndDirectorsAndRemunerationToKeyManagerialPersonnelsAndDirectorsTable', {
-  items: ['NameOfKeyManagerialPersonnelOrDirector', 'DateOfBirthOfKeyManagerialPersonnelOrDirector', 'DesignationOfKeyManagerialPersonnelOrDirector', 'QualificationOfKeyManagerialPersonnelOrDirector', 'SharesHeldByKeyManagerialPersonnelOrDirector', 'GrossSalaryToKeyManagerialPersonnelOrDirector', 'KeyManagerialPersonnelOrDirectorRemuneration'],
+const tableItems = perPack((p) => {
+  const m = new Map(Object.entries(p.RULES.tableItems).map(([t, v]) => [TABLE_ALIAS[t] ?? t, v]));
+  // The KMP table's rule names its items with labels the 2016 package spells differently; stated here from the rule's text.
+  if (p.id === 'ci2016') m.set('DisclosureOfKeyManagerialPersonnelsAndDirectorsAndRemunerationToKeyManagerialPersonnelsAndDirectorsTable', {
+    items: ['NameOfKeyManagerialPersonnelOrDirector', 'DateOfBirthOfKeyManagerialPersonnelOrDirector', 'DesignationOfKeyManagerialPersonnelOrDirector', 'QualificationOfKeyManagerialPersonnelOrDirector', 'SharesHeldByKeyManagerialPersonnelOrDirector', 'GrossSalaryToKeyManagerialPersonnelOrDirector', 'KeyManagerialPersonnelOrDirectorRemuneration'],
+  });
+  return m;
 });
 export function requiredItems(table: string): string[] {
-  const r = TABLE_ITEMS.get(table);
+  const r = tableItems().get(table);
   const c = cube(table);
   if (!r || !c) return [];
   const real = (el: string) => !!concept(el) && !concept(el)!.abstract && c.items.includes(el);
@@ -118,20 +130,25 @@ export function requiredItems(table: string): string[] {
 }
 
 /** Generic business rule 3 exemptions: a parent member that needn't be given with its children, and vice versa. */
-const EX_PARENT = new Set(RULES.exemptParent.map(([t, a, m]) => `${t}|${a}|${m}`));
-const EX_CHILD = new Set(RULES.exemptChild.map(([t, a, p, c]) => `${t}|${a}|${p}|${c}`));
-export const parentExempt = (table: string, axis: string, member: string) => EX_PARENT.has(`${table}|${axis}|${member}`);
-export const childExempt = (table: string, axis: string, parent: string, child: string) => EX_CHILD.has(`${table}|${axis}|${parent}|${child}`);
-const CALC_EXEMPT = new Set(RULES.calcExempt);
-export const calcExempt = (abstract: string) => CALC_EXEMPT.has(abstract);
+export const parentExempt = (table: string, axis: string, member: string) => sets().exParent.has(`${table}|${axis}|${member}`);
+export const childExempt = (table: string, axis: string, parent: string, child: string) => sets().exChild.has(`${table}|${axis}|${parent}|${child}`);
+export const calcExempt = (abstract: string) => sets().calcExempt.has(abstract);
 
+/** The calculation linkbase key of a role: C&I keys by extended link id (with Notes / Disclosures), Ind AS by id_code. */
+export function calcKey(role: string): string | null {
+  const { CALC } = pack();
+  const e = elrOf(role);
+  for (const k of [e, `Notes${e}`, `Disclosures${e}`, `${e}_${baseRole(role)}`]) if (k && CALC[k]) return k;
+  const byCode = Object.keys(CALC).find((k) => k.endsWith(`_${baseRole(role)}`));
+  return byCode ?? null;
+}
 /** Calculation arcs of a role (parent → [child, weight]). */
 export function calcTree(role: string): Map<string, [string, number][]> {
   const m = new Map<string, [string, number][]>();
-  const e = elrOf(role);
-  for (const [p, c, w] of CALC[e] ?? CALC[`Notes${e}`] ?? CALC[`Disclosures${e}`] ?? []) m.set(p, [...(m.get(p) ?? []), [c, w]]);
+  const k = calcKey(role);
+  for (const [p, c, w] of (k ? pack().CALC[k] : []) ?? []) m.set(p, [...(m.get(p) ?? []), [c, w]]);
   return m;
 }
 
 /** Presentation rows of a role: [element, depth, label], abstracts included (headings). */
-export const presentation = (role: string) => PRES[role] ?? [];
+export const presentation = (role: string) => pack().PRES[role] ?? [];
