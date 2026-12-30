@@ -7,6 +7,7 @@
  */
 import { factKey, type P } from './notes.js';
 import type { Dim } from './taxonomy.js';
+import { pack } from './pack.js';
 
 export interface Member { name: string; pan?: string | null; shareClass: string; shares: number; faceValue: number; nationality?: string | null }
 export interface Officer { name: string; din?: string | null; pan?: string | null; dob?: string | null; designation: string; appointedOn?: string | null; ceasedOn?: string | null }
@@ -21,6 +22,8 @@ export interface DefaultsIn {
   boardReportDate: string | null;
   pat: { cy: number | null; py: number | null }; csr: number | null;
   paidUp: number | null; reserves: number | null; borrowings: number | null; revenue: number | null; pbt: number | null;
+  /** Ind AS only: statement lines read on the filing (Schedule III line keys), for the balance sheet and P&L notes. */
+  figures?: Record<string, { cy: number | null; py: number | null } | undefined>;
 }
 
 const DESIG: Record<string, string> = {
@@ -37,14 +40,23 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
     out[factKey(el, p, dims)] = String(v);
   };
   const yearStart = `${d.fy}-04-01`; const yearEnd = `${d.fy + 1}-03-31`;
+  // Ind AS (Division II) names a few things differently: equity share capital only (preference shares are usually
+  // financial liabilities), its own class axis, and the statements are notes ([110000], [210000]).
+  const indAs = pack().id === 'indas2017';
+  const classAxis = indAs ? 'ClassesOfEquityShareCapitalAxis' : 'ClassesOfShareCapitalAxis';
+  const capitalEl = indAs ? 'EquityShareCapital' : 'ShareCapital';
+  if (indAs && d.figures) for (const [line, el] of Object.entries(INDAS_LINE)) {
+    const f = d.figures[line];
+    for (const p of ['CY', 'PY'] as const) put(el, p, f?.[p === 'CY' ? 'cy' : 'py']);
+  }
 
   // ---- [200100] Share capital: one row per class (equity first), from the register of members at year end.
-  const classes = groupClasses(d.members);
+  const classes = groupClasses(d.members).filter((c) => !indAs || c.kind !== 'PREFERENCE');
   let eq = 0; let pref = 0;
   for (const cl of classes) {
     const member = cl.kind === 'PREFERENCE' ? `PreferenceShares${++pref}Member` : `EquityShares${++eq}Member`;
     if (eq > 10 || pref > 10) continue;
-    const dims: Dim[] = [{ axis: 'ClassesOfShareCapitalAxis', member }];
+    const dims: Dim[] = [{ axis: classAxis, member }];
     const firstEquity = member === 'EquityShares1Member';
     const n = cl.shares; const par = cl.par;
     const py = firstEquity ? d.sharesPy ?? n : n;
@@ -60,11 +72,11 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
       put('NumberOfSharesSubscribedButNotFullyPaid', p, 0, dims); put('ValueOfSharesSubscribedButNotFullyPaid', p, 0, dims);
       put('NumberOfSharesPaidUp', p, shares, dims); put('ValueOfSharesCalled', p, money(shares), dims); put('ValueOfSharesPaidUp', p, money(shares), dims);
       put('AmountPerShareCalledInCaseSharesNotFullyCalled', p, 0, dims);
-      put('NumberOfSharesOutstanding', p, shares, dims); put('ShareCapital', p, money(shares), dims);
+      put('NumberOfSharesOutstanding', p, shares, dims); put(capitalEl, p, money(shares), dims);
     }
     // Reconciliation: change in the year = closing − opening; the opening of the previous year is asked for separately.
     const opening = { CY: py, PY: firstEquity ? d.sharesPyOpening : n } as const;
-    if (opening.PY !== null && opening.PY !== undefined) { put('NumberOfSharesOutstanding', 'PY0', opening.PY, dims); put('ShareCapital', 'PY0', money(opening.PY), dims); }
+    if (opening.PY !== null && opening.PY !== undefined) { put('NumberOfSharesOutstanding', 'PY0', opening.PY, dims); put(capitalEl, 'PY0', money(opening.PY), dims); }
     for (const [p, close] of [['CY', n], ['PY', py]] as const) {
       const open = opening[p];
       if (open === null || open === undefined) continue;
@@ -107,7 +119,7 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
   }
 
   // ---- [200200] Profit for the year goes to surplus.
-  for (const p of ['CY', 'PY'] as const) put('ProfitLossForPeriod', p, p === 'CY' ? d.pat.cy : d.pat.py, [{ axis: 'ComponentsOfReservesAxis', member: 'SurplusMember' }]);
+  if (!indAs) for (const p of ['CY', 'PY'] as const) put('ProfitLossForPeriod', p, p === 'CY' ? d.pat.cy : d.pat.py, [{ axis: 'ComponentsOfReservesAxis', member: 'SurplusMember' }]);
 
   // ---- [300700] Directors and KMP in office at any time during the year.
   const inYear = d.officers.filter((o) => (!o.appointedOn || o.appointedOn <= yearEnd) && (!o.ceasedOn || o.ceasedOn >= yearStart));
@@ -142,6 +154,19 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
   else if ((d.pbt ?? 0) < 5 * CR && (d.revenue ?? 0) < 1000 * CR && (d.paidUp ?? 0) + (d.reserves ?? 0) < 500 * CR) put('WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany', 'CY', false);
   return out;
 }
+
+/** Schedule III Division I lines that mean the same thing in Division II (Ind AS); the rest are typed on the notes. */
+export const INDAS_LINE: Record<string, string> = {
+  shareCapital: 'EquityShareCapital', reserves: 'OtherEquity', ltBorrowings: 'BorrowingsNoncurrent', deferredTaxLiab: 'DeferredTaxLiabilitiesNet',
+  ltProvisions: 'ProvisionsNoncurrent', stBorrowings: 'BorrowingsCurrent', tradePayables: 'TradePayablesCurrent', otherCurLiab: 'OtherCurrentLiabilities',
+  stProvisions: 'ProvisionsCurrent', totalEqLiab: 'EquityAndLiabilities', ppe: 'PropertyPlantAndEquipment', intangibles: 'OtherIntangibleAssets',
+  cwip: 'CapitalWorkInProgress', intangiblesDev: 'IntangibleAssetsUnderDevelopment', ncInvestments: 'NoncurrentInvestments', deferredTaxAsset: 'DeferredTaxAssetsNet',
+  otherNcAssets: 'OtherNoncurrentAssets', curInvestments: 'CurrentInvestments', inventories: 'Inventories', tradeReceivables: 'TradeReceivablesCurrent',
+  otherCurAssets: 'OtherCurrentAssets', totalAssets: 'Assets',
+  revenue: 'RevenueFromOperations', otherIncome: 'OtherIncome', totalIncome: 'Income', materials: 'CostOfMaterialsConsumed', purchases: 'PurchasesOfStockInTrade',
+  inventoryChange: 'ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade', employee: 'EmployeeBenefitExpense', finance: 'FinanceCosts',
+  depreciation: 'DepreciationDepletionAndAmortisationExpense', totalExpenses: 'Expenses', pbt: 'ProfitBeforeTax', currentTax: 'CurrentTax', deferredTax: 'DeferredTax', pat: 'ProfitLossForPeriod',
+};
 
 function groupClasses(members: Member[]) {
   const map = new Map<string, { kind: 'EQUITY' | 'PREFERENCE'; par: number; shares: number; holders: { name: string; pan?: string | null; shares: number; nationality?: string | null }[] }>();

@@ -6,7 +6,7 @@ import { useLoad } from '../lib/hooks';
 import { Alert, Spinner } from './ui';
 
 interface Report {
-  fileName: string; facts: number; fixes: number; bytes: number;
+  fileName: string; facts: number; fixes: number; bytes: number; taxonomy?: string;
   issues: { level: 'fix' | 'look'; section: string; text: string }[];
   coverage: { section: string; status: 'done' | 'partial' | 'todo'; note: string; key?: string }[];
 }
@@ -23,7 +23,7 @@ export function XbrlPanel({ obligationId, version }: { obligationId: string; ver
     <section className="card pad" style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0 }} className="grow">XBRL instance document</h3>
-        <span className="small muted">{r.facts} facts · C&amp;I taxonomy 2016</span>
+        <span className="small muted">{r.facts} facts · {r.taxonomy ?? 'C&I taxonomy 2016'}</span>
         <a className={`btn btn-sm ${fixes.length ? 'btn-secondary' : 'btn-primary'}`} href={`/api/obligations/${obligationId}/xbrl.xml`}>Download XML{fixes.length ? ` (${fixes.length} to fix)` : ''}</a>
       </div>
       <p className="muted small" style={{ margin: '6px 0 10px' }}>

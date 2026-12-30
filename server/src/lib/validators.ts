@@ -21,6 +21,7 @@ export const FLAGS = {
   msmeDues: 'Owes MSME suppliers for more than 45 days (MSME-1)',
   depositsOrLoans: 'Has outstanding loans / money received (DPT-3)',
   xbrl: 'Files financial statements in XBRL (AOC-4 XBRL)',
+  indAs: 'XBRL: follows Ind AS (Schedule III Division II) — AOC-4 XBRL in the Ind AS taxonomy',
   // Tax dates (tracked, not filed) — compliance/taxCatalogue.ts
   gstRegistered: 'GST: registered — track GST return dates',
   gstMonthly: 'GST: files GSTR-1 and GSTR-3B monthly (turnover above ₹5 crore or not in QRMP)',
@@ -40,7 +41,7 @@ export const OPT_IN_FLAGS: (keyof typeof FLAGS)[] = ['gstRegistered', 'incomeTax
 /** A flag shown on the client form only when its parent is ticked (e.g. GST details only for GST-registered companies). */
 export const FLAG_PARENT: Partial<Record<keyof typeof FLAGS, keyof typeof FLAGS>> = {
   gstMonthly: 'gstRegistered', gstComposition: 'gstRegistered', gstAnnual: 'gstRegistered', gst9c: 'gstRegistered',
-  taxAudit: 'incomeTax', transferPricing: 'incomeTax', tdsSalary: 'tdsDeductor', tdsNonResident: 'tdsDeductor',
+  indAs: 'xbrl', taxAudit: 'incomeTax', transferPricing: 'incomeTax', tdsSalary: 'tdsDeductor', tdsNonResident: 'tdsDeductor',
 };
 
 /** Client fields without the cross-field check (for partial updates: zod 4 can't make a refined object partial). */

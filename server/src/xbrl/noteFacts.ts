@@ -8,7 +8,7 @@
 import { pack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
 import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
-import { calcKey, checkDims, childrenOf, cubesOf, elrOf, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
+import { calcKey, checkDims, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
 
 const NUMERIC = new Set(['monetary', 'shares', 'perShare', 'decimal', 'percent', 'pure', 'integer']);
 
@@ -44,6 +44,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   const years: Period[] = input.firstYear ? ['CY'] : ['PY', 'CY'];
 
   const statuses: NoteStatus[] = [];
+  const gateNo = pack().id === 'indas2017';
   for (const note of notes()) {
     const status = note.status(ctx);
     const section = titleOf(note);
@@ -66,7 +67,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
     // 3. Mandatory amounts reported as 0 when blank (required notes only); other mandatory items must be given.
     if (status === 'required') {
-      const zero: string[] = [];
+      const zero: string[] = []; const no: string[] = [];
       for (const el of new Set([...mandatoryIn(note.role), ...(note.mandatory ?? [])])) {
         const c = concept(el);
         if (!c || c.abstract || cubesOf(el).length || !inNote(note, el, [])) continue;
@@ -74,10 +75,22 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
         for (const p of periods) {
           if (has.has(keyOf(el, p))) continue;
           if (NUMERIC.has(c.type)) { add({ section, concept: el, period: p, value: 0 }); zero.push(el); }
+          // Ind AS asks "Whether there are any …" for every note: unanswered is reported as No, and flagged.
+          else if (p === 'CY' && gateNo && c.type === 'boolean' && el.startsWith('Whether')) { add({ section, concept: el, period: p, value: false }); no.push(el); }
           else if (p === 'CY') issues.push({ level: 'fix', section, concept: el, text: `${labelOf(note, el)} is required.` });
         }
       }
+      if (no.length) issues.push({ level: 'look', section, text: `${no.length === 1 ? `“${labelOf(note, no[0])}”` : `${no.length} yes/no questions`} not answered — reported as No.` });
       if (zero.length) issues.push({ level: 'look', section, text: `${new Set(zero).size} mandatory amount${new Set(zero).size === 1 ? '' : 's'} left blank reported as 0.` });
+    }
+
+    // 3b. Mandatory when the note's yes/no question is answered Yes (MCA's conditional rules).
+    for (const [el, gate] of conditionalIn(note.role)) {
+      if (has.get(keyOf(gate, 'CY'))?.value !== true) continue;
+      const c = concept(el);
+      if (!c || c.abstract || !inNote(note, el, [])) continue;
+      const given = cubesOf(el).length ? out.some((f) => f.concept === el && f.period === 'CY') : has.has(keyOf(el, 'CY')) || has.has(keyOf(el, 'PY'));
+      if (!given) issues.push({ level: 'fix', section, concept: el, text: `${labelOf(note, el)} is required because “${labelOf(note, gate)}” is Yes.` });
     }
 
     // 4. Table rules: required line items for every row used (rule 2), numbered rows in order (rule 4).

@@ -4,6 +4,7 @@
  * facts; code then keeps only facts the taxonomy and the note allow (xbrl/notes.ts encode rules). A person reviews and
  * applies them. EXTRACT_DRIVER=mock returns a fixture. Pure parts tested in tests/xbrlNotes.test.ts.
  */
+import { pack } from '../xbrl/pack.js';
 import { aiMode, callTool } from '../lib/ai.js';
 import { checkDims, type Dim } from '../xbrl/taxonomy.js';
 import { factKey, NUMERIC_TYPES, type Note, type P } from '../xbrl/notes.js';
@@ -29,8 +30,10 @@ export function catalogue(notes: Note[], fixed: Set<string>): string {
   return out.join('\n');
 }
 
-const SYSTEM = [
-  'You read the notes to accounts, directors’ report and auditor’s report of an Indian company (Schedule III, Accounting Standards) and record them as XBRL facts for MCA’s C&I taxonomy 2016, for a company secretary’s software.',
+const SYSTEM = () => [
+  pack().id === 'indas2017'
+    ? 'You read the financial statements, notes to accounts, directors’ report and auditor’s report of an Indian company that follows Ind AS (Schedule III Division II) and record them as XBRL facts for MCA’s Ind AS taxonomy 2017, for a company secretary’s software. The balance sheet and statement of profit and loss are notes here too (110000, 210000).'
+    : 'You read the notes to accounts, directors’ report and auditor’s report of an Indian company (Schedule III, Accounting Standards) and record them as XBRL facts for MCA’s C&I taxonomy 2016, for a company secretary’s software.',
   'Call record_notes with one fact per value the documents state. Use only the notes, element names, dimensions and members in the catalogue. Copy values exactly; whole rupees for amounts (convert lakhs / thousands / crores using the heading); percentages as decimals (25% = 0.25); dates yyyy-mm-dd; Yes/No questions as true/false.',
   'period: CY = current year (or its closing balance), PY = previous year (or its closing balance), PY_OPENING = the balance at the start of the previous year (only for balances in a movement table).',
   'Tables: give every dimension the table lists. For "row number" dimensions number the rows 1, 2, 3… in the order the document shows them. Pick the most specific member that fits; never a total member. For layered tables (gross / accumulated depreciation) give the gross block and the accumulated depreciation separately; depreciation for the year is a positive amount on the accumulated member.',
@@ -65,7 +68,7 @@ export async function readNotes(file: Buffer, mime: string, notes: Note[], fixed
     ? { type: 'document' as const, source: { type: 'base64' as const, media_type: 'application/pdf' as const, data } }
     : { type: 'image' as const, source: { type: 'base64' as const, media_type: mime as 'image/png', data } };
   const r = await callTool<{ facts: ReadFact[] }>({
-    system: [{ text: SYSTEM }, { text: `Catalogue of notes:\n${catalogue(notes, fixed)}`, cache: true }],
+    system: [{ text: SYSTEM() }, { text: `Catalogue of notes:\n${catalogue(notes, fixed)}`, cache: true }],
     maxTokens: 32000, timeoutMs: 300_000,
     tool: { name: 'record_notes', description: 'Record the facts read from the notes to accounts and reports.', input_schema: SCHEMA },
     messages: [{ role: 'user', content: [source, { type: 'text', text: 'Read the notes and reports and call record_notes.' }] }],

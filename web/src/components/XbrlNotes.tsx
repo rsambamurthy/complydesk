@@ -1,5 +1,5 @@
 /**
- * AOC-4 XBRL notes (standalone, C&I taxonomy 2016): every note with its status, one note to edit (plain fields and
+ * AOC-4 XBRL notes (standalone, in the filing's taxonomy: C&I 2016 or Ind AS 2017): every note with its status, one note to edit (plain fields and
  * tables, as the taxonomy defines them), and reading the notes to accounts with AI — proposed values the CS reviews,
  * then applies. What the records give is filled in already; figures the statements carry show read-only.
  * Server: services/xbrlNotes.ts, xbrl/notes.ts. Documented in docs/xbrl.md.
@@ -35,7 +35,7 @@ const MANY = 12;
 
 export function XbrlNotes({ obligationId, onSaved }: { obligationId: string; onSaved: () => void }) {
   const [v, setV] = useState(0);
-  const { data, error } = useLoad<{ aiEnabled: boolean; notes: NoteRow[]; values: number }>(`/obligations/${obligationId}/xbrl/notes?v=${v}`);
+  const { data, error } = useLoad<{ aiEnabled: boolean; taxonomy?: string; notes: NoteRow[]; values: number }>(`/obligations/${obligationId}/xbrl/notes?v=${v}`);
   const [open, setOpen] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -53,7 +53,7 @@ export function XbrlNotes({ obligationId, onSaved }: { obligationId: string; onS
         {data.aiEnabled && <Button small variant="secondary" onClick={() => setReading(true)}>Read the notes with AI</Button>}
       </div>
       <p className="muted small" style={{ margin: '6px 0 10px' }}>
-        Each note follows MCA's C&amp;I taxonomy 2016. Share capital, directors and KMP, the board's report and the yes/no questions are filled in from the client's records; check them and add the rest. Figures already in the statements are not typed again.
+        Each note follows MCA's {data.taxonomy ?? 'C&I taxonomy 2016'}. Share capital, directors and KMP, the board's report and the yes/no questions are filled in from the client's records; check them and add the rest. Figures already in the statements are not typed again.
       </p>
       <div className="table-wrap"><table className="table compact">
         <tbody>{shown.map((n) => (

@@ -1,7 +1,11 @@
 # AOC-4 XBRL instance document
 
-Statutra writes the XBRL instance document for AOC-4 XBRL filings of companies following Accounting Standards
-(MCA's **C&I taxonomy 2016**, Schedule III Division I). Ind AS companies (Ind AS taxonomy 2017) are not covered yet.
+Statutra writes the XBRL instance document for AOC-4 XBRL filings (standalone statements) in two taxonomies:
+- **C&I taxonomy 2016** — companies following Accounting Standards (Schedule III Division I). The default.
+- **Ind AS taxonomy 2017 (V1.2)** — companies following Ind AS (Schedule III Division II). Chosen by the client flag
+  `indAs` ("XBRL: follows Ind AS", a detail of `xbrl`). See *Ind AS* below.
+
+Consolidated statements (AOC-4 CFS) are not covered yet.
 
 ## Where the data comes from
 | Part of the document | Source |
@@ -35,7 +39,45 @@ Every note of the C&I 2016 taxonomy for standalone statements (44 notes, 80 tabl
 - `services/xbrlNotes.ts` + routes `GET /api/obligations/:id/xbrl/notes`, `GET|PUT …/notes/:key`, `POST …/notes/read` (AI, `extract/notesReader.ts`, forced tool call, mock with `EXTRACT_DRIVER=mock`; nothing saved), `POST …/notes/apply`. Writes need `compliance.work` and are audited.
 - Web: `components/XbrlNotes.tsx` on the form pack (list, note editor, AI read).
 
-Ind AS (taxonomy 2015/2016 Ind AS) and consolidated statements are not covered.
+## Taxonomy packs (`server/src/xbrl/pack.ts`)
+Each taxonomy is a pack of generated data (`ci2016.*.generated.ts`, `indas2017.*.generated.ts`) with its schemaRef,
+namespaces and current-year-only roles. The XBRL modules read the pack in use through `pack()`; a filing's work runs in
+`withPack(id, fn)` (AsyncLocalStorage — concurrent requests never mix packs). Outside `withPack` the pack is C&I 2016.
+`services/xbrl.ts` `packFor` / `inPack` pick the pack from the client's `indAs` flag; every XBRL service entry point
+(report, XML, notes list / note / save / AI read / apply) runs inside it. Note overrides are per pack (`OVERRIDES` in
+notes.ts) because role codes overlap with different meanings (e.g. 400100 is general information in C&I, equity share
+capital in Ind AS).
+
+Conditional rules are read for both packs: "Mandatory if "yes" is selected in "<question>"" becomes
+`RULES.conditional[role] = [[element, gate], …]`; when the gate is Yes and the element is blank, the note gets a fix.
+
+## Ind AS (taxonomy 2017, V1.2)
+- Sources (data only; nothing from them is run): the ICAI package `Taxonomy_for_IND-AS_V1.2_31-03-2017.zip` (sha256
+  `24cbfaa6…ed84`, files dated Feb–Mar 2018, holds the taxonomy workbook `IndAS taxonomy As on 31.03.2017.xlsx`), the copy
+  MCA's validation tool downloads `Taxonomy-2017-03-31.zip` (same concepts, calculation arcs and defaults; it adds the
+  V3 SRN pattern — two letters + seven digits — so **generate from this copy**), the business rules
+  `Business_Rules_IndAS_Taxonomy_V1.2.xlsx` (sha256 `8bd65e3b…0ce1`, 17 Feb 2018) and the Filing Manual Ind AS V1.0.
+- Generate:
+  `python3 -I server/scripts/xbrl-taxonomy.py --pack indas2017 <validator copy dir> server/src/xbrl/indas2017.generated.ts`
+  `python3 -I server/scripts/xbrl-notes-taxonomy.py --pack indas2017 <validator copy dir> <business rules.xlsx> server/src/xbrl/indas2017.notes.generated.ts`
+  The notes generator reads roles, labels and presentation from the workbook inside the folder and tables from the
+  definition linkbase XMLs. Result: 60 roles, 205 tables, 241 mandatory and 111 conditional rules.
+- What's different from C&I: the balance sheet, P&L and cash flow are **notes** ([110000], [210000], [310000] direct /
+  [320000] indirect — only the method chosen in general information is filed); general information, auditor and
+  signatories are [700300], [700400], [700500] (same element names as C&I, built by `aoc4.ts` from the records; the
+  employees / sustainability elements don't exist in Ind AS); 58 standalone notes (consolidated [613400] left out).
+- Defaults (`noteDefaults.ts`): statement lines read on the filing that mean the same in Division II go to the
+  [110000] / [210000] notes (`INDAS_LINE`: share capital → EquityShareCapital, reserves → OtherEquity, borrowings →
+  BorrowingsNoncurrent / Current, …); lines without a Division II equivalent (loans and advances, other financial
+  assets / liabilities) are typed or read with AI. Share capital: equity classes only (`ClassesOfEquityShareCapitalAxis`;
+  preference shares are usually financial liabilities under Ind AS). Totals (Equity, Assets…) come from the
+  calculation linkbase.
+- Every Ind AS note asks "Whether there are any …" (mandatory). Unanswered, it is reported as **No** with a warning on
+  the note, so the CS confirms it.
+- Tests `server/tests/xbrlIndAs.test.ts`; the smoke (`smoke-xbrl.ts`) switches the demo client to Ind AS and writes
+  `/tmp/smoke-aoc4-xbrl-indas.xml`, which `xbrl-schema-check.py` validates against the validator copy (the checker tells
+  the two packages apart by their folders).
 
 ## Updating the taxonomy
-Download MCA's package, unzip, run `python3 -I server/scripts/xbrl-taxonomy.py <dir> server/src/xbrl/ci2016.generated.ts`, run the tests.
+Download MCA's package, unzip, run `python3 -I server/scripts/xbrl-taxonomy.py <dir> server/src/xbrl/ci2016.generated.ts`
+(or `--pack indas2017 <dir> server/src/xbrl/indas2017.generated.ts`), rerun the notes generator, run the tests.

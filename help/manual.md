@@ -429,7 +429,9 @@ If the figures show the company must file in XBRL (paid-up capital ₹5 crore or
 
 Tick **Files financial statements in XBRL** on a client (Edit details) and the calendar shows **AOC-4 XBRL** in place of AOC-4.
 
-Statutra prepares the XBRL instance document (C&I taxonomy 2016, for companies following Accounting Standards):
+Statutra prepares the XBRL instance document in MCA's C&I taxonomy 2016 (companies following Accounting Standards) or, when you also tick **XBRL: follows Ind AS** on the client, in the Ind AS taxonomy 2017. For Ind AS companies the balance sheet, profit and loss and cash flow are notes too — they're filled from the statements read where the lines mean the same, and you add the rest (for example loans and other financial assets). Each Ind AS note starts with a yes/no question ("Whether there are any …"); any you leave unanswered is filed as No and flagged, so check them.
+
+The steps:
 
 1. Read the financial statements on the AOC-4 XBRL filing (as for AOC-4).
 2. Open the form data and fill the **XBRL details**: number of employees, the board meeting that approved the accounts, the level of rounding, revenue split into products / services / other, depreciation and amortisation, CSR spend, earnings per share, and the signing auditor's name, membership number, PAN, address and report date. Company details, directors who signed, the company secretary and CFO, the register of members (for the share capital note) and the ADT-1 SRN come from your records.

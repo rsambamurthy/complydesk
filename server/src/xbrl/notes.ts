@@ -81,7 +81,8 @@ function autoNote(role: string): Note {
   const kept = items.filter((it, i) => !it.heading || items.slice(i + 1).some((n) => !n.heading && (n.depth ?? 0) > (it.depth ?? 0)) && nextNonHeadingUnder(items, i));
   const parts: Part[] = [];
   if (kept.some((i) => !i.heading)) parts.push({ kind: 'fields', key: 'fields', title: 'Details', role, items: kept });
-  for (const c of cubesForRole(role)) if (c.axes.length) parts.push(tablePart(role, c.table, { cyOnly, mandatory: mand }));
+  const tables = new Set<string>();
+  for (const c of cubesForRole(role)) if (c.axes.length && !tables.has(c.table)) { tables.add(c.table); parts.push(tablePart(role, c.table, { cyOnly, mandatory: mand })); }
   const r = pack().ROLES[role];
   return { key: role, role, title: r.title.replace(/^(Notes|Disclosures?) - /, ''), parts, status: () => (mand.size ? 'required' : 'optional') };
 }
@@ -227,7 +228,14 @@ const ROLE_FILTER: Record<PackId, (r: string) => boolean> = {
   ci2016: (r) => /^(1003|1004|2|3|4)/.test(r) && r !== '990000' && r !== '100100' && r !== '100200',
   indas2017: (r) => /^\d{6}$/.test(r) && r !== '613400',           // 613400 = consolidated financial statements
 };
-const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci2016: OVERRIDES_CI, indas2017: {} };
+/** Ind AS: one cash flow statement, by the method chosen in general information; titles tidied. */
+const OVERRIDES_INDAS: Record<string, (n: Note) => Note | null> = {
+  '310000': (n) => ({ ...n, title: 'Cash flow statement (direct method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? 'required' : 'na'), why: 'Only the method chosen in general information is filed.' }),
+  '320000': (n) => ({ ...n, title: 'Cash flow statement (indirect method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? 'na' : 'required'), why: 'Only the method chosen in general information is filed.' }),
+  '610200': (n) => ({ ...n, title: 'Corporate information and statement of Ind AS compliance' }),
+  '700100': (n) => ({ ...n, title: 'Key managerial personnel and directors' }),
+};
+const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci2016: OVERRIDES_CI, indas2017: OVERRIDES_INDAS };
 
 /** All notes of the pack in use, in taxonomy order. */
 export const notes = perPack((p) => Object.keys(p.ROLES)

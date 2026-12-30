@@ -1,11 +1,13 @@
 /**
- * AOC-4 XBRL (C&I taxonomy 2016, Accounting Standards / Schedule III Division I) — pure: Statutra's data → facts,
+ * AOC-4 XBRL — pure: Statutra's data → facts, for the taxonomy pack in force (xbrl/pack.ts): C&I 2016 (Accounting
+ * Standards, Schedule III Division I) or Ind AS 2017 (Division II, where the statements themselves are notes). Facts,
  * MCA business-rule checks, and what is and isn't covered yet. Element names come from the taxonomy (instance.ts
  * refuses anything else). Tested in tests/xbrl.test.ts.
  */
 import type { Figures, Year } from '../financials/statements.js';
 import { checkCalculations, writeInstance, type Fact, type Issue, type Period } from './instance.js';
 import { buildNoteFacts, type NoteStatus } from './noteFacts.js';
+import { pack, type PackId } from './pack.js';
 
 /** Our Schedule III lines (financials/statements.ts) → taxonomy elements. Totals we compute are not listed here. */
 export const LINE_ELEMENT: Record<string, string> = {
@@ -31,6 +33,12 @@ export const MANDATORY = [
 ];
 /** "Should be greater than or equal to zero" in the business rules. */
 const NON_NEGATIVE = ['LongTermBorrowings', 'ShortTermBorrowings', 'TradePayables', 'TangibleAssets', 'IntangibleAssets', 'FixedAssets', 'NoncurrentInvestments', 'CurrentInvestments', 'TradeReceivables', 'CSRExpenditure'];
+
+/** Where the record-based facts sit in each taxonomy (section titles match the notes'). */
+const SECTIONS: Record<PackId, { general: string; signatories: string; auditor: string }> = {
+  ci2016: { general: '[400100] General information', signatories: '[400300] Signatories', auditor: '[400200] Auditor' },
+  indas2017: { general: '[700300] Disclosure of general information about company', signatories: '[700500] Signatories of financial statements', auditor: '[700400] Auditors report' },
+};
 
 export type Pair = { cy: number | null; py: number | null };
 export interface Person { name: string; din?: string | null; pan?: string | null; designation?: string | null; date?: string | null }
@@ -75,8 +83,11 @@ export function buildAoc4Xbrl(d: XbrlData) {
   const fig = (k: string, y: Year) => F[k]?.[y] ?? null;
   const sum = (keys: string[], y: Year) => keys.reduce((s, k) => s + (fig(k, y) ?? 0), 0);
 
-  // ---- [400100] General information (current year; reporting period dates for both years — business rule 12)
-  const G = '[400100] General information';
+  // Ind AS (taxonomy 2017): the statements are notes, and the record-based parts sit under their own 7xxxxx roles.
+  const indAs = pack().id === 'indas2017';
+  const sec = SECTIONS[pack().id];
+  // ---- General information (current year; reporting period dates for both years — business rule 12 / Ind AS rule 11)
+  const G = sec.general;
   const c = d.company;
   add(G, 'NameOfCompany', 'CY', c.name);
   add(G, 'CorporateIdentityNumber', 'CY', c.cin);
@@ -86,8 +97,10 @@ export function buildAoc4Xbrl(d: XbrlData) {
   add(G, 'RegistrationDate', 'CY', c.incorporationDate);
   add(G, 'CategoryOrSubcategoryOfCompany', 'CY', c.category);
   add(G, 'WhetherCompanyIsListedCompany', 'CY', c.listed);
-  add(G, 'NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear', 'CY', d.details.employees);
-  add(G, 'WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear', 'CY', d.details.sustainabilityReport);
+  if (!indAs) {
+    add(G, 'NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear', 'CY', d.details.employees);
+    add(G, 'WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear', 'CY', d.details.sustainabilityReport);
+  }
   add(G, 'DateOfBoardMeetingWhenFinalAccountsWereApproved', 'CY', d.details.boardMeetingDate);
   for (const y of years) {
     const s = y === 'cy' ? d.fy : d.fy - 1;
@@ -101,9 +114,10 @@ export function buildAoc4Xbrl(d: XbrlData) {
   add(G, 'LevelOfRoundingUsedInFinancialStatements', 'CY', d.details.rounding);
   add(G, 'TypeOfCashFlowStatement', 'CY', d.details.cashFlowMethod);
   add(G, 'WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm', 'CY', d.details.booksElectronic);
-  if (d.details.employees === null) issues.push({ level: 'fix', section: G, text: 'Number of employees at the end of the year is mandatory.' });
+  if (!indAs && d.details.employees === null) issues.push({ level: 'fix', section: G, text: 'Number of employees at the end of the year is mandatory.' });
   if (!d.details.boardMeetingDate) issues.push({ level: 'fix', section: G, text: 'Date of the board meeting that approved the accounts is missing.' });
 
+  if (!indAs) {
   // ---- [100100] Balance sheet and [100200] P&L
   const BS = '[100100] Balance sheet'; const PL = '[100200] Statement of profit and loss';
   const zeroFilled = new Set<string>();
@@ -169,8 +183,10 @@ export function buildAoc4Xbrl(d: XbrlData) {
   }
   for (const f of facts) if (NON_NEGATIVE.includes(f.concept) && typeof f.value === 'number' && f.value < 0) issues.push({ level: 'fix', section: f.section, concept: f.concept, text: `${f.concept} must not be negative.` });
 
-  // ---- [400300] Signatories (current year only)
-  const SG = '[400300] Signatories';
+  }
+
+  // ---- Signatories (current year only)
+  const SG = sec.signatories;
   const ds = d.signatories.directors.filter((x) => x.name);
   if (!ds.length) issues.push({ level: 'fix', section: SG, text: 'At least one director signing the financial statements is needed.' });
   ds.forEach((x, i) => {
@@ -187,8 +203,8 @@ export function buildAoc4Xbrl(d: XbrlData) {
     add(SG, `NameOf${el}`, 'CY', who.name); add(SG, `PermanentAccountNumberOf${el}`, 'CY', who.pan ?? null); add(SG, `DateOfSigningOfFinancialStatementsBy${el}`, 'CY', who.date ?? null);
   }
 
-  // ---- [400200] Auditor (current year only)
-  const AU = '[400200] Auditor';
+  // ---- Auditor (current year only)
+  const AU = sec.auditor;
   if (d.auditor) {
     const a = d.auditor; const dims = [{ axis: 'AuditorsAxis', typed: '1' }];
     add(AU, 'CategoryOfAuditor', 'CY', a.category, dims); add(AU, 'NameOfAuditFirm', 'CY', a.firmName, dims); add(AU, 'NameOfAuditorSigningReport', 'CY', a.signingName, dims);
@@ -200,7 +216,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
   } else issues.push({ level: 'fix', section: AU, text: 'No current auditor on record.' });
 
   // ---- Previous year for every monetary fact (business rule 6), calculations.
-  issues.push(...checkCalculations(facts, ['BalanceSheet', 'StatementOfProfitAndLoss']));
+  if (!indAs) issues.push(...checkCalculations(facts, ['BalanceSheet', 'StatementOfProfitAndLoss']));
 
   // ---- Notes ([100300] onwards): typed and from the records; derived totals; MCA's table and tie rules.
   const n = buildNoteFacts({ values: d.notes, base: facts, firstYear: d.firstYear, opc: d.size.opc, small: d.size.small });
@@ -210,10 +226,11 @@ export function buildAoc4Xbrl(d: XbrlData) {
 /** Coverage for the page: the statements and records first, then every note that applies. */
 function coverageOf(statuses: NoteStatus[], issues: Issue[]): Coverage[] {
   const fixesIn = (section: string) => issues.filter((i) => i.level === 'fix' && i.section === section).length;
+  const sec = SECTIONS[pack().id];
   const head: Coverage[] = [
-    { section: '[400100] General information', status: fixesIn('[400100] General information') ? 'partial' : 'done', note: 'Company, document and reporting period details' },
-    { section: '[100100] Balance sheet · [100200] Statement of profit and loss', status: fixesIn('[100100] Balance sheet') + fixesIn('[100200] Statement of profit and loss') ? 'partial' : 'done', note: 'From the financial statements read on this filing' },
-    { section: '[400300] Signatories · [400200] Auditor', status: fixesIn('[400300] Signatories') + fixesIn('[400200] Auditor') ? 'partial' : 'done', note: 'From Directors & KMP and the auditor on record' },
+    { section: sec.general, status: fixesIn(sec.general) ? 'partial' : 'done', note: 'Company, document and reporting period details' },
+    ...(pack().id === 'ci2016' ? [{ section: '[100100] Balance sheet · [100200] Statement of profit and loss', status: fixesIn('[100100] Balance sheet') + fixesIn('[100200] Statement of profit and loss') ? 'partial' : 'done', note: 'From the financial statements read on this filing' } as Coverage] : []),
+    { section: `${sec.signatories} · ${sec.auditor}`, status: fixesIn(sec.signatories) + fixesIn(sec.auditor) ? 'partial' : 'done', note: 'From Directors & KMP and the auditor on record' },
   ];
   const notes = statuses.filter((s) => s.status !== 'na' && (s.status === 'required' || s.facts > 0)).map((s): Coverage => {
     const fixes = issues.filter((i) => i.level === 'fix' && i.section.endsWith(` ${s.title}`) && i.section.startsWith(`[${s.key}]`)).length;

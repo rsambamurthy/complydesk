@@ -14,7 +14,8 @@ import { buildAoc4Xbrl } from '../xbrl/aoc4.js';
 import { belongsTo, decode, encode, notes, noteByKey, parseKey, type NoteValue } from '../xbrl/notes.js';
 import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
 import { assertDailyLimit } from './extract.js';
-import { notesSources, xbrlData } from './xbrl.js';
+import { inPack, notesSources, xbrlData } from './xbrl.js';
+import { pack } from '../xbrl/pack.js';
 
 const { obligations: o, extractions: x, attachments } = schema;
 
@@ -29,11 +30,12 @@ async function built(tenantId: string, obligationId: string) {
 const issuesFor = (issues: { level: string; section: string; text: string }[], role: string) => issues.filter((i) => i.section.startsWith(`[${role}]`));
 
 /** Every note with its status, for the list on the form pack page. */
-export async function listNotes(staff: StaffCtx, obligationId: string) {
+export const listNotes = (staff: StaffCtx, obligationId: string) => inPack(staff.tenant.id, obligationId, () => listNotesIn(staff, obligationId));
+async function listNotesIn(staff: StaffCtx, obligationId: string) {
   const { out, data } = await built(staff.tenant.id, obligationId);
   const saved = Object.keys(data.notes).length;
   return {
-    aiEnabled: !!aiModeFor(staff.tenant),
+    aiEnabled: !!aiModeFor(staff.tenant), taxonomy: pack().title,
     notes: out.statuses.map((s) => {
       const note = noteByKey(s.key)!;
       const is = issuesFor(out.issues, note.role);
@@ -44,7 +46,8 @@ export async function listNotes(staff: StaffCtx, obligationId: string) {
 }
 
 /** One note to edit. */
-export async function getNote(tenantId: string, obligationId: string, key: string) {
+export const getNote = (tenantId: string, obligationId: string, key: string) => inPack(tenantId, obligationId, () => getNoteIn(tenantId, obligationId, key));
+async function getNoteIn(tenantId: string, obligationId: string, key: string) {
   const note = noteByKey(key);
   if (!note) throw new HttpError(404, 'Note not found');
   const { out, data, fixed } = await built(tenantId, obligationId);
@@ -62,7 +65,8 @@ export async function getNote(tenantId: string, obligationId: string, key: strin
 }
 
 /** Saves one note: its keys are replaced; values the records would give but the person cleared are kept as blank. */
-export async function saveNote(tenantId: string, obligationId: string, key: string, value: NoteValue) {
+export const saveNote = (tenantId: string, obligationId: string, key: string, value: NoteValue) => inPack(tenantId, obligationId, () => saveNoteIn(tenantId, obligationId, key, value));
+async function saveNoteIn(tenantId: string, obligationId: string, key: string, value: NoteValue) {
   const note = noteByKey(key);
   if (!note) throw new HttpError(404, 'Note not found');
   const src = await notesSources(tenantId, obligationId);
@@ -73,11 +77,12 @@ export async function saveNote(tenantId: string, obligationId: string, key: stri
   for (const [k, v] of Object.entries(keys)) if (src.defaults[k] !== v) next[k] = v;          // same as the records: not stored
   for (const k of Object.keys(src.defaults)) if (belongsTo(note, k) && !(k in keys)) next[k] = '';  // cleared on purpose
   await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
-  return getNote(tenantId, obligationId, key);
+  return getNoteIn(tenantId, obligationId, key);
 }
 
 /** Reads the notes to accounts (PDF or image) with AI; returns proposed values per note — nothing is saved yet. */
-export async function readNotesDocument(staff: StaffCtx, obligationId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+export const readNotesDocument = (staff: StaffCtx, obligationId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) => inPack(staff.tenant.id, obligationId, () => readNotesDocumentIn(staff, obligationId, file));
+async function readNotesDocumentIn(staff: StaffCtx, obligationId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
   if (!aiModeFor(staff.tenant)) throw new HttpError(503, 'Reading documents is switched off for your workspace.');
   if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype)) throw new HttpError(400, 'Use a PDF or an image (PNG, JPG)');
   const tenantId = staff.tenant.id;
@@ -91,7 +96,7 @@ export async function readNotesDocument(staff: StaffCtx, obligationId: string, f
   const fileName = file.originalname.replace(/[^\w.\- ()&]+/g, '_').slice(0, 150) || `notes.${ext}`;
   const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: 'NOTES_TO_ACCOUNTS', clientId, obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, status: 'READ' }).returning();
   try {
-    const r = await readNotes(file.buffer, file.mimetype, applying, fixedSet, () => notesFixture(data.fy));
+    const r = await readNotes(file.buffer, file.mimetype, applying, fixedSet, () => (pack().id === 'indas2017' ? notesFixtureIndAs() : notesFixture(data.fy)));
     const t = toKeys(r.facts, applying, fixedSet);
     await db.update(x).set({ result: { kept: t.kept, dropped: t.dropped.length } as any, model: r.model, inputTokens: r.inputTokens ?? null, outputTokens: r.outputTokens ?? null, status: 'APPLIED' }).where(eq(x.id, row.id));
     await db.insert(attachments).values({ tenantId, clientId, entity: 'obligation', entityId: obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, uploadedById: staff.user.id, uploadedByName: staff.user.name });
@@ -105,7 +110,8 @@ export async function readNotesDocument(staff: StaffCtx, obligationId: string, f
 }
 
 /** Applies values a person accepted from a read: checked again against the notes, merged over what was saved. */
-export async function applyNoteValues(tenantId: string, obligationId: string, keys: Record<string, string>, only?: string[]) {
+export const applyNoteValues = (tenantId: string, obligationId: string, keys: Record<string, string>, only?: string[]) => inPack(tenantId, obligationId, () => applyNoteValuesIn(tenantId, obligationId, keys, only));
+async function applyNoteValuesIn(tenantId: string, obligationId: string, keys: Record<string, string>, only?: string[]) {
   const src = await notesSources(tenantId, obligationId);
   const chosen = notes().filter((n) => !only?.length || only.includes(n.key));
   const next = { ...src.saved };
@@ -120,6 +126,17 @@ export async function applyNoteValues(tenantId: string, obligationId: string, ke
   }
   await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
   return { applied };
+}
+
+/** Demo / test answers for EXTRACT_DRIVER=mock, Ind AS: an accounting-policy note and a few balance sheet lines. */
+function notesFixtureIndAs(): ReadFact[] {
+  return [
+    { note: '610100', element: 'DisclosureOfSummaryOfSignificantAccountingPoliciesExplanatory', period: 'CY', value: 'The financial statements are prepared in accordance with Indian Accounting Standards (Ind AS) notified under Section 133 of the Companies Act, 2013.' },
+    { note: '110000', element: 'LoansNoncurrent', period: 'CY', value: 150000 },
+    { note: '110000', element: 'LoansNoncurrent', period: 'PY', value: 120000 },
+    { note: '110000', element: 'BankBalanceOtherThanCashAndCashEquivalents', period: 'CY', value: 400000 },
+    { note: '110000', element: 'BankBalanceOtherThanCashAndCashEquivalents', period: 'PY', value: 350000 },
+  ];
 }
 
 /** Demo / test answers for EXTRACT_DRIVER=mock: a few notes of a small trading company. */

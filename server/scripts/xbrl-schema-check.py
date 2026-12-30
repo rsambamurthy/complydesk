@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Dev check: is a generated AOC-4 XBRL instance schema-valid against MCA's C&I taxonomy 2016 (Filing Manual rule:
+Dev check: is a generated AOC-4 XBRL instance schema-valid against MCA's C&I taxonomy 2016 or Ind AS taxonomy 2017 (Filing Manual rule:
 "an instance must be schema valid according to all schemas in the DTS")? Offline — every xbrl.org URL is mapped to
-the copies shipped in MCA's validator package (Taxonomy-2016-03-31.zip, unzipped). Not a substitute for MCA's tool.
+the copies shipped in MCA's validator package (Taxonomy-2016-03-31.zip or Taxonomy-2017-03-31.zip, unzipped). Not a substitute for MCA's tool.
 
   python3 -I server/scripts/xbrl-schema-check.py <taxonomy dir> <instance.xml>
 Also checks: contexts used / unique, typed members are taxonomy typed domains, xlink:href of schemaRef.
@@ -26,8 +26,16 @@ LOCAL = {
 }
 
 loc = [(remote, os.path.join(tax, local)) for remote, local in LOCAL.items()]
-loc += [('http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap', os.path.join(tax, 'IN-GAAP/in-gaap-2016-03-31.xsd')),
-        ('http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca', os.path.join(tax, 'IN-CA/in-ca-2016-03-31.xsd'))]
+# The C&I 2016 package (IN-GAAP, IN-CA) or the Ind AS 2017 one (ind-as, in-ca) — told apart by its folders.
+INDAS = os.path.isdir(os.path.join(tax, 'ind-as'))
+if INDAS:
+    loc += [('http://www.icai.org/xbrl/taxonomy/2017-03-31/ind-as', os.path.join(tax, 'ind-as/ind-as-2017-03-31.xsd')),
+            ('http://www.icai.org/xbrl/taxonomy/2017-03-31/in-ca', os.path.join(tax, 'in-ca/in-ca-2017-03-31.xsd'))]
+    DEF_FOLDERS = ('ind-as/Definition', 'in-ca/Definition')
+else:
+    loc += [('http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap', os.path.join(tax, 'IN-GAAP/in-gaap-2016-03-31.xsd')),
+            ('http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca', os.path.join(tax, 'IN-CA/in-ca-2016-03-31.xsd'))]
+    DEF_FOLDERS = ('IN-GAAP/DEF', 'IN-CA/DEF')
 uri_map = {remote: 'file://' + os.path.abspath(path) for remote, path in loc if remote.startswith('http://www.xbrl.org')}
 schema = xmlschema.XMLSchema(os.path.join(tax, 'xbrl-instance-2003-12-31.xsd'), uri_mapper=lambda u: uri_map.get(u, u), allow='local')
 for ns, path in [('http://xbrl.org/2006/xbrldi', os.path.join(tax, 'xbrldi-2006.xsd')), *loc[-2:]]:
@@ -39,7 +47,7 @@ ok = not errors
 import xml.etree.ElementTree as ET
 XL = '{http://www.w3.org/1999/xlink}'; LB = '{http://www.xbrl.org/2003/linkbase}'; DT = '{http://xbrl.org/2005/xbrldt}'
 roles = {}; defaults = {}
-for folder in ('IN-GAAP/DEF', 'IN-CA/DEF'):
+for folder in DEF_FOLDERS:
     for fn in sorted(os.listdir(os.path.join(tax, folder))):
         for dl in ET.parse(os.path.join(tax, folder, fn)).getroot().iter(LB + 'definitionLink'):
             loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in dl.findall(LB + 'loc')}

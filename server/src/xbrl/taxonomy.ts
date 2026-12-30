@@ -94,6 +94,8 @@ function fits(c: Cube, el: string, dims: Dim[]): string | null {
 
 /** Elements MCA marks "mandatory" (unconditionally) in a role; and those that must not be negative. */
 export const mandatoryIn = (role: string) => pack().RULES.mandatory[baseRole(role)] ?? [];
+/** "Mandatory if Yes is selected in <gate>": [element, gate] pairs for a role. */
+export const conditionalIn = (role: string): [string, string][] => ((pack().RULES as any).conditional?.[baseRole(role)] ?? []) as [string, string][];
 const sets = perPack((p) => ({
   nonNeg: new Set(p.RULES.nonNegative),
   countries: new Set(p.RULES.countries.map((c) => c.toUpperCase())),

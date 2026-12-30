@@ -78,4 +78,18 @@ const x = await call(`/obligations/${xb.id}/xbrl.xml`, { raw: true });
 ok(x.status === 200 && x.type.startsWith('application/xml') && /AOC-4_XBRL/.test(decodeURIComponent(x.disposition)), 'XML download');
 ok(x.text.includes(`<xbrli:identifier scheme="http://www.mca.gov.in/CIN">${kaveri.cin}</xbrli:identifier>`) && x.text.includes('in-gaap:RevenueFromSaleOfServices'), 'the client’s CIN and figures are in it');
 writeFileSync(process.env.XBRL_OUT ?? '/tmp/smoke-aoc4-xbrl.xml', x.text);
+
+// Ind AS: the client's flag switches the filing to the Ind AS taxonomy 2017 — statements become notes.
+const now = await call(`/clients/${kaveri.id}`);
+await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...now.client, flags: { ...now.client.flags, xbrl: true, indAs: true } } });
+const ia = await call(`/obligations/${xb.id}/xbrl`);
+ok(/Ind AS/.test(ia.taxonomy) && ia.coverage[0].section.startsWith('[700300]'), `Ind AS taxonomy in use (${ia.taxonomy})`);
+const iaNotes = await call(`/obligations/${xb.id}/xbrl/notes`);
+ok(iaNotes.notes.some((n: any) => n.key === '110000') && !iaNotes.notes.some((n: any) => n.key === '200100'), 'Ind AS notes: the balance sheet is a note');
+const bsNote = await call(`/obligations/${xb.id}/xbrl/notes/110000`);
+ok(bsNote.defaults && JSON.stringify(bsNote.defaults).includes('EquityShareCapital'), 'balance sheet note filled from the statements read');
+const iaXml = await call(`/obligations/${xb.id}/xbrl.xml`, { raw: true });
+ok(iaXml.text.includes('Taxonomy/Ind/in-ci-ent-2017-03-31.xsd') && iaXml.text.includes('<ind-as:EquityShareCapital'), 'Ind AS XML: schema and equity share capital');
+writeFileSync(process.env.XBRL_OUT_INDAS ?? '/tmp/smoke-aoc4-xbrl-indas.xml', iaXml.text);
+await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...now.client, flags: { ...now.client.flags, indAs: false } } });
 console.log('\nAOC-4 XBRL smoke passed');

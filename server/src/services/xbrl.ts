@@ -11,8 +11,20 @@ import { figuresFromFormData } from '../financials/statements.js';
 import { aoc4Instance, type Pair, type XbrlData } from '../xbrl/aoc4.js';
 import { noteDefaults } from '../xbrl/noteDefaults.js';
 import { packContext } from './eforms.js';
+import { PACKS, pack, withPack, type PackId } from '../xbrl/pack.js';
 
-const { obligations: o } = schema;
+const { obligations: o, clients: cl } = schema;
+
+/** The taxonomy a filing is written in: Ind AS 2017 when the client's "Ind AS" flag is on, otherwise C&I 2016. */
+export async function packFor(tenantId: string, obligationId: string): Promise<PackId> {
+  const [r] = await db.select({ flags: cl.flags }).from(o).innerJoin(cl, eq(cl.id, o.clientId)).where(and(eq(o.id, obligationId), eq(o.tenantId, tenantId))).limit(1);
+  return r?.flags?.indAs ? 'indas2017' : 'ci2016';
+}
+/** Runs a filing's XBRL work in its taxonomy (xbrl/pack.ts). */
+export async function inPack<T>(tenantId: string, obligationId: string, fn: () => Promise<T>): Promise<T> {
+  return withPack(await packFor(tenantId, obligationId), fn);
+}
+export const packTitle = (id: PackId) => PACKS[id].title;
 const num = (s: string | undefined | null) => (s === undefined || s === null || String(s).trim() === '' ? null : Number(String(s).replace(/,/g, '')));
 const pair = (fd: Record<string, string>, key: string): Pair => ({ cy: num(fd[`xbrl.${key}.cy`]), py: num(fd[`xbrl.${key}.py`]) });
 const CR = 10_000_000;
@@ -52,6 +64,7 @@ export async function notesSources(tenantId: string, obligationId: string) {
     signers, boardMeetings, boardReportDate: boardDate,
     pat: { cy: figures.pat?.cy ?? null, py: figures.pat?.py ?? null }, csr: num(fd['xbrl.csr.cy']),
     paidUp, reserves: figures.reserves?.cy ?? null, borrowings: (figures.ltBorrowings?.cy ?? 0) + (figures.stBorrowings?.cy ?? 0), revenue: turnover, pbt: figures.pbt?.cy ?? null,
+    figures,
   });
   const saved = ((ob as any).xbrlNotes ?? {}) as Record<string, string>;
   const values: Record<string, string> = { ...defaults };
@@ -94,12 +107,12 @@ export async function xbrlData(tenantId: string, obligationId: string): Promise<
 }
 
 /** The checks and coverage (for the form pack page); the XML itself only on download. */
-export async function xbrlReport(tenantId: string, obligationId: string) {
+export const xbrlReport = (tenantId: string, obligationId: string) => inPack(tenantId, obligationId, async () => {
   const { data, fileName, clientId } = await xbrlData(tenantId, obligationId);
   const out = aoc4Instance(data);
-  return { clientId, fileName, facts: out.facts, fixes: out.fixes, issues: out.issues, coverage: out.coverage, bytes: Buffer.byteLength(out.xml) };
-}
-export async function xbrlXml(tenantId: string, obligationId: string) {
+  return { clientId, fileName, taxonomy: pack().title, facts: out.facts, fixes: out.fixes, issues: out.issues, coverage: out.coverage, bytes: Buffer.byteLength(out.xml) };
+});
+export const xbrlXml = (tenantId: string, obligationId: string) => inPack(tenantId, obligationId, async () => {
   const { data, fileName, clientId } = await xbrlData(tenantId, obligationId);
   return { clientId, fileName, xml: aoc4Instance(data).xml };
-}
+});
