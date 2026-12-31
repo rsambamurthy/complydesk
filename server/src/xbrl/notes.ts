@@ -327,7 +327,8 @@ export function decode(note: Note, keys: Record<string, string>): NoteValue {
       if (!els.has(f!.el)) continue;
       const rowDims = f!.dims.filter((d) => axisNames.has(d.axis));
       const layer = part.layers ? f!.dims.find((d) => d.axis === part.layers!.axis)?.member : '_';
-      if (!layer || f!.dims.length !== rowDims.length + (part.layers ? 1 : 0) || !rowDims.length) continue;
+      // A row needs every axis of its table (a fact with fewer belongs to another table of the note).
+      if (!layer || f!.dims.length !== rowDims.length + (part.layers ? 1 : 0) || rowDims.length !== part.axes.length) continue;
       if (part.layers && layer === part.layers.computed.member) continue;
       const sig = rowDims.map((d) => `${d.axis}=${d.member ?? `#${d.typed}`}`).sort().join(',');
       const row = rows.get(sig) ?? { dims: Object.fromEntries(rowDims.map((d) => [d.axis, d.member ?? `#${d.typed}`])), cells: {} };

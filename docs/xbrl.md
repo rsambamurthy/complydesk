@@ -37,8 +37,24 @@ Every note of the C&I 2016 taxonomy for standalone statements (44 notes, 80 tabl
 - `notes.ts` — the notes: plain fields from the presentation linkbase and one table part per hypercube; `OVERRIDES` add what the taxonomy can't say (when a note is required, which members a row may pick, gross / accumulated layers → carrying amount, opening balances, totals that must agree with the balance sheet). Values are stored per filing in `obligations.xbrl_notes` as flat keys: `Element@CY`, `Element@PY|Axis=Member,Axis2=#3` (PY0 = start of last year, #n = typed row). `decode` / `encode` give the structured shape the screen edits.
 - `noteDefaults.ts` — what the records give: share classes and reconciliation and holders over 5% (register of members), directors and KMP, board's report signers and meetings, profit to surplus, EPS numerator (and weighted shares when equity didn't change), yes/no answers that follow from the company type. Typed values win; a blank typed value clears a default.
 - `noteFacts.ts` — facts and checks: carrying amounts and parent members worked out, calculation totals filled, mandatory amounts reported as 0, generic rule 2 (required items per row), sequential numbering, ties to the balance sheet (skipped until the statements are read), calculation consistency per context, rule 6 (previous year), non-negative and country checks.
-- `services/xbrlNotes.ts` + routes `GET /api/obligations/:id/xbrl/notes`, `GET|PUT …/notes/:key`, `POST …/notes/read` (AI, `extract/notesReader.ts`, forced tool call, mock with `EXTRACT_DRIVER=mock`; nothing saved), `POST …/notes/apply`. Writes need `compliance.work` and are audited.
+- `services/xbrlNotes.ts` + routes `GET /api/obligations/:id/xbrl/notes`, `GET|PUT …/notes/:key`, `POST …/notes/read` (AI, `extract/notesReader.ts`, forced tool call, mock with `EXTRACT_DRIVER=mock`; nothing saved; PDF, images, Excel or Word — see docs/documents.md), `POST …/notes/apply`. Writes need `compliance.work` and are audited.
 - Web: `components/XbrlNotes.tsx` on the form pack (list, note editor, AI read).
+
+## Excel workbook (download, fill, upload)
+`xbrl/workbook.ts` (pure) turns a document into an Excel workbook and back: a read-me sheet (with links to every sheet
+and its status), the financial statements (AOC-4; `fs.*` / `cfs.*`, plus the opening column for Ind AS), and one sheet
+per note that applies, prefilled with what the filing holds over what the records give. Column A is hidden and carries
+the markers the upload reads (`#note:<key>`, `#part:<key>`, a hidden `#cols` row of column codes, `el:<Element>` on field
+rows); table rows need no marker, so people can add rows. Dropdowns (members, enumerations, Yes / No) come from a very
+hidden `_lists` sheet; `_meta` holds the filing, taxonomy pack and document (standalone / consolidated), checked on upload.
+Grey cells (from the statements / records, or periods not reported) are not read back.
+
+Upload (`POST /api/obligations/:id/xbrl/workbook`, `?doc=consolidated` for attachment 2) reads every cell, converts it as
+the screen stores values (amounts — commas, brackets, ₹ —, dates dd/mm/yyyy or Excel dates, Yes / No, list labels back
+to members), and checks each note with `encode` as saving it does. Any problem → 400 listing up to 20 cells by sheet and
+cell address; nothing is saved. Otherwise the statements go through `saveInputs`, then each note in the workbook replaces
+that note's values (values equal to the records' aren't stored; cleared ones are kept blank). Download:
+`GET …/xbrl/workbook.xlsx`. Web: **Excel workbook** on the notes panel. Tests `tests/workbook.test.ts`.
 
 ## Taxonomy packs (`server/src/xbrl/pack.ts`)
 Each taxonomy is a pack of generated data (`ci2016.*.generated.ts`, `indas2017.*.generated.ts`) with its schemaRef,

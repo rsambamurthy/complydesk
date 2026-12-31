@@ -1,9 +1,10 @@
 /**
  * AOC-4 XBRL notes (standalone, in the filing's taxonomy: C&I 2016 or Ind AS 2017): every note with its status, one note to edit (plain fields and
  * tables, as the taxonomy defines them), and reading the notes to accounts with AI — proposed values the CS reviews,
- * then applies. What the records give is filled in already; figures the statements carry show read-only.
+ * then applies; or the whole document as an Excel workbook to fill in and upload back. What the records give is filled in already; figures the statements carry show read-only.
  * Server: services/xbrlNotes.ts, xbrl/notes.ts. Documented in docs/xbrl.md.
  */
+import { READ_ACCEPT, READ_HINT } from '../lib/files';
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { useLoad } from '../lib/hooks';
@@ -48,6 +49,7 @@ export function XbrlNotes({ obligationId, onSaved, doc = 'standalone', form = 'A
   const { data, error } = useLoad<{ aiEnabled: boolean; taxonomy?: string; notes: NoteRow[]; values: number }>(notesUrl(obligationId, doc, '', `v=${v}`));
   const [open, setOpen] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  const [workbook, setWorkbook] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const changed = () => { setV((x) => x + 1); onSaved(); };
   if (error) return <Alert kind="error">{error}</Alert>;
@@ -60,6 +62,7 @@ export function XbrlNotes({ obligationId, onSaved, doc = 'standalone', form = 'A
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0 }} className="grow">{cost ? 'Cost audit report (XBRL)' : doc === 'consolidated' ? 'Consolidated notes to accounts (XBRL)' : 'Notes to accounts (XBRL)'}</h3>
         <span className="small muted">{required.length} required · {todo ? `${todo} still to complete` : 'all complete'}</span>
+        <Button small variant="secondary" onClick={() => setWorkbook(true)}>Excel workbook</Button>
         {data.aiEnabled && <Button small variant="secondary" onClick={() => setReading(true)}>{cost ? 'Read the cost audit report with AI' : 'Read the notes with AI'}</Button>}
       </div>
       <p className="muted small" style={{ margin: '6px 0 10px' }}>
@@ -77,6 +80,7 @@ export function XbrlNotes({ obligationId, onSaved, doc = 'standalone', form = 'A
       <p className="small" style={{ margin: '8px 0 0' }}><a href="#" onClick={(e) => { e.preventDefault(); setShowAll((s) => !s); }}>{showAll ? 'Show only the notes that matter here' : `Show all ${data.notes.length} notes`}</a></p>
       {open && <NoteModal obligationId={obligationId} doc={doc} noteKey={open} onClose={() => setOpen(null)} onSaved={changed} />}
       {reading && <ReadNotesModal obligationId={obligationId} doc={doc} onClose={() => setReading(false)} onApplied={changed} />}
+      {workbook && <WorkbookModal obligationId={obligationId} doc={doc} cost={cost} onClose={() => setWorkbook(false)} onApplied={changed} />}
     </section>
   );
 }
@@ -289,8 +293,8 @@ function ReadNotesModal({ obligationId, doc, onClose, onApplied }: { obligationI
       {done !== null ? <Alert kind="success">{done} value{done === 1 ? '' : 's'} applied. Open each note to check them, then save if you change anything.</Alert>
         : !r ? (
           <>
-            <p className="small muted" style={{ marginTop: 0 }}>Upload the audited financial statements with their notes (PDF or images). The AI proposes values for each note; nothing is saved until you apply them, and you can still edit every note afterwards. The file is kept on this filing.</p>
-            <DropZone accept="application/pdf,image/png,image/jpeg,image/webp" onFiles={read} busy={busy ? 'Reading the notes… this can take a few minutes for a long PDF.' : undefined}>PDF or image</DropZone>
+            <p className="small muted" style={{ marginTop: 0 }}>Upload the audited financial statements with their notes, or the cost audit report — a PDF, images, the Excel workbook or the Word file they were prepared in. The AI proposes values for each note; nothing is saved until you apply them, and you can still edit every note afterwards. The file is kept on this filing.</p>
+            <DropZone accept={READ_ACCEPT} onFiles={read} busy={busy ? 'Reading the notes… this can take a few minutes for a long PDF.' : undefined}>{READ_HINT}</DropZone>
           </>
         ) : (
           <>
@@ -304,6 +308,47 @@ function ReadNotesModal({ obligationId, doc, onClose, onApplied }: { obligationI
             {r.leftCount > 0 && <Alert kind="warning"><strong>{r.leftCount} value{r.leftCount === 1 ? '' : 's'} left out</strong> (not a valid place in the taxonomy, or already in the statements):<ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{r.left.map((t) => <li key={t} className="small">{t}</li>)}</ul></Alert>}
           </>
         )}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+interface WorkbookResult { notes: { key: string; title: string; values: number }[]; values: number; statements: number; skipped: string[] }
+/** Download the document as an Excel workbook (prefilled), fill it in, upload it back: checked cell by cell, all or nothing. */
+function WorkbookModal({ obligationId, doc, cost, onClose, onApplied }: { obligationId: string; doc: Doc; cost: boolean; onClose: () => void; onApplied: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [cells, setCells] = useState<[string, string][]>([]);
+  const [r, setR] = useState<WorkbookResult | null>(null);
+  const href = `/api${notesUrl(obligationId, doc).replace('/xbrl/notes', '/xbrl/workbook.xlsx')}`;
+  const upload = async (files: File[]) => {
+    setBusy(true); setErr(null); setCells([]);
+    try {
+      const fd = new FormData(); fd.append('file', files[0]);
+      const out = await api<WorkbookResult>(notesUrl(obligationId, doc).replace('/xbrl/notes', '/xbrl/workbook'), { body: fd });
+      setR(out); onApplied();
+    } catch (e) { setErr((e as Error).message); if (e instanceof ApiError && e.details) setCells(Object.entries(e.details)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Excel workbook" size="wide" onClose={onClose} footer={<Button variant={r ? 'primary' : 'ghost'} onClick={onClose}>{r ? 'Done' : 'Close'}</Button>}>
+      {r ? (
+        <>
+          <Alert kind="success">Workbook uploaded: {r.values} value{r.values === 1 ? '' : 's'} in {r.notes.length} note{r.notes.length === 1 ? '' : 's'}{r.statements ? `, ${r.statements} statement figure${r.statements === 1 ? '' : 's'} changed` : ''}. The checks on the form pack are refreshed.</Alert>
+          {r.skipped.length > 0 && <Alert kind="warning">Not read (they don’t apply to this company now): {r.skipped.join(', ')}</Alert>}
+        </>
+      ) : (
+        <div className="stack" style={{ gap: 12 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            {cost ? 'Every section of the cost audit report' : 'The financial statements and every note that applies'} in one Excel file, with what Statutra already holds filled in.
+            Send it to the client’s accountant or auditor, or fill it in yourself, then upload it here. Drop-down lists show the allowed choices; items marked * are required.
+          </p>
+          <div><a className="btn btn-secondary" href={href}>1. Download the workbook</a></div>
+          <div className="small"><strong>2. Upload the filled workbook</strong> — every cell is checked first; nothing is saved unless all of it is right. Uploading replaces the notes in the workbook with what it holds.</div>
+          {err && <Alert kind="error">{err}{cells.length > 0 && <ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{cells.map(([k, m]) => <li key={k} className="small">{k.replace(/^\d+\. /, '')}: {m}</li>)}</ul>}</Alert>}
+          <DropZone accept=".xlsx" onFiles={upload} busy={busy ? 'Checking the workbook…' : undefined}>The filled workbook (.xlsx)</DropZone>
+        </div>
+      )}
     </Modal>
   );
 }

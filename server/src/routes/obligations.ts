@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { reviewFor, checkDraft } from '../services/review.js';
 import multer from 'multer';
 import { xbrlReport, xbrlXml } from '../services/xbrl.js';
-import { listNotes, getNote, saveNote, readNotesDocument, applyNoteValues } from '../services/xbrlNotes.js';
+import { tbView, uploadTb, removeTb, mapLedgers, applyTb } from '../services/trialBalance.js';
+import { listNotes, getNote, saveNote, readNotesDocument, applyNoteValues, notesWorkbook, importNotesWorkbook } from '../services/xbrlNotes.js';
 import { withNature, type Nature } from '../xbrl/pack.js';
 import { formPack, saveInputs, formWorkbook, hasPack } from '../services/eforms.js';
 import { db, schema, h, audit } from '../lib/core.js';
@@ -137,7 +138,7 @@ obligationsRouter.put('/:id/xbrl/notes/:key', requirePerm('compliance.work'), h(
 }));
 obligationsRouter.post('/:id/xbrl/notes/read', requirePerm('compliance.work'), notesUpload.single('file'), h(async (req, res) => {
   const ob = await notesObligation(req); notesWriter(req);
-  if (!req.file) throw new HttpError(400, 'Choose the notes to accounts (PDF or image)');
+  if (!req.file) throw new HttpError(400, 'Choose the notes to accounts or the cost audit report');
   const out = await withNature(docOf(req), () => readNotesDocument(req.staff!, ob.id, req.file!));
   await audit(req, 'filing.xbrl_notes_read', 'obligation', ob.id, { readId: out.readId, kept: out.kept });
   res.json(out);
@@ -147,6 +148,55 @@ obligationsRouter.post('/:id/xbrl/notes/apply', requirePerm('compliance.work'), 
   const { keys, only } = parse(z.object({ keys: z.record(z.string().max(400), z.string().max(100_000)), only: z.array(z.string().max(20)).max(60).optional() }), req.body);
   const out = await withNature(docOf(req), () => applyNoteValues(tid(req), ob.id, keys, only));
   await audit(req, 'filing.xbrl_notes_apply', 'obligation', ob.id, { applied: out.applied, only, doc: docOf(req) });
+  res.json(out);
+}));
+// The XBRL workbook: download prefilled, fill in Excel, upload back (checked cell by cell; all or nothing).
+obligationsRouter.get('/:id/xbrl/workbook.xlsx', h(async (req, res) => {
+  const ob = await notesObligation(req);
+  const { buffer, fileName } = await withNature(docOf(req), () => notesWorkbook(tid(req), ob.id));
+  await audit(req, 'filing.xbrl_workbook', 'obligation', ob.id, { doc: docOf(req) });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
+  res.send(buffer);
+}));
+obligationsRouter.post('/:id/xbrl/workbook', requirePerm('compliance.work'), notesUpload.single('file'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  if (!req.file) throw new HttpError(400, 'Choose the filled workbook (.xlsx)');
+  const out = await withNature(docOf(req), () => importNotesWorkbook(tid(req), ob.id, req.file!));
+  await audit(req, 'filing.xbrl_workbook_upload', 'obligation', ob.id, { values: out.values, statements: out.statements, notes: out.notes.length, doc: docOf(req) });
+  res.json(out);
+}));
+// AOC-4 trial balance: upload (Excel / CSV), map ledgers to Schedule III lines (kept per client), use as the statements.
+const yearOf = (req: any) => (req.query.year === 'py' ? 'py' : 'cy') as 'cy' | 'py';
+obligationsRouter.get('/:id/tb', h(async (req, res) => {
+  const ob = await notesObligation(req);
+  res.json(await tbView(tid(req), ob.id));
+}));
+obligationsRouter.post('/:id/tb', requirePerm('compliance.work'), notesUpload.single('file'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  if (!req.file) throw new HttpError(400, 'Choose the trial balance (Excel or CSV)');
+  const out = await uploadTb(tid(req), ob.id, yearOf(req), req.file);
+  await audit(req, 'filing.tb_upload', 'obligation', ob.id, { year: yearOf(req), ledgers: out.read.ledgers });
+  res.json(out);
+}));
+obligationsRouter.delete('/:id/tb', requirePerm('compliance.work'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  const out = await removeTb(tid(req), ob.id, yearOf(req));
+  await audit(req, 'filing.tb_remove', 'obligation', ob.id, { year: yearOf(req) });
+  res.json(out);
+}));
+obligationsRouter.put('/:id/tb/map', requirePerm('compliance.work'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  const { map } = parse(z.object({ map: z.record(z.string().max(200), z.string().max(40).nullable()) }), req.body);
+  if (Object.keys(map).length > 5000) throw new HttpError(400, 'Too many ledgers at once');
+  const out = await mapLedgers(tid(req), ob.id, map);
+  await audit(req, 'filing.tb_map', 'obligation', ob.id, { ledgers: Object.keys(map).length });
+  res.json(out);
+}));
+obligationsRouter.post('/:id/tb/apply', requirePerm('compliance.work'), h(async (req, res) => {
+  const ob = await notesObligation(req); notesWriter(req);
+  const out = await applyTb(tid(req), ob.id);
+  await audit(req, 'filing.tb_apply', 'obligation', ob.id, { years: out.applied });
   res.json(out);
 }));
 obligationsRouter.get('/:id/form.xlsx', h(async (req, res) => {

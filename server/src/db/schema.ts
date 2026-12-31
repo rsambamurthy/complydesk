@@ -340,6 +340,8 @@ export const obligations = pgTable('obligations', {
   xbrlNotes: jsonb('xbrl_notes').$type<Record<string, string>>().notNull().default({}),
   /** The consolidated XBRL document's note values (same keys as xbrl_notes). */
   xbrlNotesCfs: jsonb('xbrl_notes_cfs').$type<Record<string, string>>().notNull().default({}),
+  /** AOC-4: trial balances uploaded for this filing (per year: file name, ledgers with balances). financials/trialBalance.ts */
+  tb: jsonb('tb').$type<Record<string, { fileName: string; uploadedAt: string; ledgers: { name: string; group: string | null; net: number }[]; dr: number; cr: number }>>().notNull().default({}),
   /** Engine no longer produces it (e.g. a flag changed) and it was never started. */
   stale: boolean('stale').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -856,3 +858,15 @@ export const webhookDeliveries = pgTable('webhook_deliveries', {
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt)]);
+
+/** Trial balance ledger → Schedule III line, chosen by the firm for a client (reused every year). financials/trialBalance.ts */
+export const tbMappings = pgTable('tb_mappings', {
+  id: id(),
+  tenantId: tenantId(),
+  clientId: text('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  /** ledgerKey(name): lower case, punctuation folded. */
+  ledger: text('ledger').notNull(),
+  /** A Schedule III line key, openingStock or leaveOut. */
+  line: text('line').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('tb_mappings_client_ledger_uq').on(t.clientId, t.ledger)]);

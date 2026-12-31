@@ -18,6 +18,15 @@ Nothing is written until Save, and saving goes through the same services and fie
 
 The read document is kept on the client (Documents tab) or the filing. Files read but never used are deleted after 3 days.
 
+## File types
+PDF and images (PNG, JPG, WebP) go to Claude as they are. **Excel (.xlsx), CSV and Word (.docx)** are turned into plain
+text first (`extract/fileText.ts`): each visible sheet as tab-separated rows (formulas give their results; hidden sheets
+are left out), Word paragraphs as lines and tables as rows of cells joined by " | " (nested tables stay in their cell;
+headers and footers are left out). The text goes as a plain-text document block, cut at 600,000 characters. Old .xls /
+.doc are refused with "save it as .xlsx / .docx". Office files are unpacked with a size cap (80 MB) and a damaged or
+empty file is refused with a message the person can act on (`FileError` → 400) — in mock mode too. This applies to every
+document kind above and to the XBRL notes / cost audit report reader. The firm's MCA draft-form check stays PDF / image.
+
 ## Setup (Railway variables)
 - `ANTHROPIC_API_KEY` — switches the feature on (buttons are hidden without it).
 - `EXTRACT_MODEL` — optional, default `claude-sonnet-5-5`.

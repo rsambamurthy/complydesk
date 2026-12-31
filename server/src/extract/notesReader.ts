@@ -6,6 +6,8 @@
  */
 import { isConsolidated, pack } from '../xbrl/pack.js';
 import { aiMode, callTool } from '../lib/ai.js';
+import { contentBlock, kindOf } from './fileText.js';
+import { mockCheck } from './reader.js';
 import { checkDims, type Dim } from '../xbrl/taxonomy.js';
 import { factKey, NUMERIC_TYPES, type Note, type P } from '../xbrl/notes.js';
 
@@ -36,6 +38,7 @@ const SYSTEM = () => [
     : pack().id === 'indas2017'
     ? 'You read the financial statements, notes to accounts, directors’ report and auditor’s report of an Indian company that follows Ind AS (Schedule III Division II) and record them as XBRL facts for MCA’s Ind AS taxonomy 2017, for a company secretary’s software. The balance sheet and statement of profit and loss are notes here too (110000, 210000).'
     : 'You read the notes to accounts, directors’ report and auditor’s report of an Indian company (Schedule III, Accounting Standards) and record them as XBRL facts for MCA’s C&I taxonomy 2016, for a company secretary’s software.',
+  'The document may arrive as the text of an Excel workbook (sheets, tab-separated rows) or a Word file (tables as cells joined by " | "): read figures from their rows and columns, current and previous year as the column headings say.',
   pack().id === 'cost2019' ? '' : isConsolidated() ? 'These are the CONSOLIDATED financial statements of the group (company, subsidiaries, associates, joint ventures): read the consolidated figures and notes only, not the standalone ones.' : 'These are the standalone financial statements: ignore any consolidated statements in the document.',
   'Call record_notes with one fact per value the documents state. Use only the notes, element names, dimensions and members in the catalogue. Copy values exactly; whole rupees for amounts (convert lakhs / thousands / crores using the heading); percentages as decimals (25% = 0.25); dates yyyy-mm-dd; Yes/No questions as true/false.',
   'period: CY = current year (or its closing balance), PY = previous year (or its closing balance), PY_OPENING = the balance at the start of the previous year (only for balances in a movement table).',
@@ -64,12 +67,11 @@ const SCHEMA = {
   required: ['facts'],
 };
 
-export async function readNotes(file: Buffer, mime: string, notes: Note[], fixed: Set<string>, fixture: () => ReadFact[]): Promise<{ facts: ReadFact[]; model: string; inputTokens?: number; outputTokens?: number }> {
-  if (aiMode() === 'mock') return { facts: fixture(), model: 'mock' };
-  const data = file.toString('base64');
-  const source = mime === 'application/pdf'
-    ? { type: 'document' as const, source: { type: 'base64' as const, media_type: 'application/pdf' as const, data } }
-    : { type: 'image' as const, source: { type: 'base64' as const, media_type: mime as 'image/png', data } };
+export async function readNotes(file: Buffer, mime: string, notes: Note[], fixed: Set<string>, fixture: () => ReadFact[], name = ''): Promise<{ facts: ReadFact[]; model: string; inputTokens?: number; outputTokens?: number }> {
+  if (aiMode() === 'mock') { await mockCheck(file, mime, name); return { facts: fixture(), model: 'mock' }; }
+  const kind = kindOf(mime, name);
+  if (!kind) throw new Error('Unsupported file');
+  const source = await contentBlock({ kind, mime, name, buffer: file });
   const r = await callTool<{ facts: ReadFact[] }>({
     system: [{ text: SYSTEM() }, { text: `Catalogue of notes:\n${catalogue(notes, fixed)}`, cache: true }],
     maxTokens: 32000, timeoutMs: 300_000,

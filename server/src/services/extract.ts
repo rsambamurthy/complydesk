@@ -12,7 +12,8 @@ import { storage } from '../lib/storage.js';
 import { auditorInput, clientInput, clientShape, personInput, personShape, shareholderInput, fieldErrors } from '../lib/validators.js';
 import { DOC_TYPES, type DocType } from '../extract/doctypes.js';
 import { normalise, nameMatch, type Context } from '../extract/normalise.js';
-import { READABLE, readDocument, readCertificate, readerName } from '../extract/reader.js';
+import { readDocument, readCertificate, readerName } from '../extract/reader.js';
+import { extensionOf, FileError, kindOf, refusal, storedType } from '../extract/fileText.js';
 import { getClient, createClient, updateClient, peopleSvc, shareholdersSvc, auditorsSvc, setYear } from './clients.js';
 import { syncClient, rulesFor } from '../compliance/sync.js';
 import { addEvent } from './obligations.js';
@@ -50,7 +51,9 @@ async function contextFor(tenantId: string, clientId?: string | null, obligation
 export async function readUpload(staff: StaffCtx, input: { docType: DocType; file: { buffer: Buffer; mimetype: string; originalname: string; size: number }; clientId?: string | null; obligationId?: string | null }) {
   if (!extractEnabled(staff.tenant)) throw new HttpError(503, AI_OFF);
   if (DOC_TYPES[input.docType].hidden) throw new HttpError(400, 'Pick what kind of document this is');
-  if (!READABLE[input.file.mimetype]) throw new HttpError(400, 'Use a PDF or an image (PNG, JPG)');
+  const kind = kindOf(input.file.mimetype, input.file.originalname);
+  if (!kind) throw new HttpError(400, refusal(input.file.originalname));
+  const mime = storedType(kind, input.file.mimetype);
   const tenantId = staff.tenant.id;
   await assertDailyLimit(tenantId);
   const { clientId, obligationId, ctx } = await contextFor(tenantId, input.clientId, input.obligationId);
@@ -61,19 +64,20 @@ export async function readUpload(staff: StaffCtx, input: { docType: DocType; fil
     guide = 'Filing codes you may use:\n' + (ctx as Context).eventRules!.map((r) => `${r.code} — ${r.form}: ${r.title} (${r.event ?? ''})`).join('\n');
   }
 
-  const ext = input.file.mimetype === 'application/pdf' ? 'pdf' : input.file.mimetype.split('/')[1];
+  const ext = extensionOf(kind, mime);
   const key = `${tenantId}/extract/${randomUUID()}.${ext}`;
-  await (await storage()).put(key, input.file.buffer, input.file.mimetype);
+  await (await storage()).put(key, input.file.buffer, mime);
   const fileName = input.file.originalname.replace(/[^\w.\- ()&]+/g, '_').slice(0, 150) || `document.${ext}`;
-  const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: input.docType, clientId, obligationId, fileName, contentType: input.file.mimetype, size: input.file.size, storageKey: key, status: 'READ' }).returning();
+  const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: input.docType, clientId, obligationId, fileName, contentType: mime, size: input.file.size, storageKey: key, status: 'READ' }).returning();
   try {
-    const out = await readDocument(input.docType, input.file.buffer, input.file.mimetype, guide);
+    const out = await readDocument(input.docType, input.file.buffer, mime, guide, fileName);
     const read = normalise(input.docType, out.raw, ctx);
     await db.update(x).set({ result: read as any, model: out.model, inputTokens: out.inputTokens ?? null, outputTokens: out.outputTokens ?? null }).where(eq(x.id, row.id));
     return { id: row.id, docType: input.docType, fileName, ...read };
   } catch (e: any) {
     logger.error({ err: e?.message ?? e }, 'document read failed');
     await db.update(x).set({ status: 'FAILED', error: String(e?.message ?? e).slice(0, 500) }).where(eq(x.id, row.id));
+    if (e instanceof FileError) throw new HttpError(400, e.message);
     throw new HttpError(502, 'Couldn’t read this document. Try a clearer copy, or type the details in.');
   }
 }

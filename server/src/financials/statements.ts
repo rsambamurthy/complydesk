@@ -77,9 +77,9 @@ export const BS_LINES = BALANCE_SHEET.flatMap((g) => g.lines);
 export type Col = Year | 'py0';
 export interface Issue { level: 'fix' | 'look'; text: string; keys: string[] }
 
-const EQ_LIAB = ['shareCapital', 'reserves', 'shareWarrants', 'shareAppMoney', 'minorityInterest', 'ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions', 'stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'];
-const ASSETS = ['ppe', 'intangibles', 'cwip', 'intangiblesDev', 'ncInvestments', 'deferredTaxAsset', 'ltLoans', 'otherNcAssets', 'curInvestments', 'inventories', 'tradeReceivables', 'cash', 'stLoans', 'otherCurAssets'];
-const EXPENSES = ['materials', 'purchases', 'inventoryChange', 'employee', 'finance', 'depreciation', 'otherExpenses'];
+export const EQ_LIAB = ['shareCapital', 'reserves', 'shareWarrants', 'shareAppMoney', 'minorityInterest', 'ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions', 'stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'];
+export const ASSETS = ['ppe', 'intangibles', 'cwip', 'intangiblesDev', 'ncInvestments', 'deferredTaxAsset', 'ltLoans', 'otherNcAssets', 'curInvestments', 'inventories', 'tradeReceivables', 'cash', 'stLoans', 'otherCurAssets'];
+export const EXPENSES = ['materials', 'purchases', 'inventoryChange', 'employee', 'finance', 'depreciation', 'otherExpenses'];
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const YEAR_LABEL: Record<Year, string> = { cy: 'this year', py: 'previous year' };

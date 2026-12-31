@@ -11,12 +11,16 @@ import { storage } from '../lib/storage.js';
 import { aiModeFor } from '../lib/ai.js';
 import type { StaffCtx } from '../auth/session.js';
 import { buildAoc4Xbrl } from '../xbrl/aoc4.js';
-import { belongsTo, decode, encode, notes, noteByKey, parseKey, type NoteValue } from '../xbrl/notes.js';
+import { belongsTo, decode, encode, notes, noteByKey, parseKey, type Note, type NoteValue } from '../xbrl/notes.js';
+import { buildWorkbook, readWorkbook } from '../xbrl/workbook.js';
+import { saveInputs } from './eforms.js';
+import { fyLabel } from '../compliance/dates.js';
 import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
 import { assertDailyLimit } from './extract.js';
 import { inPack, notesSources, xbrlData } from './xbrl.js';
 import { adoptsIndAsFirstTime } from '../xbrl/noteFacts.js';
 import { isConsolidated, nature, pack } from '../xbrl/pack.js';
+import { extensionOf, FileError, kindOf, refusal, storedType } from '../extract/fileText.js';
 
 const { obligations: o, extractions: x, attachments } = schema;
 
@@ -66,6 +70,15 @@ async function getNoteIn(tenantId: string, obligationId: string, key: string) {
   };
 }
 
+/** A note's keys replaced in what the filing holds: values equal to the records' are not stored, records' values cleared on purpose are kept as blank. */
+function replaceNote(saved: Record<string, string>, defaults: Record<string, string>, note: Note, keys: Record<string, string>) {
+  const next: Record<string, string> = {};
+  for (const [k, v] of Object.entries(saved)) if (!belongsTo(note, k)) next[k] = v;
+  for (const [k, v] of Object.entries(keys)) if (defaults[k] !== v) next[k] = v;
+  for (const k of Object.keys(defaults)) if (belongsTo(note, k) && !(k in keys)) next[k] = '';
+  return next;
+}
+
 /** Saves one note: its keys are replaced; values the records would give but the person cleared are kept as blank. */
 export const saveNote = (tenantId: string, obligationId: string, key: string, value: NoteValue) => inPack(tenantId, obligationId, () => saveNoteIn(tenantId, obligationId, key, value));
 async function saveNoteIn(tenantId: string, obligationId: string, key: string, value: NoteValue) {
@@ -74,39 +87,39 @@ async function saveNoteIn(tenantId: string, obligationId: string, key: string, v
   const src = await notesSources(tenantId, obligationId);
   const { keys, errors } = encode(note, value ?? {});
   if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted values', Object.fromEntries(Object.entries(errors).slice(0, 20)));
-  const next: Record<string, string> = {};
-  for (const [k, v] of Object.entries(src.saved)) if (!belongsTo(note, k)) next[k] = v;
-  for (const [k, v] of Object.entries(keys)) if (src.defaults[k] !== v) next[k] = v;          // same as the records: not stored
-  for (const k of Object.keys(src.defaults)) if (belongsTo(note, k) && !(k in keys)) next[k] = '';  // cleared on purpose
+  const next = replaceNote(src.saved, src.defaults, note, keys);
   await db.update(o).set({ [isConsolidated() ? 'xbrlNotesCfs' : 'xbrlNotes']: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
   return getNoteIn(tenantId, obligationId, key);
 }
 
-/** Reads the notes to accounts (PDF or image) with AI; returns proposed values per note — nothing is saved yet. */
+/** Reads the notes to accounts (PDF, image, Excel or Word) with AI; returns proposed values per note — nothing is saved yet. */
 export const readNotesDocument = (staff: StaffCtx, obligationId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) => inPack(staff.tenant.id, obligationId, () => readNotesDocumentIn(staff, obligationId, file));
 async function readNotesDocumentIn(staff: StaffCtx, obligationId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
   if (!aiModeFor(staff.tenant)) throw new HttpError(503, 'Reading documents is switched off for your workspace.');
-  if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype)) throw new HttpError(400, 'Use a PDF or an image (PNG, JPG)');
+  const kind = kindOf(file.mimetype, file.originalname);
+  if (!kind) throw new HttpError(400, refusal(file.originalname));
+  const mime = storedType(kind, file.mimetype);
   const tenantId = staff.tenant.id;
   await assertDailyLimit(tenantId);
   const { out, data, clientId, fixed } = await built(tenantId, obligationId);
   const applying = notes().filter((n) => out.statuses.find((s) => s.key === n.key)?.status !== 'na');
   const fixedSet = new Set(fixed.keys());
-  const ext = file.mimetype === 'application/pdf' ? 'pdf' : file.mimetype.split('/')[1];
+  const ext = extensionOf(kind, mime);
   const storageKey = `${tenantId}/extract/${randomUUID()}.${ext}`;
-  await (await storage()).put(storageKey, file.buffer, file.mimetype);
+  await (await storage()).put(storageKey, file.buffer, mime);
   const fileName = file.originalname.replace(/[^\w.\- ()&]+/g, '_').slice(0, 150) || `notes.${ext}`;
-  const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: 'NOTES_TO_ACCOUNTS', clientId, obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, status: 'READ' }).returning();
+  const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: 'NOTES_TO_ACCOUNTS', clientId, obligationId, fileName, contentType: mime, size: file.size, storageKey, status: 'READ' }).returning();
   try {
-    const r = await readNotes(file.buffer, file.mimetype, applying, fixedSet, () => (pack().id === 'cost2019' ? notesFixtureCost() : pack().id === 'indas2017' ? notesFixtureIndAs() : notesFixture(data.fy)));
+    const r = await readNotes(file.buffer, mime, applying, fixedSet, () => (pack().id === 'cost2019' ? notesFixtureCost() : pack().id === 'indas2017' ? notesFixtureIndAs() : notesFixture(data.fy)), fileName);
     const t = toKeys(r.facts, applying, fixedSet);
     await db.update(x).set({ result: { kept: t.kept, dropped: t.dropped.length } as any, model: r.model, inputTokens: r.inputTokens ?? null, outputTokens: r.outputTokens ?? null, status: 'APPLIED' }).where(eq(x.id, row.id));
-    await db.insert(attachments).values({ tenantId, clientId, entity: 'obligation', entityId: obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, uploadedById: staff.user.id, uploadedByName: staff.user.name });
+    await db.insert(attachments).values({ tenantId, clientId, entity: 'obligation', entityId: obligationId, fileName, contentType: mime, size: file.size, storageKey, uploadedById: staff.user.id, uploadedByName: staff.user.name });
     const perNote = applying.map((n) => ({ key: n.key, title: n.title, count: Object.keys(t.keys).filter((k) => belongsTo(n, k)).length, changes: Object.entries(t.keys).filter(([k, v]) => belongsTo(n, k) && data.notes[k] !== v).length })).filter((n) => n.count);
     return { readId: row.id, keys: t.keys, notes: perNote, kept: t.kept, left: t.dropped.slice(0, 20).map((d) => `${d.fact.element}: ${d.why}`), leftCount: t.dropped.length };
   } catch (e: any) {
     logger.error({ err: e?.message ?? e }, 'notes read failed');
     await db.update(x).set({ status: 'FAILED', error: String(e?.message ?? e).slice(0, 500) }).where(eq(x.id, row.id));
+    if (e instanceof FileError) throw new HttpError(400, e.message);
     throw new HttpError(502, 'Couldn’t read this document. Try a clearer copy, or type the notes in.');
   }
 }
@@ -167,4 +180,59 @@ function notesFixture(fy: number): ReadFact[] {
     { note: '300500', element: 'Rent', period: 'CY', value: 480000 },
     { note: '300500', element: 'Rent', period: 'PY', value: 420000 },
   ];
+}
+
+/** The document as an Excel workbook (statements for AOC-4, then every note that applies), prefilled. */
+export const notesWorkbook = (tenantId: string, obligationId: string) => inPack(tenantId, obligationId, () => notesWorkbookIn(tenantId, obligationId));
+async function notesWorkbookIn(tenantId: string, obligationId: string) {
+  const { out, data, fixed } = await built(tenantId, obligationId);
+  const src = await notesSources(tenantId, obligationId);
+  const merged: Record<string, string> = {};
+  for (const [k, v] of Object.entries({ ...src.defaults, ...src.saved })) if (v !== '') merged[k] = v;
+  const c = src.ctx.client as any;
+  const cost = pack().id === 'cost2019';
+  const form = cost ? 'CRA-4' : 'AOC-4 XBRL';
+  const buffer = await buildWorkbook({
+    meta: { obligationId, form, client: c.name, fyLabel: fyLabel(src.ob.fy), pack: pack().id, packTitle: pack().title, nature: nature() },
+    notes: out.statuses.map((st) => { const note = noteByKey(st.key)!; return { note, status: st.status, value: decode(note, merged) }; }),
+    fixed, firstYear: data.firstYear,
+    statements: cost ? undefined : { kind: nature(), values: (src.ob.formData ?? {}) as Record<string, string>, opening: pack().id === 'indas2017' },
+  });
+  const fileName = `${form} ${isConsolidated() ? 'consolidated ' : ''}${c.name} ${fyLabel(src.ob.fy)}.xlsx`.replace(/[^\w .&-]/g, '');
+  return { buffer, fileName };
+}
+
+/** Uploads a filled workbook: every cell is checked first; nothing is saved unless all of it is right. */
+export const importNotesWorkbook = (tenantId: string, obligationId: string, file: { buffer: Buffer; originalname: string }) => inPack(tenantId, obligationId, () => importNotesWorkbookIn(tenantId, obligationId, file));
+async function importNotesWorkbookIn(tenantId: string, obligationId: string, file: { buffer: Buffer; originalname: string }) {
+  if (kindOf((file as any).mimetype ?? '', file.originalname) !== 'sheet') throw new HttpError(400, refusal(file.originalname).startsWith('Old') ? refusal(file.originalname) : 'Upload the Statutra workbook (.xlsx) downloaded from this filing');
+  const { out, data } = await built(tenantId, obligationId);
+  let read;
+  try { read = await readWorkbook(file.buffer, notes(), { firstYear: data.firstYear }); }
+  catch (e: any) { throw new HttpError(400, e?.message ?? 'This workbook couldn’t be opened'); }
+  if (read.meta.obligationId !== obligationId) throw new HttpError(400, read.meta.obligationId ? 'This workbook is for another filing. Download the workbook from this filing and fill that in.' : 'This isn’t a Statutra workbook. Download it from this filing (XBRL → Download workbook) and fill that in.');
+  if (read.meta.pack !== pack().id || read.meta.nature !== nature()) throw new HttpError(400, `This workbook was made for the ${read.meta.nature ?? 'other'} document in ${read.meta.packTitle ?? 'another taxonomy'}. Download it again for this document.`);
+  if (read.problems.length) throw new HttpError(400, `${read.problems.length} cell${read.problems.length === 1 ? '' : 's'} to fix in the workbook — nothing was saved`, Object.fromEntries(read.problems.slice(0, 20).map((p, i) => [`${i + 1}. ${p.where}`, p.text])));
+  let statementsSaved = 0;
+  if (read.statements && pack().id !== 'cost2019') {
+    if (read.statements.kind !== nature()) throw new HttpError(400, 'The statements in this workbook are for the other document');
+    const fd = (await notesSources(tenantId, obligationId)).ob.formData ?? {};
+    const changed = Object.fromEntries(Object.entries(read.statements.values).filter(([k, v]) => ((fd as any)[k] ?? '') !== v));
+    if (Object.keys(changed).length) await saveInputs(tenantId, obligationId, changed);
+    statementsSaved = Object.keys(changed).length;
+  }
+  // Notes after the statements, so values equal to the new figures aren't stored twice.
+  const src = await notesSources(tenantId, obligationId);
+  let next = { ...src.saved };
+  const summary: { key: string; title: string; values: number }[] = [];
+  const skipped = [...read.skipped];
+  for (const [key, value] of read.notes) {
+    const note = noteByKey(key)!;
+    if (out.statuses.find((s) => s.key === key)?.status === 'na') { skipped.push(`[${note.role}] ${note.title}`); continue; }
+    const { keys } = encode(note, value);
+    next = replaceNote(next, src.defaults, note, keys);
+    summary.push({ key, title: `[${note.role}] ${note.title}`, values: Object.keys(keys).length });
+  }
+  await db.update(o).set({ [isConsolidated() ? 'xbrlNotesCfs' : 'xbrlNotes']: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
+  return { notes: summary, values: summary.reduce((s, n) => s + n.values, 0), statements: statementsSaved, skipped };
 }

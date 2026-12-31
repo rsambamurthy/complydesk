@@ -3,6 +3,7 @@
  * then it is saved through the normal APIs (services/extract.ts). One component for every entry point:
  * Clients (new client), a client's page (update), a filing (challan), and DSC files (read directly, no AI).
  */
+import { READ_ACCEPT, READ_HINT } from '../lib/files';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
@@ -73,7 +74,7 @@ export function ReadDocument({ kinds, clientId, obligationId, existing, meta, ti
           ); })}</div>}
           {kinds.length === 1 && def && <p className="muted small" style={{ margin: 0 }}>{def.hint}</p>}
           {err && <Alert kind="error">{err}</Alert>}
-          <DropZone onFiles={send} accept=".pdf,.png,.jpg,.jpeg,.webp" busy={busy && <span><span className="spinner" style={{ display: 'inline-block', width: 14, height: 14, verticalAlign: 'middle', marginInlineEnd: 6 }} />Reading the document… this takes a few seconds</span>}>PDF or a photo / screenshot · up to 15 MB</DropZone>
+          <DropZone onFiles={send} accept={READ_ACCEPT} busy={busy && <span><span className="spinner" style={{ display: 'inline-block', width: 14, height: 14, verticalAlign: 'middle', marginInlineEnd: 6 }} />Reading the document… this takes a few seconds</span>}>{READ_HINT} · up to 15 MB</DropZone>
           <p className="muted small" style={{ margin: 0 }}>Nothing is saved until you check the values and press Save. The document is kept with the record it fills in.</p>
         </div>
       ) : (

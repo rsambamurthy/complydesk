@@ -12,6 +12,7 @@ import { Alert, Spinner } from '../components/ui';
 import { TabStrip } from '@integrata/ui';
 import { XbrlPanel } from '../components/XbrlPanel';
 import { XbrlNotes } from '../components/XbrlNotes';
+import { TrialBalance } from '../components/TrialBalance';
 
 interface Field { key: string; label: string; value: string | null; source: 'records' | 'client' | 'filing'; missing: boolean; optional: boolean; help?: string; fixAt?: string; input?: { scope: string; type?: string; options?: string[] } }
 interface Table { key: string; title: string; columns: string[]; rows: (string | number | null)[][]; empty: string }
@@ -53,6 +54,7 @@ export function FormPack() {
     try { setPack(await api<Pack>(`/obligations/${ob.id}/form`, { method: 'PUT', body: { values: edits } })); setEdits({}); setVersion((v) => v + 1); setSaved(true); setTimeout(() => setSaved(false), 2000); }
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
+  const reload = async () => { setPack(await api<Pack>(`/obligations/${ob.id}/form`)); setVersion((v) => v + 1); };
   const pct = p.progress.total ? Math.round((p.progress.filled / p.progress.total) * 100) : 100;
   return (
     <div className="page">
@@ -81,6 +83,7 @@ export function FormPack() {
         <TabStrip>{(['standalone', 'consolidated'] as const).map((d) => <button key={d} role="tab" className={doc === d ? 'active' : ''} aria-selected={doc === d} onClick={() => setDoc(d)}>{d === 'standalone' ? 'Standalone XBRL document' : 'Consolidated XBRL document'}</button>)}</TabStrip>
       )}
       {(p.form === 'AOC-4 XBRL' || p.form === 'CRA-4') && <XbrlPanel key={`p-${doc}`} obligationId={ob.id} version={version} doc={doc} form={p.form} />}
+      {(p.form === 'AOC-4' || p.form === 'AOC-4 XBRL') && doc === 'standalone' && editable && <TrialBalance obligationId={ob.id} onApplied={reload} />}
       {(p.form === 'AOC-4 XBRL' || p.form === 'CRA-4') && editable && <XbrlNotes key={`n-${doc}`} obligationId={ob.id} doc={doc} form={p.form} onSaved={() => setVersion((x) => x + 1)} />}
 
       {p.parts.map((part) => (

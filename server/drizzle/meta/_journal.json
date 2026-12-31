@@ -169,6 +169,13 @@
       "when": 1798695090106,
       "tag": "0023_xbrl_consolidated",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798701836927,
+      "tag": "0024_trial_balance",
+      "breakpoints": true
     }
   ]
 }
