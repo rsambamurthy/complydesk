@@ -43,7 +43,8 @@ and `cost.products` (`noteDefaults.ts`, `cost`).
   [100300] are one row per cost auditor (row 1 = the lead cost auditor); products / services are numbered rows of one
   typed axis, the same numbers in every product section; sections for services are left out when every product is a
   manufactured product, and the other way round (generic rules 12, 13); [100100]–[100310], [100410], [100420] are for
-  the current year only (rule 14). Related party transactions are required when the company has them.
+  the current year only (rule 14). Related party transactions are required when the company has them. A section's
+  count is of facts given (typed, read or from the records): blanks reported as 0 don't make it look done.
 - Records (`xbrl/costDefaults.ts`): company, the year and the previous year, rounding, Ind AS, number of cost
   auditors, the board meeting that approved the annexure, whether the report is qualified; the cost auditor from the
   client profile with the CRA-2 SRN, report date and place from the CRA-4 form pack.

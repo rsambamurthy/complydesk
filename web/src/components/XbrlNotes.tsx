@@ -173,7 +173,13 @@ function TableEditor({ part, rows, defaults, firstYear, onChange }: { part: Tabl
   };
   const update = (i: number, r: Row) => onChange(rows.map((x, j) => (j === i ? r : x)));
   const summary = (r: Row) => part.axes.map((ax) => (ax.typed ? `Row ${r.dims[ax.axis]?.replace('#', '')}` : ax.members.find((m) => m.member === r.dims[ax.axis])?.label ?? '—')).join(' · ');
-  const firstText = (r: Row) => { const c = r.cells[layerKeys[0]] ?? r.cells._ ?? {}; const it = part.items.find((i) => !NUMERIC.has(i.type) && c[i.el]?.CY); return it ? c[it.el]!.CY : null; };
+  // What the row is about: a name if it has one (cost auditor, product, related party), else the first text value.
+  const firstText = (r: Row) => {
+    const c = r.cells[layerKeys[0]] ?? r.cells._ ?? {};
+    const text = part.items.filter((i) => !NUMERIC.has(i.type) && i.type !== 'boolean' && c[i.el]?.CY);
+    const it = text.find((i) => /^Name/.test(i.el)) ?? text[0];
+    return it ? c[it.el]!.CY : null;
+  };
   return (
     <div style={{ marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '12px 0 6px' }}>

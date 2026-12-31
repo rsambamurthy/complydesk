@@ -33,9 +33,9 @@ export function XbrlPanel({ obligationId, version, doc = 'standalone', form = 'A
           ? <>Prepared from the cost audit report (typed or read below), the CRA-4 details above and the client's records (company, cost auditor). Check it with MCA's validation tool for costing (it also makes the human-readable PDF) before attaching it to CRA-4.</>
           : doc === 'consolidated'
           ? <>Prepared from the consolidated financial statements read on this filing (choose “Consolidated” when you read them), the consolidated notes and XBRL details below, and the client's records. It goes on AOC-4 XBRL as attachment 2. MCA leaves signatories, the directors' report, KMP, CSR and the secretarial audit out of a consolidated document.</>
-          : <>Prepared from the financial statements read on this filing, the notes to accounts and XBRL details below, and the client's records.</>} Check it with MCA's XBRL validation tool (it also makes the human-readable PDF) before attaching it to the form. Save values below to refresh.
+          : <>Prepared from the financial statements read on this filing, the notes to accounts and XBRL details below, and the client's records.</>}{!cost && <> Check it with MCA's XBRL validation tool (it also makes the human-readable PDF) before attaching it to the form.</>} Save values below to refresh.
       </p>
-      {noteFixes.length > 0 && <Alert kind="warning">{noteFixes.length} thing{noteFixes.length === 1 ? '' : 's'} to complete in the notes to accounts — open each note below.</Alert>}
+      {noteFixes.length > 0 && <Alert kind="warning">{noteFixes.length} thing{noteFixes.length === 1 ? '' : 's'} to complete in {cost ? 'the cost audit report sections — open each section below' : 'the notes to accounts — open each note below'}.</Alert>}
       {mainFixes.length > 0 && <Alert kind="error"><strong>Needed before filing</strong><ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{mainFixes.map((i) => <li key={i.text}>{i.text} <span className="muted small">{i.section}</span></li>)}</ul></Alert>}
       {looks.length > 0 && <Alert kind="warning"><strong>Worth a look</strong><ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{looks.map((i) => <li key={i.text}>{i.text}</li>)}</ul></Alert>}
       {!r.issues.length && <Alert kind="success">MCA's business rules checked here are all met.</Alert>}

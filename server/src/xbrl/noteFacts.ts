@@ -86,9 +86,9 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
         const periods: Period[] = NUMERIC.has(c.type) && !isCyOnly(note.role) ? [...years, ...(openingGiven(note) && isTransitionItem(note, el) ? ['PY0' as Period] : [])] : ['CY'];
         for (const p of periods) {
           if (has.has(keyOf(el, p))) continue;
-          if (NUMERIC.has(c.type)) { add({ section, concept: el, period: p, value: 0 }); zero.push(el); }
+          if (NUMERIC.has(c.type)) { add({ section, concept: el, period: p, value: 0, derived: true }); zero.push(el); }
           // Ind AS asks "Whether there are any …" for every note: unanswered is reported as No, and flagged.
-          else if (p === 'CY' && gateNo && c.type === 'boolean' && el.startsWith('Whether')) { add({ section, concept: el, period: p, value: false }); no.push(el); }
+          else if (p === 'CY' && gateNo && c.type === 'boolean' && el.startsWith('Whether')) { add({ section, concept: el, period: p, value: false, derived: true }); no.push(el); }
           else if (p === 'CY') issues.push({ level: 'fix', section, concept: el, text: `${labelOf(note, el)} is required.` });
         }
       }
@@ -107,7 +107,10 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
     // 4. Table rules: required line items for every row used (rule 2), numbered rows in order (rule 4).
     for (const part of note.parts) if (part.kind === 'table') tableRules(part, section, out, has, keyOf, issues);
-    statuses.push({ key: note.key, title: note.title, status, facts: out.length - before, why: note.why });
+    // CRA-4: count only facts given (typed, read, or from the records) — a cost audit report section with nothing
+    // entered stays "to do" though its blanks are reported as 0. AOC-4: a nil note (all 0) counts as done.
+    const mine = out.slice(before);
+    statuses.push({ key: note.key, title: note.title, status, facts: pack().id === 'cost2019' ? mine.filter((f) => !f.derived).length : mine.length, why: note.why });
     if (status === 'required') for (const need of note.needs ?? []) {
       if (need.when && !need.when(ctx)) continue;
       const part = note.parts.find((p) => p.kind === 'table' && p.table === need.table) as TablePart | undefined;

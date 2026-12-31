@@ -99,7 +99,7 @@ function costSources(ob: PackCtx['ob'], ctx: PackCtx['ctx'], clientId: string) {
     fy: ob.fy, firstYear, indAs: !!c.flags?.indAs,
     company: { cin: c.cin, name: c.name, registeredOffice: c.registeredOffice ?? null, corporateOffice: pf['cost.corporateOffice'] || null, email: c.email ?? null },
     filing: { rounding: fd.craRounding || null, boardDate: fd.craBoardApproval || null, qualified: fd.craQualified ? fd.craQualified === 'Yes' : null, reportDate: fd.craReportDate || null, place: fd.craPlace || null, cra2Srn: fd.craSrnCra2 || null },
-    auditor: { category: pf['cost.category'] || null, firmName: pf['cost.firmName'] || null, frn: pf['cost.frn'] || null, partner: pf['cost.partner'] || null, membership: pf['cost.membership'] || null, pan: pf['cost.pan'] || null, address: pf['cost.address'] || null, email: pf['cost.email'] || null, products: pf['cost.products'] || null },
+    auditor: { category: pf['cost.category'] || 'Firm of cost accountants', firmName: pf['cost.firmName'] || null, frn: pf['cost.frn'] || null, partner: pf['cost.partner'] || null, membership: pf['cost.membership'] || null, pan: pf['cost.pan'] || null, address: pf['cost.address'] || null, email: pf['cost.email'] || null, products: pf['cost.products'] || null },
   });
   const saved = ((ob as any).xbrlNotes ?? {}) as Record<string, string>;
   const values: Record<string, string> = { ...defaults };
