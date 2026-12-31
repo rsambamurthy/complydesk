@@ -146,6 +146,16 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
     const fta = notes().find((n) => n.key === '610900');
     if (fta && !has.has(keyOf('EquityAsPerIndianGaap', 'CY')) && !has.has(keyOf('EquityAsPerIndianGaap', 'PY')))
       issues.push({ level: 'fix', section: titleOf(fta), concept: 'EquityAsPerIndianGaap', text: 'First-time Ind AS adoption: equity as per Indian GAAP is required (reconciliation to Ind AS equity).' });
+    // MCA's tool: the reconciliations (equity, comprehensive income, profit) as per Indian GAAP → adjustments → as per
+    // Ind AS are required for the current year when the company adopts Ind AS for the first time; a figure given for
+    // the previous year needs the current year too.
+    const recon = ['EquityAsPerIndianGaap', 'IndAsAdjustmentForEquity', 'EquityAsPerIndAs', 'ComprehensiveIncomeAsPerIndianGaap', 'IndAsAdjustmentForComprehensiveIncome', 'ComprehensiveIncomeAsPerIndAs', 'ProfitLossForThePeriodAsPerIndianGaap', 'IndAsAdjustmentForProfitLossForThePeriod', 'ProfitLossForThePeriodAsPerIndAs'];
+    if (fta) {
+      const missing = recon.filter((el) => concept(el) && !has.has(keyOf(el, 'CY')));
+      if (missing.length && !(missing.length === recon.length && !has.has(keyOf('EquityAsPerIndianGaap', 'PY'))))
+        issues.push({ level: 'fix', section: titleOf(fta), text: `First-time Ind AS adoption (current year): ${missing.map((el) => labelOf(fta, el)).join(', ')} ${missing.length === 1 ? 'is' : 'are'} required.` });
+      else if (missing.length === recon.length) issues.push({ level: 'fix', section: titleOf(fta), text: 'First-time Ind AS adoption: give the reconciliations of equity, comprehensive income and profit (as per Indian GAAP, Ind AS adjustments, as per Ind AS) for the current year.' });
+    }
   }
 
   // 5. Totals that must agree with the statements.

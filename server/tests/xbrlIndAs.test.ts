@@ -115,7 +115,8 @@ describe('first-time Ind AS adoption (business rule 16)', () => {
     for (const [k, v] of Object.entries(f)) if (['shareCapital', 'reserves', 'ltBorrowings', 'tradePayables', 'stProvisions', 'otherCurLiab', 'totalEqLiab', 'ppe', 'tradeReceivables', 'cash', 'otherCurAssets', 'totalAssets'].includes(k)) f[k] = { ...v!, py0: v!.py };
     return { ...d, figures: f };
   };
-  const yes = { [factKey('WhetherCompanyHasAdoptedIndAsFirstTime', 'CY', [])]: 'true', [factKey('EquityAsPerIndianGaap', 'PY', [])]: '1450000' };
+  const recon = Object.fromEntries(Object.entries({ EquityAsPerIndianGaap: 1650000, IndAsAdjustmentForEquity: 50000, EquityAsPerIndAs: 1700000, ComprehensiveIncomeAsPerIndianGaap: 200000, IndAsAdjustmentForComprehensiveIncome: 0, ComprehensiveIncomeAsPerIndAs: 200000, ProfitLossForThePeriodAsPerIndianGaap: 200000, IndAsAdjustmentForProfitLossForThePeriod: 0, ProfitLossForThePeriodAsPerIndAs: 200000 }).map(([el, v]) => [factKey(el, 'CY', []), String(v)]));
+  const yes = { [factKey('WhetherCompanyHasAdoptedIndAsFirstTime', 'CY', [])]: 'true', [factKey('EquityAsPerIndianGaap', 'PY', [])]: '1450000', ...recon };
   it('the opening balance sheet is filed for a first-time adopter: figures at the start of last year, totals worked out', () => ia(() => {
     const out = aoc4Instance(sample({ ...noteDefaults(opening()), ...yes }));
     expect(atOpening(out.xml, 'EquityShareCapital')).toEqual(['500000']);
@@ -259,4 +260,33 @@ describe('a complete Ind AS group (consolidated document)', () => {
     if (process.env.XBRL_OUT_IA_CFS) writeFileSync(process.env.XBRL_OUT_IA_CFS, out.xml);
     expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
   }, 'consolidated'));
+});
+
+// The same company adopting Ind AS for the first time: the balance sheet at the date of transition (31 Mar 2024) and
+// the reconciliations from Indian GAAP. Opening: equity 4,00,000 + 8,75,000; borrowings 5,00,000; payables 4,50,000;
+// other current liabilities 1,45,000; provisions 80,000 = 24,50,000 = PPE 9,00,000 + receivables 8,00,000 + cash
+// 5,00,000 + other current assets 2,50,000 (the cash flow statement's working capital changes come from these).
+export const fullIndAsFta = () => ia(() => {
+  const f = figuresFull();
+  const py0: Record<string, number> = { shareCapital: 400000, reserves: 875000, ltBorrowings: 500000, tradePayables: 450000, otherCurLiab: 145000, stProvisions: 80000, totalEqLiab: 2450000, ppe: 900000, tradeReceivables: 800000, cash: 500000, otherCurAssets: 250000, totalAssets: 2450000 };
+  for (const [k, v] of Object.entries(py0)) f[k] = { ...f[k]!, py0: v };
+  const k: Record<string, string> = { ...noteDefaults({ ...defaultsFull(), figures: f }), ...typedFull() };
+  const put = (el: string, p: 'CY' | 'PY' | 'PY0', v: string | number | boolean, dims: { axis: string; member?: string; typed?: string }[] = []) => { k[factKey(el, p, dims)] = String(v); };
+  put('WhetherCompanyHasAdoptedIndAsFirstTime', 'CY', true); put('WhetherCompanyHasAdoptedIndAsFirstTime', 'PY', true);
+  // Reconciliations: no Ind AS adjustments for this company (cost basis throughout), so Indian GAAP = Ind AS.
+  for (const [el, cy, py] of [['EquityAsPerIndianGaap', 1700000, 1475000], ['IndAsAdjustmentForEquity', 0, 0], ['EquityAsPerIndAs', 1700000, 1475000],
+    ['ComprehensiveIncomeAsPerIndianGaap', 225000, 200000], ['IndAsAdjustmentForComprehensiveIncome', 0, 0], ['ComprehensiveIncomeAsPerIndAs', 225000, 200000],
+    ['ProfitLossForThePeriodAsPerIndianGaap', 225000, 200000], ['IndAsAdjustmentForProfitLossForThePeriod', 0, 0], ['ProfitLossForThePeriodAsPerIndAs', 225000, 200000]] as const) { put(el, 'CY', cy); put(el, 'PY', py); }
+  // Opening break-ups at the date of transition, as for the other dates.
+  put('BalanceWithBanks', 'PY0', 460000); put('OtherBalancesWithBanks', 'PY0', 460000); put('CashOnHand', 'PY0', 40000);
+  put('CurrentAdvances', 'PY0', 250000); put('OtherCurrentLiabilitiesOthers', 'PY0', 145000);
+  return { ...sample(k), figures: f };
+});
+
+describe('a complete first-time Ind AS adopter', () => {
+  it('passes every rule checked here', () => ia(() => {
+    const out = aoc4Instance(fullIndAsFta());
+    if (process.env.XBRL_OUT_IA_FTA) writeFileSync(process.env.XBRL_OUT_IA_FTA, out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
+  }));
 });
