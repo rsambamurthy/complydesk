@@ -144,17 +144,22 @@ export function writeInstance(cin: string, fy: number, facts: Fact[]): { xml: st
       units.add(unit);
       lines.push(`  <${tag} contextRef="${ctx.id}" unitRef="${unit}" decimals="${decimalsOf(c.type, f.value)}">${f.value}</${tag}>`);
     } else {
-      lines.push(`  <${tag} contextRef="${ctx.id}">${esc(String(f.value))}</${tag}>`);
+      // Costing filing manual rule 28: textual information carries xml:lang="en".
+      // Only on plain string / text-block items: the taxonomy's own restricted types (codes, enumerations) don't allow it.
+      const lang = pack().id === 'cost2019' && ['string', 'text'].includes(c.type) ? ' xml:lang="en"' : '';
+      lines.push(`  <${tag} contextRef="${ctx.id}"${lang}>${esc(String(f.value))}</${tag}>`);
     }
     n++;
   }
+  // A typed domain is in the axis's schema, or named "prefix:Domain" when it sits in another one (Costing: in-cost-par).
+  const dom = (ax: Concept) => (ax.typedDomain.includes(':') ? ax.typedDomain : `${ax.prefix}:${ax.typedDomain}`);
   const ctxXml = [...contexts.values()].map((c) => {
     const p = P[c.period];
     const period = c.pt === 'i' ? `<xbrli:instant>${p.end}</xbrli:instant>` : `<xbrli:startDate>${p.start}</xbrli:startDate><xbrli:endDate>${p.end}</xbrli:endDate>`;
     const scen = c.dims.length ? `<xbrli:scenario>${c.dims.map((d) => {
       const ax = concept(d.axis)!;
       return d.member ? `<xbrldi:explicitMember dimension="${ax.prefix}:${d.axis}">${concept(d.member)!.prefix}:${d.member}</xbrldi:explicitMember>`
-        : `<xbrldi:typedMember dimension="${ax.prefix}:${d.axis}"><${ax.prefix}:${ax.typedDomain}>${esc(d.typed!)}</${ax.prefix}:${ax.typedDomain}></xbrldi:typedMember>`;
+        : `<xbrldi:typedMember dimension="${ax.prefix}:${d.axis}"><${dom(ax)}>${esc(d.typed!)}</${dom(ax)}></xbrldi:typedMember>`;
     }).join('')}</xbrli:scenario>` : '';
     return `  <xbrli:context id="${c.id}"><xbrli:entity><xbrli:identifier scheme="http://www.mca.gov.in/CIN">${esc(cin)}</xbrli:identifier></xbrli:entity><xbrli:period>${period}</xbrli:period>${scen}</xbrli:context>`;
   });
@@ -166,7 +171,7 @@ export function writeInstance(cin: string, fy: number, facts: Fact[]): { xml: st
   };
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<!-- AOC-4 XBRL instance document prepared with Statutra. ${pack().title}. Validate with MCA's XBRL validation tool before filing. -->`,
+    `<!-- ${pack().form} instance document prepared with Statutra. ${pack().title}. Validate with MCA's XBRL validation tool before filing. -->`,
     `<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" ${Object.entries(pack().ns).map(([k, v]) => `xmlns:${k}="${v}"`).join(' ')}>`,
     `  <link:schemaRef xlink:type="simple" xlink:href="${pack().schemaRef}"/>`,
     ...ctxXml,

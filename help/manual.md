@@ -429,6 +429,8 @@ If the figures show the company must file in XBRL (paid-up capital ₹5 crore or
 
 If the company must keep cost records, tick **Maintains cost records** on the client (Edit details); if cost audit applies too, tick **Cost audit applies**. The calendar then shows **CRA-2** (appointment of the cost auditor — by 27 September, or within 30 days of the board meeting if that is earlier) and **CRA-4** (the cost audit report — within 30 days of receiving it, 27 October at the latest). Type the cost auditor's details and the products covered once on the CRA-2 form pack; they are kept on the client and reused on CRA-4 and in AOC-4 XBRL, where the cost records and cost audit questions are answered for you.
 
+For **CRA-4**, Statutra prepares the cost audit report's XBRL instance document (MCA's Costing Taxonomy 2019). On the CRA-4 form pack, fill the report dates, rounding and the CRA-2 SRN; the company and the cost auditor are already in. Then fill the sections under **Cost audit report (XBRL)** — products and services (numbered 1, 2, 3 … the same in every section), quantities, abridged cost statements, profitability, reconciliations, ratios, related party transactions and indirect taxes — or press **Read the cost audit report with AI** and check what it proposes. Sections for services or manufactured products drop out by the sector you pick for each product. **Download XML** and check it with MCA's validation tool for costing before attaching it to CRA-4.
+
 ### AOC-4 XBRL
 
 Tick **Files financial statements in XBRL** on a client (Edit details) and the calendar shows **AOC-4 XBRL** in place of AOC-4.

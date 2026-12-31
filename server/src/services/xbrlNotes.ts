@@ -98,7 +98,7 @@ async function readNotesDocumentIn(staff: StaffCtx, obligationId: string, file: 
   const fileName = file.originalname.replace(/[^\w.\- ()&]+/g, '_').slice(0, 150) || `notes.${ext}`;
   const [row] = await db.insert(x).values({ tenantId, userId: staff.user.id, docType: 'NOTES_TO_ACCOUNTS', clientId, obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, status: 'READ' }).returning();
   try {
-    const r = await readNotes(file.buffer, file.mimetype, applying, fixedSet, () => (pack().id === 'indas2017' ? notesFixtureIndAs() : notesFixture(data.fy)));
+    const r = await readNotes(file.buffer, file.mimetype, applying, fixedSet, () => (pack().id === 'cost2019' ? notesFixtureCost() : pack().id === 'indas2017' ? notesFixtureIndAs() : notesFixture(data.fy)));
     const t = toKeys(r.facts, applying, fixedSet);
     await db.update(x).set({ result: { kept: t.kept, dropped: t.dropped.length } as any, model: r.model, inputTokens: r.inputTokens ?? null, outputTokens: r.outputTokens ?? null, status: 'APPLIED' }).where(eq(x.id, row.id));
     await db.insert(attachments).values({ tenantId, clientId, entity: 'obligation', entityId: obligationId, fileName, contentType: file.mimetype, size: file.size, storageKey, uploadedById: staff.user.id, uploadedByName: staff.user.name });
@@ -128,6 +128,17 @@ async function applyNoteValuesIn(tenantId: string, obligationId: string, keys: R
   }
   await db.update(o).set({ [isConsolidated() ? 'xbrlNotesCfs' : 'xbrlNotes']: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
   return { applied };
+}
+
+/** Demo / test answers for EXTRACT_DRIVER=mock, CRA-4: the cost auditor's report and one service. */
+function notesFixtureCost(): ReadFact[] {
+  const row = (el: string, value: string | number, n = 1): ReadFact => ({ note: '100320', element: el, period: 'CY', value, dims: [{ axis: 'IdentificationOfManufacturedProductOrServiceAxis', row: n }] });
+  return [
+    { note: '100100', element: 'CostAuditorsObservationsOrSuggestionsExplanatory', period: 'CY', value: 'The company should reconcile cost and financial records every quarter.', dims: [{ axis: 'GeneralDetailsOfCostAuditorAxis', row: 1 }] },
+    row('SelectSectorForClassifyingManufacturedProductOrService', 'Service'), row('WhetherPreviousYearFiguresAreReported', 'true'),
+    row('NameOfManufacturedProductOrService', 'Software services'), row('ServiceCode', '998314'), row('UnitOfMeasurementForManufacturedProductOrService', 'Man hours'),
+    row('NetOperationalRevenueOfManufacturedProductOrService', 90000000), row('WhetherManufacturedProductOrServiceCoveredUnderCostAudit', 'true'),
+  ];
 }
 
 /** Demo / test answers for EXTRACT_DRIVER=mock, Ind AS: an accounting-policy note and a few balance sheet lines. */

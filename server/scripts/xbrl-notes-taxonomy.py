@@ -75,6 +75,8 @@ def flush_role(code, nodes):
         kids = top['children']
         tables = [k for k in kids if k['arc'] == 'all']
         lines = [k for k in kids if k['arc'] == 'domain-member' and k['name'].endswith('LineItems')]
+        if not lines:       # standard XDT (Costing Taxonomy): the line items node holds the table and the items itself
+            lines = [{**top, 'children': [k for k in kids if k['arc'] != 'all']}]
         for t in tables:
             axes = []
             for ax in t['children']:
@@ -294,8 +296,78 @@ def read_indas():
             flush_not_all([n for n in tops if any(c['arc'] == 'hypercube-dimension' for c in n['children'])])
 
 
+def read_cost():
+    """Costing Taxonomy 2019: roles, labels, presentation and tables from the package's linkbase files."""
+    import os
+    import xml.etree.ElementTree as ET
+    global book, roles, labels, pres, cubes, not_all
+    book = XlsxBook(xls)
+    XL, LB, DT = '{http://www.w3.org/1999/xlink}', '{http://www.xbrl.org/2003/linkbase}', '{http://xbrl.org/2005/xbrldt}'
+    rep = os.path.join(xlsx, 'reports', 'in-cost-aud')
+    code_of = {}
+    roles = {}
+    for rt in ET.parse(os.path.join(rep, 'in-cost-aud-role-2018-04-01.xsd')).getroot().iter(LB + 'roleType'):
+        m = re.match(r'\[(\w+)\]\s*(.*)', (rt.findtext(LB + 'definition') or '').strip())
+        if m:
+            code_of[rt.get('roleURI')] = m.group(1)
+            roles[m.group(1)] = {'title': m.group(2).strip(), 'elr': rt.get('roleURI').split('/')[-1]}
+    lab = {}
+    for ll in ET.parse(os.path.join(xlsx, 'elts', 'in-cost', 'in-cost-2018-04-01-lab-en.xml')).getroot().iter(LB + 'labelLink'):
+        res = {l.get(XL + 'label'): (l.get(XL + 'role').split('/')[-1], (l.text or '').strip()) for l in ll.findall(LB + 'label')}
+        loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in ll.findall(LB + 'loc')}
+        for a in ll.findall(LB + 'labelArc'):
+            role, text = res[a.get(XL + 'to')]
+            lab.setdefault(loc[a.get(XL + 'from')], {})[role] = text
+    labels = {el: v.get('label') for el, v in lab.items() if v.get('label')}
+
+    def trees(link, arc_tag):
+        """Per role: roots (elements no arc points to) with children in arc order."""
+        out = {}
+        root = ET.parse(os.path.join(rep, f'in-cost-aud-2018-04-01-{link}.xml')).getroot()
+        for el in root.iter(LB + arc_tag.replace('Arc', 'Link')):
+            code = code_of.get(el.get(XL + 'role'))
+            if not code:
+                continue
+            loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in el.findall(LB + 'loc')}
+            kids, targets, order = {}, set(), []
+            for a in sorted(el.findall(LB + arc_tag), key=lambda a: float(a.get('order') or 0)):
+                arc = a.get(XL + 'arcrole').split('/')[-1]
+                if arc == 'dimension-default':
+                    continue
+                f, t = loc[a.get(XL + 'from')], loc[a.get(XL + 'to')]
+                kids.setdefault(f, []).append((t, arc, a.get(DT + 'usable'), (a.get('preferredLabel') or '').split('/')[-1]))
+                targets.add(t)
+                for x in (f, t):
+                    if x not in order:
+                        order.append(x)
+            out.setdefault(code, []).append((kids, [k for k in order if k not in targets]))
+        return out
+    pres = {}
+    for code, parts in trees('pre', 'presentationArc').items():
+        lst = pres.setdefault(code, [])
+        for kids, tops in parts:
+            def walk(name, depth, pl, seen=()):
+                lst.append([name, depth, lab.get(name, {}).get(pl or 'label') or labels.get(name, name)])
+                for t, _, _, p in kids.get(name, []):
+                    if t not in seen:
+                        walk(t, depth + 1, p, seen + (name,))
+            for t in tops:
+                walk(t, 1, None)
+    cubes, not_all = {}, {}
+    for code, parts in trees('def', 'definitionArc').items():
+        for kids, tops in parts:
+            def build(name, arc, usable, seen=()):
+                return {'name': name, 'arc': arc, 'usable': usable,
+                        'children': [build(t, ar, u, seen + (name,)) for t, ar, u, _ in kids.get(name, []) if t not in seen]}
+            nodes = [build(k, None, None) for k in tops]
+            cubes.setdefault(code, []).extend(flush_role(code, nodes))
+            flush_not_all([n for n in nodes if any(c['arc'] == 'hypercube-dimension' for c in n['children'])])
+
+
 if PACK == 'indas2017':
     read_indas()
+elif PACK == 'cost2019':
+    read_cost()
 else:
     read_ci()
 cubes = {k: v for k, v in cubes.items() if v}
@@ -338,17 +410,26 @@ if update:
                 cube['items'].insert(cube['items'].index(before) + 1, el)
 
 # ---- business rules
-spec = book.sheet_by_name('Specific rules for elements')
+spec = book.sheet_by_name(next(n for n in book.sheet_names() if n.lower().startswith('specific rules')))
 mandatory, nonneg = {}, set()
 COND = re.compile(r"""mandatory[^.]*?\bif\s+(?:["“'‘]?yes["”'’]?\s+is\s+selected\s+(?:in\s+)?(?:field\s+|element\s+)?["“'‘]([^"”'’]+)["”'’]|["“'‘]?([A-Z][A-Za-z]+)["”'’]?\s+is\s+(?:selected\s+as\s+)?["“'‘]?yes)""", re.I)
 standalone_only, standalone_roles, consolidated_mandatory = [], [], {}
 conditional_raw = []          # (role, element, gateway text) for "mandatory if Yes is selected in …"
 code = None
-MAND = re.compile(r'^(this|it) (is|shall be) (a )?mandatory (field|element|item)|^this (item|field|element) (is|will be) mandatory|^this is a mandatory field|^mandatory line item', re.I)
+MAND = re.compile(r'^(this|it) (is|shall be) (a )?mandatory (field|element|item)|^this (item|field|element) (is|will be) mandatory|^this is a mandatory field|^mandatory line item'
+                  r'|^mandatory\.?$|^mandatory\.\s|^this is mandatory field|^mandatory in case of all transactions', re.I)
 
 
 def spec_rows():
     """(name, rule) per row of "Specific rules for elements"; a role starts with a name like "[100100] Balance sheet"."""
+    if PACK == 'cost2019':                  # "ELR | [100100] …" rows, then "prefix | label | element | rule"
+        for i in range(spec.nrows):
+            r = spec.row_values(i) + ['', '', '', '']
+            if str(r[0]).strip() == 'ELR':
+                yield str(r[1]), ''
+            elif str(r[0]).startswith('in-cost') and r[2]:
+                yield r[2], r[3]
+        return
     if PACK == 'indas2017':                 # linkbase layout: Definition rows name the role, rule in "Business Rule"
         col = None
         for i in range(spec.nrows):
@@ -379,7 +460,7 @@ for name, rule in spec_rows():
     if not rule or not code:
         continue
     # V1.3 (Oct 2019): "Mandatory if DateOfStartOfReportingPeriod is more than 01/04/2018" — always true for filings now.
-    rule = re.sub(r'^Mandatory if\s*["“]?DateOfStartOfReportingPeriod["”]?\s*is more than 01/04/2018\.?', 'This is a mandatory field.', rule, flags=re.I)
+    rule = re.sub(r'^Mandatory if\s*["“]?DateOfStartOfReportingPeriod["”]?\s*is more than \d\d/\d\d/(2014|2018)\.?', 'This is a mandatory field.', rule, flags=re.I)
     first = re.split(r'(?<=[.])\s', rule)[0]
     # Scoped to one kind of instance document: kept apart so each document applies its own.
     if re.search(r'mandatory[^.]*in case of consolidated', first, re.I):
@@ -390,7 +471,7 @@ for name, rule in spec_rows():
     # Statutra writes the standalone document for the current year: those conditions always hold.
     first = re.sub(r'\s*(only\s+)?(in case|for)\s+(of\s+)?(the\s+)?(current financial year|stand ?alone (instance document|intance document)?)(\s+only)?(\s+and\s+stand ?alone instance document( only)?)?', '', first, flags=re.I)
     first = re.sub(r'\s*(This is a mandatory field|This item is mandatory)\s+in case of current financial year', r'\1', first, flags=re.I)
-    if (MAND.search(first) or re.match(r'^this is mandatory\b', first, re.I)) and not re.search(r'\b(if|in case|only)\b', first, re.I):
+    if (MAND.search(first) or re.match(r'^this is mandatory\b', first, re.I)) and (not re.search(r'\b(if|in case|only)\b', first, re.I) or re.match(r'^mandatory in case of all transactions', first, re.I)):
         mandatory.setdefault(code, []).append(name)
     # "Mandatory if "yes" is selected in "Whether …"" / "Mandatory if 'WhetherX' is selected as Yes" / "… table if …"
     g = COND.search(rule)
@@ -416,8 +497,25 @@ def element_names(text):
 
 
 # Two copies of this sheet exist; 'Mandatory Line Items' has the tables' exact names (and V1.3's change), 'Mandatory line-items' doesn't.
-s = book.sheet_by_name('Mandatory Line Items' if 'Mandatory Line Items' in book.sheet_names() else 'Mandatory line-items')
-for i in range(3, s.nrows):
+if PACK == 'cost2019':
+    # "ELR | Table (by its label) | items", items continuing on the rows below; a table can be listed under several ELRs.
+    by_label = {re.sub(r'\s+', ' ', v).strip().lower(): k for k, v in labels.items() if k.endswith('Table')}
+    s = book.sheet_by_name(next(n for n in book.sheet_names() if n.lower().startswith('mandatory line')))
+    tname = None
+    for i in range(2, s.nrows):
+        _, table, text = (s.row_values(i) + ['', '', ''])[:3]
+        if str(table).strip() and str(table).strip() != 'Table name':
+            tname = by_label.get(re.sub(r'\s+', ' ', str(table)).strip().lower()) or by_label.get(re.sub(r'\s+', ' ', str(table)).strip().lower() + ' [table]')
+            if not tname:   # an [abstract] named in place of its table: the table of that ELR
+                elr = re.match(r'\[(\w+)\]', str(_).strip())
+                tname = next((c['table'] for c in cubes.get(elr.group(1), []) if c['axes']), None) if elr else None
+            if not tname:
+                print('mandatory line items: table not found:', table, file=sys.stderr)
+        if tname and str(text).strip():
+            cur = table_items.setdefault(tname, {'items': []})
+            cur['items'] = list(dict.fromkeys(cur['items'] + element_names(str(text))))
+s = book.sheet_by_name('Mandatory Line Items' if 'Mandatory Line Items' in book.sheet_names() else 'Mandatory line-items') if PACK != 'cost2019' else None
+for i in range(3, s.nrows if s else 0):
     _, table, text = (s.row_values(i) + ['', '', ''])[:3]
     table, text = str(table), str(text)
     t = re.search(r'([A-Z][A-Za-z0-9]+?)(Table)?\b', table.replace("'", ' '))
@@ -481,7 +579,8 @@ if update and (not rules_version or float(rules_version.group(1)) < 1.3):
 def sheet(name):
     """A sheet by name, ignoring case, spaces, hyphens and a trailing s (the packs spell them differently)."""
     key = lambda n: re.sub(r'[^a-z]', '', n.lower()).rstrip('s')
-    return book.sheet_by_name(next(n for n in book.sheet_names() if key(n) == key(name)))
+    hit = next((n for n in book.sheet_names() if key(n) == key(name)), None)
+    return book.sheet_by_name(hit) if hit else None
 
 
 def table_rows(name):
@@ -492,7 +591,27 @@ def table_rows(name):
     return [[str(c).strip() for c in sh.row_values(i)[col:]] for i in range(hdr + 1, sh.nrows)]
 
 
-exempt_parent = [r[:3] for r in table_rows('Exempt parent member-Dimension') if r[0] and r[1] and r[2]]
+cost_generic = {}
+if PACK == 'cost2019':
+    # "# | table | axis | parent member" (the sheet's own headings are shifted); no child / calculation exemptions,
+    # no country list in the Costing Taxonomy's rules.
+    _ep = sheet('Exempt parent member Dimension')
+    exempt_parent = [[str(c).strip() for c in _ep.row_values(i)[1:4]] for i in range(_ep.nrows) if str(_ep.row_values(i)[0]).strip().isdigit()]
+    # Generic rules 12-14: ELRs by sector (manufactured product / service) and ELRs for the current year only.
+    _g = book.sheet_by_name(next(n for n in book.sheet_names() if n.lower().startswith('generic')))
+    for i in range(_g.nrows):
+        no, text = (list(_g.row_values(i)) + ['', ''])[:2]
+        text = str(text)
+        codes = re.findall(r'\[(\w+)\]', text)
+        if re.search(r"value of SelectSectorForClassifyingManufacturedProductOrService is 'Manufactured Product'", text):
+            cost_generic['offForManufactured'] = codes
+        elif re.search(r"value of SelectSectorForClassifyingManufacturedProductOrService is 'Service'", text):
+            cost_generic['offForService'] = codes
+        elif re.search(r'mandatory only for current year', text, re.I):
+            cost_generic['cyOnlyRoles'] = codes
+    exempt_child, calc_exempt, countries = [], [], []
+    table_rows = lambda name: []
+exempt_parent = exempt_parent if PACK == 'cost2019' else [r[:3] for r in table_rows('Exempt parent member-Dimension') if r[0] and r[1] and r[2]]
 exempt_child = []
 last = ['', '', '']
 for r in table_rows('Exempt Child member-Dimension'):
@@ -501,13 +620,14 @@ for r in table_rows('Exempt Child member-Dimension'):
     if c:
         exempt_child.append([t, a, p, c])
     last = [t, a, p]
-_ce = sheet('Parent child exempt-calculation')
-_ce_rows = [[str(c).strip() for c in _ce.row_values(i)] for i in range(_ce.nrows)]
-_ce_hdr = next(i for i, r in enumerate(_ce_rows) if any("Abstract" in c for c in r))
-_ce_col = next(j for j, c in enumerate(_ce_rows[_ce_hdr]) if 'Abstract' in c)
-calc_exempt = [r[_ce_col] for r in _ce_rows[_ce_hdr + 1:] if len(r) > _ce_col and r[_ce_col]]
-_cc = sheet('Country Code')
-countries = sorted({str(c).strip() for i in range(1, _cc.nrows) for c in (_cc.row_values(i)[0], _cc.row_values(i)[2] if _cc.ncols > 2 else '') if str(c).strip() and str(c).strip() != 'Country Name'})
+if PACK != 'cost2019':
+    _ce = sheet('Parent child exempt-calculation')
+    _ce_rows = [[str(c).strip() for c in _ce.row_values(i)] for i in range(_ce.nrows)]
+    _ce_hdr = next(i for i, r in enumerate(_ce_rows) if any("Abstract" in c for c in r))
+    _ce_col = next(j for j, c in enumerate(_ce_rows[_ce_hdr]) if 'Abstract' in c)
+    calc_exempt = [r[_ce_col] for r in _ce_rows[_ce_hdr + 1:] if len(r) > _ce_col and r[_ce_col]]
+    _cc = sheet('Country Code')
+    countries = sorted({str(c).strip() for i in range(1, _cc.nrows) for c in (_cc.row_values(i)[0], _cc.row_values(i)[2] if _cc.ncols > 2 else '') if str(c).strip() and str(c).strip() != 'Country Name'})
 
 # The gateway question of each conditional rule: an element name, or a standard label ("Whether there are any …").
 _by_label = {re.sub(r'\s*\[.*?\]\s*$', '', v).strip().lower().rstrip('?'): k for k, v in labels.items()}
@@ -525,7 +645,7 @@ for _c, _r in roles.items():
     _by_title.setdefault(_norm(_r['title']), _c)
 not_in_consolidated, not_in_standalone, consolidated_general = [], [], []
 _gen = sheet('Generic rules')
-for _i in range(_gen.nrows):
+for _i in range(_gen.nrows if _gen else 0):
     _t = ' '.join(str(c) for c in _gen.row_values(_i) if str(c).strip())
     _lines = [l.strip() for l in _t.split('\n') if l.strip()]
     if re.search(r'extended links? shall not be applicable in case of consolidated instance', _t, re.I):
@@ -540,15 +660,15 @@ scoped = {'standaloneOnly': sorted(set(standalone_only)), 'standaloneRoles': sta
           'consolidatedMandatory': consolidated_mandatory, 'notInConsolidated': list(dict.fromkeys(not_in_consolidated)),
           'notInStandalone': list(dict.fromkeys(not_in_standalone)), 'consolidatedGeneral': consolidated_general}
 rules = {'mandatory': mandatory, 'nonNegative': sorted(nonneg), 'tableItems': table_items, 'exemptParent': exempt_parent,
-         'exemptChild': exempt_child, 'calcExempt': calc_exempt, 'countries': countries, 'conditional': conditional, **scoped}
+         'exemptChild': exempt_child, 'calcExempt': calc_exempt, 'countries': countries, 'conditional': conditional, **scoped, **cost_generic}
 
 with open(out, 'w') as f:
-    f.write(('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s Ind AS taxonomy V1.2 (2017-03-31) and business rules V1.2. Do not edit. */\n/* eslint-disable */\n') if PACK == 'indas2017' else '/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook' + (' with the v1.3 additions' if update else '') + ' and business rules' + (f' {rules_version.group(0)}' if rules_version else '') + (' + published V1.3 rule changes' if update and (not rules_version or float(rules_version.group(1)) < 1.3) else '') + '. Do not edit. */\n/* eslint-disable */\n')
+    f.write(('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s Costing Taxonomy 2019 V1.1 and business rules V1.1. Do not edit. */\n/* eslint-disable */\n') if PACK == 'cost2019' else ('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s Ind AS taxonomy V1.2 (2017-03-31) and business rules V1.2. Do not edit. */\n/* eslint-disable */\n') if PACK == 'indas2017' else '/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook' + (' with the v1.3 additions' if update else '') + ' and business rules' + (f' {rules_version.group(0)}' if rules_version else '') + (' + published V1.3 rule changes' if update and (not rules_version or float(rules_version.group(1)) < 1.3) else '') + '. Do not edit. */\n/* eslint-disable */\n')
     for name, val, t in (('ROLES', roles, 'Record<string, { title: string; elr: string }>'), ('LABELS', labels, 'Record<string, string>'),
                          ('PRES', pres, 'Record<string, [string, number, string][]>'),
                          ('CUBES', cubes, 'Record<string, { table: string; axes: { axis: string; domain: string | null; parent: Record<string, string | null> }[]; items: string[]; notAll: Record<string, string[]> }[]>'),
                          ('NOT_ALL', not_all, 'Record<string, Record<string, string[]>>'),
-                         ('RULES', rules, '{ mandatory: Record<string, string[]>; nonNegative: string[]; tableItems: Record<string, { all?: boolean; except?: string[]; items?: string[] }>; exemptParent: string[][]; exemptChild: string[][]; calcExempt: string[]; countries: string[]; conditional?: Record<string, string[][]>; standaloneOnly?: string[]; standaloneRoles?: string[]; consolidatedMandatory?: Record<string, string[]>; notInConsolidated?: string[]; notInStandalone?: string[]; consolidatedGeneral?: string[] }')):
+                         ('RULES', rules, '{ mandatory: Record<string, string[]>; nonNegative: string[]; tableItems: Record<string, { all?: boolean; except?: string[]; items?: string[] }>; exemptParent: string[][]; exemptChild: string[][]; calcExempt: string[]; countries: string[]; conditional?: Record<string, string[][]>; standaloneOnly?: string[]; standaloneRoles?: string[]; consolidatedMandatory?: Record<string, string[]>; notInConsolidated?: string[]; notInStandalone?: string[]; consolidatedGeneral?: string[]; cyOnlyRoles?: string[]; offForManufactured?: string[]; offForService?: string[] }')):
         f.write(f'export const {name}: {t} = {json.dumps(val, separators=(",", ":"), ensure_ascii=False)};\n')
 print(f'{len(roles)} roles, {len(labels)} labels, {sum(len(v) for v in cubes.values())} tables, {len(not_all)} notAll, '
       f'{sum(len(v) for v in mandatory.values())} mandatory, {sum(len(v) for v in conditional.values())} conditional (of {len(conditional_raw)}), {len(nonneg)} non-negative, {len(table_items)} table rules'

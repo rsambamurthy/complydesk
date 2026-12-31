@@ -26,8 +26,34 @@ Companies (Cost Records and Audit) Rules, 2014, under section 148.
 The cost records / cost audit questions ([200700] C&I, [401200] Ind AS) and the CETA headings default from the flags
 and `cost.products` (`noteDefaults.ts`, `cost`).
 
-## XBRL instance for CRA-4
-To come: MCA's Costing Taxonomy 2019 V1.1 and its business rules V1.1 as a third taxonomy pack (`xbrl/pack.ts`),
-generated the same way as C&I and Ind AS once the files are in hand.
+## XBRL instance for CRA-4 (Costing Taxonomy 2019 V1.1)
+- Sources (data only): MCA's "Costing Taxonomy 2019 Version 1.1" zip (sha256 `a688beb7…53c3`; inner package
+  `Costing Taxonomy 2019.zip`, entry point `in-cost-aud-2018-04-01.xsd`, ICMAI / IRIS, 29 Nov 2019; with the workbook
+  `CostingTaxonomy2019_Cost Audit.xlsx`), "Business rule based on Costing taxonomy 2019 V1.1" (sha256 `868791b3…bb60`,
+  `Final_BusinessRules_based_on_CostingTaxonomy2019_V1.1.xlsx`, 2 Dec 2019) and the Filing Manual for Costing Taxonomy
+  2019 (v3.0, 25 Oct 2019) for the schemaRef `http://www.mca.gov.in/XBRL/2018/04/01/Taxonomy/CAR/in-cost-aud-2018-04-01.xsd`.
+- Generate (third taxonomy pack `cost2019`, `xbrl/pack.ts`):
+  `python3 -I server/scripts/xbrl-taxonomy.py --pack cost2019 <inner package dir> server/src/xbrl/cost2019.generated.ts`
+  `python3 -I server/scripts/xbrl-notes-taxonomy.py --pack cost2019 <inner package dir> <business rules.xlsx> server/src/xbrl/cost2019.notes.generated.ts`
+  The notes generator reads roles, labels, presentation and tables straight from the package's linkbases
+  (`read_cost`) and the rules sheets: specific rules, mandatory line items (tables named by label), parent-member
+  exemptions, and generic rules 12–14 (`offForManufactured`, `offForService`, `cyOnlyRoles`). 23 sections, 452
+  elements, 19 tables, 112 mandatory items.
+- Every section is a note (`notes.ts` `OVERRIDES_COST`): the cost auditor's report [100100] and the cost auditor
+  [100300] are one row per cost auditor (row 1 = the lead cost auditor); products / services are numbered rows of one
+  typed axis, the same numbers in every product section; sections for services are left out when every product is a
+  manufactured product, and the other way round (generic rules 12, 13); [100100]–[100310], [100410], [100420] are for
+  the current year only (rule 14). Related party transactions are required when the company has them.
+- Records (`xbrl/costDefaults.ts`): company, the year and the previous year, rounding, Ind AS, number of cost
+  auditors, the board meeting that approved the annexure, whether the report is qualified; the cost auditor from the
+  client profile with the CRA-2 SRN, report date and place from the CRA-4 form pack.
+- Writer (`instance.ts`): typed domains in `in-cost-par`; string and text-block facts carry `xml:lang="en"` (filing
+  manual rule 28; not on the taxonomy's restricted types, which don't allow it).
+- Same pipeline as AOC-4 XBRL: `services/xbrl.ts` picks the pack from the filing (`CRA4` → `cost2019`), the same
+  routes (`/xbrl`, `/xbrl.xml`, `/xbrl/notes*`), values in `obligations.xbrl_notes`, the form pack's XBRL panel and
+  notes editor, and the AI reader (cost audit report wording).
+- Checks: `server/tests/xbrlCost.test.ts`; the smoke writes `/tmp/smoke-cra4.xml`, which passes
+  `xbrl-schema-check.py <inner package dir> <xml> <a folder with the XBRL standard schemas>` (the Costing package
+  doesn't carry them; the Ind AS validator copy does). MCA's validation tool for costing (V3.2) not run yet.
 
 Smoke `server/scripts/smoke-cost.ts`; engine test in `server/tests/engine.test.ts`.

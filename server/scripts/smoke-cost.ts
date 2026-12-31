@@ -37,5 +37,23 @@ const withCost = notes.notes.find((n: any) => n.key === '400200' || n.key === '3
 ok(withCost, 'AOC-4 XBRL notes listed');
 const xml = await (await fetch(`${BASE}/obligations/${xb.id}/xbrl.xml`, { headers: { cookie, 'X-Requested-With': 'fetch' } })).text();
 ok(/WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014[^>]*>true</.test(xml) && xml.includes('Software services'), 'AOC-4 XBRL: cost records and cost audit answered Yes, with the products');
+
+// CRA-4: the XBRL instance of the cost audit report (Costing Taxonomy 2019).
+await call(`/obligations/${cra4.id}/form`, { method: 'PUT', body: { values: { 'cost.pan': 'AAAFI1234K', 'cost.address': 'Chennai 600017', 'cost.email': 'ravi@iyer.example', craSrnCra2: 'AB1234567', craReportDate: `${cra4.fy + 1}-08-01`, craReceivedOn: `${cra4.fy + 1}-08-05`, craBoardApproval: `${cra4.fy + 1}-08-10`, craQualified: 'No', craRounding: 'Lakhs', craPlace: 'Chennai' } } });
+const r4 = await call(`/obligations/${cra4.id}/xbrl`);
+ok(/Costing Taxonomy 2019/.test(r4.taxonomy) && r4.coverage.some((c: any) => c.key === '100320' && c.status !== 'done'), `CRA-4 instance: Costing Taxonomy 2019, products still to fill (${r4.fixes} to fix)`);
+const n4 = await call(`/obligations/${cra4.id}/xbrl/notes`);
+ok(n4.notes.length === 23 && n4.notes.find((n: any) => n.key === '100300').facts > 0, 'CRA-4: all 23 sections; the cost auditor filled from the records');
+const fd = new FormData(); fd.append('file', new Blob([Buffer.from('%PDF-1.4 cost audit report')], { type: 'application/pdf' }), 'CRA-3 report.pdf');
+const rd = await (await fetch(`${BASE}/obligations/${cra4.id}/xbrl/notes/read`, { method: 'POST', body: fd, headers: { cookie, 'X-Requested-With': 'fetch' } })).json();
+ok(rd.proposed?.length || rd.notes?.length || rd.keys, 'AI read of the cost audit report proposed values');
+const applied = await call(`/obligations/${cra4.id}/xbrl/notes/apply`, { body: { keys: rd.keys } });
+ok(applied.applied > 0, `${applied.applied} values applied`);
+const r4b = await call(`/obligations/${cra4.id}/xbrl`);
+ok(r4b.coverage.find((c: any) => c.key === '100341')?.status !== undefined && !r4b.coverage.some((c: any) => c.key === '100330'), 'a service company: service sections expected, manufactured-product sections left out');
+const x4 = await (await fetch(`${BASE}/obligations/${cra4.id}/xbrl.xml`, { headers: { cookie, 'X-Requested-With': 'fetch' } })).text();
+ok(x4.includes('Taxonomy/CAR/in-cost-aud-2018-04-01.xsd') && x4.includes('Iyer &amp; Associates') && x4.includes('Software services'), 'CRA-4 XML: schema, cost auditor, the service');
+(await import('node:fs')).writeFileSync(process.env.CRA4_OUT ?? '/tmp/smoke-cra4.xml', x4);
+await call(`/obligations/${xb.id}/xbrl?doc=consolidated`, { expect: 400 });
 await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...d.client } });
 console.log('\nCost audit smoke passed');

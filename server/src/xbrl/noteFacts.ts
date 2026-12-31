@@ -26,7 +26,8 @@ export interface NoteStatus { key: string; title: string; status: Status; facts:
 export function noteCtx(values: Record<string, string>, base: Fact[], d: { firstYear: boolean; opc: boolean; small: boolean }): NoteCtx {
   const fig = (el: string) => { const f = base.find((x) => x.concept === el && x.period === 'CY' && !x.dims?.length); return typeof f?.value === 'number' ? f.value : null; };
   const answer = (el: string) => values[`${el}@CY`] ?? (base.find((x) => x.concept === el && x.period === 'CY' && !x.dims?.length)?.value?.toString() ?? null);
-  return { fig, answer, ...d };
+  const answers = (el: string) => Object.entries(values).filter(([k, v]) => v !== '' && (k.startsWith(`${el}@CY|`) || k === `${el}@CY`)).map(([, v]) => v);
+  return { fig, answer, answers, ...d };
 }
 
 function coerce(el: string, raw: string): Fact['value'] | null {

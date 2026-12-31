@@ -39,6 +39,7 @@ const NON_NEGATIVE = ['LongTermBorrowings', 'ShortTermBorrowings', 'TradePayable
 const SECTIONS: Record<PackId, { general: string; signatories: string; auditor: string }> = {
   ci2016: { general: '[400100] General information', signatories: '[400300] Signatories', auditor: '[400200] Auditor' },
   indas2017: { general: '[700300] Disclosure of general information about company', signatories: '[700500] Signatories of financial statements', auditor: '[700400] Auditors report' },
+  cost2019: { general: '[100200] General information', signatories: '', auditor: '[100300] Cost auditor' },
 };
 
 export type Pair = { cy: number | null; py: number | null };
@@ -75,6 +76,12 @@ export function nameParts(full: string) {
 }
 
 export function buildAoc4Xbrl(d: XbrlData) {
+  // CRA-4 (Costing Taxonomy): no statements or record sections of its own — every part is a note, the records'
+  // part defaulted into the note values (xbrl/costDefaults.ts).
+  if (pack().id === 'cost2019') {
+    const n = buildNoteFacts({ values: d.notes, base: [], firstYear: d.firstYear, secondYear: d.secondYear, opc: d.size.opc, small: d.size.small });
+    return { facts: n.facts, base: [] as Fact[], issues: n.issues, statuses: n.statuses };
+  }
   const facts: Fact[] = [];
   const issues: Issue[] = [];
   const years: Year[] = d.firstYear ? ['cy'] : ['cy', 'py'];
@@ -242,7 +249,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
 function coverageOf(statuses: NoteStatus[], issues: Issue[]): Coverage[] {
   const fixesIn = (section: string) => issues.filter((i) => i.level === 'fix' && i.section === section).length;
   const sec = SECTIONS[pack().id];
-  const head: Coverage[] = [
+  const head: Coverage[] = pack().id === 'cost2019' ? [] : [
     { section: sec.general, status: fixesIn(sec.general) ? 'partial' : 'done', note: 'Company, document and reporting period details' },
     ...(pack().id === 'ci2016' ? [{ section: '[100100] Balance sheet · [100200] Statement of profit and loss', status: fixesIn('[100100] Balance sheet') + fixesIn('[100200] Statement of profit and loss') ? 'partial' : 'done', note: 'From the financial statements read on this filing' } as Coverage] : []),
     isConsolidated()

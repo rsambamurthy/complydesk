@@ -19,6 +19,8 @@ export type Status = 'required' | 'optional' | 'na';
 export interface NoteCtx {
   fig: (el: string) => number | null;
   answer: (el: string) => string | null;
+  /** Every value given for an element, on any row (e.g. the sector of each product in a cost audit report). */
+  answers?: (el: string) => string[];
   opc: boolean; small: boolean; firstYear: boolean;
 }
 
@@ -98,7 +100,9 @@ function nextNonHeadingUnder(items: Item[], i: number) {
 const cubesForRole = (role: string) => Object.entries(pack().CUBES).filter(([k]) => k.slice(0, 5) === role.slice(0, 5) && (k === role || !pack().ROLES[k])).flatMap(([, v]) => v);
 
 function tablePart(role: string, table: string, opts: { cyOnly?: boolean; mandatory?: Set<string>; opening?: boolean; key?: string; title?: string; layerAxis?: string; axisMembers?: Record<string, string[]>; sequence?: string[] } = {}): TablePart {
-  const c = cube(table)!;
+  // The table as this role draws it: the same table can carry different line items in different roles (CRA-4's
+  // products table in [100320], [100330], [100340] …).
+  const c = cubesForRole(role).find((x) => x.table === table && x.axes.length) ?? cube(table)!;
   const axes: RowAxis[] = [];
   let layers: TablePart['layers'];
   for (const a of c.axes) {
@@ -121,7 +125,7 @@ function tablePart(role: string, table: string, opts: { cyOnly?: boolean; mandat
   const items = c.items.filter((el) => { const k = concept(el); return k && !k.abstract; })
     .map((el) => ({ ...item(el, role, { cyOnly: opts.cyOnly, opening: opts.opening, mandatory: opts.mandatory }), label: label(el) }));
   const uniq = items.filter((it, i) => items.findIndex((x) => x.el === it.el) === i);
-  return { kind: 'table', key: opts.key ?? table, title: opts.title ?? label(table).replace(/^Disclosure of /i, '').replace(/^Details of /i, '').replace(/^./, (s) => s.toUpperCase()), role, table, axes, layers, items: uniq, required: requiredItems(table) };
+  return { kind: 'table', key: opts.key ?? table, title: opts.title ?? label(table).replace(/^Disclosure of /i, '').replace(/^Details of /i, '').replace(/^./, (s) => s.toUpperCase()), role, table, axes, layers, items: uniq, required: requiredItems(table, c.items) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -236,9 +240,10 @@ const range = (stem: string, n: number) => Array.from({ length: n }, (_, i) => `
 const ROLE_FILTER: Record<PackId, (r: string) => boolean> = {
   ci2016: (r) => /^(1003|1004|2|3|4)/.test(r) && r !== '990000' && r !== '100100' && r !== '100200',
   indas2017: (r) => /^\d{6}$/.test(r),
+  cost2019: (r) => /^1\d{5}[a-z]?$/.test(r),          // 900000 / 910000 are the typed and axis defaults
 };
 /** General information roles: in a consolidated document only MCA's short list of elements is reported. */
-const GENERAL: Record<PackId, string> = { ci2016: '400100', indas2017: '700300' };
+const GENERAL: Record<PackId, string> = { ci2016: '400100', indas2017: '700300', cost2019: '100200' };
 function forNature(n: Note | null): Note | null {
   if (!n || !isConsolidated() || n.role !== GENERAL[pack().id]) return n;
   const keep = new Set(scopedRules().consolidatedGeneral ?? []);
@@ -255,7 +260,28 @@ const OVERRIDES_INDAS: Record<string, (n: Note) => Note | null> = {
   '610200': (n) => ({ ...n, title: 'Corporate information and statement of Ind AS compliance' }),
   '700100': (n) => ({ ...n, title: 'Key managerial personnel and directors' }),
 };
-const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci2016: OVERRIDES_CI, indas2017: OVERRIDES_INDAS };
+/** CRA-4: the sections by the products' sector (generic business rules 12 / 13), the report's own required parts. */
+const SECTOR = 'SelectSectorForClassifyingManufacturedProductOrService';
+const sectors = (c: NoteCtx) => new Set((c.answers?.(SECTOR) ?? []).map((x) => x.toLowerCase()));
+const costSector = (kind: 'manufactured product' | 'service') => (n: Note): Note => ({
+  ...n,
+  status: (c) => { const s = sectors(c); return !s.size ? 'optional' : s.has(kind) ? 'required' : 'na'; },
+  why: kind === 'service' ? 'For services; left out when every product is a manufactured product (generic rule 12).' : 'For manufactured products; left out when every product is a service (generic rule 13).',
+});
+const offFor = (key: 'offForManufactured' | 'offForService') => (pack().RULES as { offForManufactured?: string[]; offForService?: string[] })[key] ?? [];
+const OVERRIDES_COST: Record<string, (n: Note) => Note | null> = new Proxy({} as Record<string, (n: Note) => Note | null>, {
+  get: (_t, code: string) => {
+    if (code === '100100') return (n: Note) => ({ ...n, title: 'Cost auditor’s report', status: () => 'required', why: 'The cost auditor’s report on each matter, observations and suggestions — one row per cost auditor (row 1 = the cost auditor in [100300]).' });
+    if (code === '100200') return (n: Note) => ({ ...n, status: () => 'required', prefilled: 'Company details, the years and the board meeting come from the records and this filing.' });
+    if (code === '100300') return (n: Note) => ({ ...n, title: 'Cost auditor', status: () => 'required', prefilled: 'The cost auditor comes from the client’s profile (CRA-2 / CRA-4 form pack).', needs: [{ table: 'DetailsOfCostAuditorTable', label: 'the cost auditor' }] });
+    if (code === '100320') return (n: Note) => ({ ...n, status: () => 'required', why: 'Every product or service, with its sector, CTA / service code and revenue; mark those covered by cost audit.', needs: [{ table: 'ManufacturedProductOrServiceTable', label: 'at least one product or service covered by cost audit' }] });
+    if (code === '100410') return (n: Note) => ({ ...n, status: (c: NoteCtx) => (/^(yes|true)$/i.test(c.answer('WhetherCompanyHasRelatedPartyTransactionsForSaleOrPurchaseOfGoodsOrServices') ?? '') ? 'required' : 'optional'), why: 'Required when the company has related party transactions for sale or purchase of goods or services.' });
+    if (offFor('offForManufactured').includes(code)) return costSector('service');
+    if (offFor('offForService').includes(code)) return costSector('manufactured product');
+    return undefined;
+  },
+});
+const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci2016: OVERRIDES_CI, indas2017: OVERRIDES_INDAS, cost2019: OVERRIDES_COST };
 
 /** All notes of the pack in use, in taxonomy order. */
 export const notes = perPack((p) => Object.keys(p.ROLES)

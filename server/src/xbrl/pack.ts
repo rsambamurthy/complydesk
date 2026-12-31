@@ -3,6 +3,7 @@
  *
  *   ci2016     C&I taxonomy 2016 — companies following Accounting Standards (Schedule III Division I)
  *   indas2017  Ind AS taxonomy V1.2 (2017-03-31) — companies following Ind AS (Schedule III Division II)
+ *   cost2019   Costing Taxonomy 2019 V1.1 — the cost audit report filed with CRA-4
  *
  * The XBRL modules (taxonomy.ts, notes.ts, noteFacts.ts, instance.ts) read the pack in use through `pack()`; a filing's
  * work runs inside `withPack(id, fn)` (AsyncLocalStorage, so concurrent requests never see each other's pack). Outside
@@ -17,8 +18,10 @@ import * as CI from './ci2016.generated.js';
 import * as CIN from './ci2016.notes.generated.js';
 import * as IA from './indas2017.generated.js';
 import * as IAN from './indas2017.notes.generated.js';
+import * as CO from './cost2019.generated.js';
+import * as CON from './cost2019.notes.generated.js';
 
-export type PackId = 'ci2016' | 'indas2017';
+export type PackId = 'ci2016' | 'indas2017' | 'cost2019';
 export interface Pack {
   id: PackId;
   title: string;
@@ -28,6 +31,8 @@ export interface Pack {
   ROLES: typeof CIN.ROLES; LABELS: typeof CIN.LABELS; PRES: typeof CIN.PRES; CUBES: typeof CIN.CUBES; NOT_ALL: typeof CIN.NOT_ALL; RULES: typeof CIN.RULES;
   /** Roles reported for the current year only (no previous-year figures). */
   cyOnly: string[];
+  /** The MCA form the instance is attached to. */
+  form: string;
 }
 
 export const PACKS: Record<PackId, Pack> = {
@@ -37,6 +42,7 @@ export const PACKS: Record<PackId, Pack> = {
     ns: { 'in-gaap': 'http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap', 'in-ca': 'http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca' },
     ...CI, ...CIN,
     cyOnly: ['400200', '202400', '202500', '400100', '202800', '300700', '400300', '400400', '202300', '400500', '301000', '202600'],
+    form: 'AOC-4 XBRL',
   },
   indas2017: {
     id: 'indas2017', title: 'Ind AS taxonomy 2017 (V1.2)',
@@ -46,6 +52,18 @@ export const PACKS: Record<PackId, Pack> = {
     ...IA, ...IAN,
     // General information, auditors, signatories, directors' report, KMP, CSR and the secretarial audit: current year only.
     cyOnly: ['700100', '700200', '700300', '700400', '700500', '700600', '700700', '613400'],
+    form: 'AOC-4 XBRL',
+  },
+  // CRA-4 (cost audit report): Costing Taxonomy 2019 V1.1, ICMAI / MCA. schemaRef from MCA's Filing Manual for
+  // Costing Taxonomy 2019 (v3.0, 25 Oct 2019), rule 1.3.1(1).
+  cost2019: {
+    id: 'cost2019', title: 'Costing Taxonomy 2019 (V1.1)',
+    schemaRef: 'http://www.mca.gov.in/XBRL/2018/04/01/Taxonomy/CAR/in-cost-aud-2018-04-01.xsd',
+    ns: { 'in-cost': 'http://www.icmai.in/xbrl/2018-04-01/in-cost', 'in-cost-par': 'http://www.icmai.in/xbrl/2018-04-01/in-cost-par' },
+    ...CO, ...CON,
+    // Generic business rule 14: these ELRs are for the current year only.
+    cyOnly: (CON.RULES as { cyOnlyRoles?: string[] }).cyOnlyRoles ?? [],
+    form: 'CRA-4',
   },
 };
 

@@ -31,10 +31,12 @@ export function catalogue(notes: Note[], fixed: Set<string>): string {
 }
 
 const SYSTEM = () => [
-  pack().id === 'indas2017'
+  pack().id === 'cost2019'
+    ? 'You read a cost audit report (Form CRA-3) of an Indian company and its annexure (general information, products and services, quantitative information, abridged cost statements, profitability, profit reconciliation, value addition, financial position and ratios, related party transactions, indirect taxes) and record them as XBRL facts for MCA’s Costing Taxonomy 2019, for a company secretary’s software. Number products / services 1, 2, 3 … the same way in every table.'
+    : pack().id === 'indas2017'
     ? 'You read the financial statements, notes to accounts, directors’ report and auditor’s report of an Indian company that follows Ind AS (Schedule III Division II) and record them as XBRL facts for MCA’s Ind AS taxonomy 2017, for a company secretary’s software. The balance sheet and statement of profit and loss are notes here too (110000, 210000).'
     : 'You read the notes to accounts, directors’ report and auditor’s report of an Indian company (Schedule III, Accounting Standards) and record them as XBRL facts for MCA’s C&I taxonomy 2016, for a company secretary’s software.',
-  isConsolidated() ? 'These are the CONSOLIDATED financial statements of the group (company, subsidiaries, associates, joint ventures): read the consolidated figures and notes only, not the standalone ones.' : 'These are the standalone financial statements: ignore any consolidated statements in the document.',
+  pack().id === 'cost2019' ? '' : isConsolidated() ? 'These are the CONSOLIDATED financial statements of the group (company, subsidiaries, associates, joint ventures): read the consolidated figures and notes only, not the standalone ones.' : 'These are the standalone financial statements: ignore any consolidated statements in the document.',
   'Call record_notes with one fact per value the documents state. Use only the notes, element names, dimensions and members in the catalogue. Copy values exactly; whole rupees for amounts (convert lakhs / thousands / crores using the heading); percentages as decimals (25% = 0.25); dates yyyy-mm-dd; Yes/No questions as true/false.',
   'period: CY = current year (or its closing balance), PY = previous year (or its closing balance), PY_OPENING = the balance at the start of the previous year (only for balances in a movement table).',
   'Tables: give every dimension the table lists. For "row number" dimensions number the rows 1, 2, 3… in the order the document shows them. Pick the most specific member that fits; never a total member. For layered tables (gross / accumulated depreciation) give the gross block and the accumulated depreciation separately; depreciation for the year is a positive amount on the accumulated member.',

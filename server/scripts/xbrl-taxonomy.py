@@ -29,7 +29,18 @@ PACKS = {
     'indas2017': {'schemas': (('ind-as', 'ind-as/ind-as-2017-03-31.xsd'), ('in-ca', 'in-ca/in-ca-2017-03-31.xsd')),
                   'types': (('in-ca-types', 'in-ca/in-ca-types-2017-03-31.xsd'),),
                   'cal': ('ind-as/Calculation', 'in-ca/Calculation'), 'def': ('ind-as/Definition', 'in-ca/Definition'), 'title': 'Ind AS taxonomy V1.2 (2017-03-31)'},
+    # Costing Taxonomy 2019 V1.1 (ICMAI / MCA): one entry point in-cost-aud-2018-04-01.xsd, one file per linkbase.
+    'cost2019': {'schemas': (('in-cost', 'elts/in-cost/in-cost-2018-04-01.xsd'), ('in-cost-par', 'elts/in-cost/in-cost-par-2018-04-01.xsd')),
+                 'types': (('in-cost-type', 'elts/in-cost/in-cost-type-2018-04-01.xsd'),),
+                 'cal': ('reports/in-cost-aud/in-cost-aud-2018-04-01-cal.xml',), 'def': ('reports/in-cost-aud/in-cost-aud-2018-04-01-def.xml',),
+                 'title': 'Costing Taxonomy 2019 V1.1 (in-cost-aud 2018-04-01)'},
 }
+
+
+def linkbase_files(entry):
+    """A folder of linkbases (C&I, Ind AS: one file per role) or a single linkbase file (Costing Taxonomy)."""
+    path = os.path.join(src, entry)
+    return [path] if os.path.isfile(path) else [os.path.join(path, fn) for fn in sorted(os.listdir(path))]
 P = PACKS[pack]
 XS = '{http://www.w3.org/2001/XMLSchema}'
 XBRLI = '{http://www.xbrl.org/2003/instance}'
@@ -54,7 +65,10 @@ for prefix, path in P['schemas']:
         t = SHORT.get(t, t)
         sg = el.get('substitutionGroup', '')
         flags = ('a' if el.get('abstract') == 'true' else '') + ('d' if sg == 'xbrldt:dimensionItem' else '') + ('h' if sg == 'xbrldt:hypercubeItem' else '')
-        td = (el.get(XBRLDT + 'typedDomainRef') or '').split('#')[-1].replace(prefix + '_', '')
+        # Typed domain: its name, or "prefix:name" when it sits in another schema (Costing: in-cost-par).
+        ref = (el.get(XBRLDT + 'typedDomainRef') or '').split('#')[-1]
+        dp, _, dn = ref.partition('_')
+        td = '' if not ref else (dn if dp == prefix else f'{dp}:{dn}')
         concepts[name] = '|'.join([prefix, t, (el.get(XBRLI + 'periodType') or '')[:1], (el.get(XBRLI + 'balance') or '')[:1], flags, td])
 
 types = {}
@@ -73,8 +87,8 @@ for prefix, path in P['types']:
 
 calc = {}
 for folder in P['cal']:
-    for fn in sorted(os.listdir(os.path.join(src, folder))):
-        root = ET.parse(os.path.join(src, folder, fn)).getroot()
+    for fp in linkbase_files(folder):
+        root = ET.parse(fp).getroot()
         for cl in root.iter(LB + 'calculationLink'):
             role = cl.get(XL + 'role').split('/')[-1]
             loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in cl.findall(LB + 'loc')}
@@ -85,8 +99,8 @@ for folder in P['cal']:
 # Axis defaults (dimension-default arcs): a fact for the default member carries no dimension in its context.
 defaults = {}
 for folder in P['def']:
-    for fn in sorted(os.listdir(os.path.join(src, folder))):
-        root = ET.parse(os.path.join(src, folder, fn)).getroot()
+    for fp in linkbase_files(folder):
+        root = ET.parse(fp).getroot()
         for dl in root.iter(LB + 'definitionLink'):
             loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in dl.findall(LB + 'loc')}
             for a in dl.findall(LB + 'definitionArc'):

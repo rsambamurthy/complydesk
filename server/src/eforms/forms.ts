@@ -272,7 +272,7 @@ const aoc4Cfs: FormSpec = {
 // ---- Cost audit: CRA-2 / CRA-4 ------------------------------------------------------------------------------------
 /** The cost auditor, kept on the client profile (reused every year); the year's appointment on the filing. */
 const costAuditor = (): FieldSpec[] => [
-  { key: 'cost.category', label: 'Category of cost auditor', input: { scope: 'client', type: 'select', options: ['Cost accountant in practice (individual)', 'Firm of cost accountants'], default: 'Firm of cost accountants' } },
+  { key: 'cost.category', label: 'Category of cost auditor', input: { scope: 'client', type: 'select', options: ['Firm of cost accountants', 'LLP of cost accountants', 'Cost accountant in practice (sole proprietor)'], default: 'Firm of cost accountants' } },
   { key: 'cost.firmName', label: 'Name of the cost auditor / firm', input: { scope: 'client' } },
   { key: 'cost.frn', label: 'Firm registration number (ICMAI)', input: { scope: 'client' }, optional: true },
   { key: 'cost.partner', label: 'Name of the cost auditor signing (partner)', input: { scope: 'client' } },
@@ -306,13 +306,16 @@ const cra2: FormSpec = {
 
 const cra4: FormSpec = {
   form: 'CRA-4', title: 'Cost audit report (XBRL)',
-  note: 'File within 30 days of receiving the cost audit report (CRA-3) from the cost auditor. The report goes as an XBRL instance document in MCA’s Costing Taxonomy 2019, checked with MCA’s validation tool for costing.',
+  note: 'File within 30 days of receiving the cost audit report (CRA-3) from the cost auditor. Statutra prepares the XBRL instance document (Costing Taxonomy 2019) from the details below and the cost audit report — see “XBRL instance document” on this page; check it with MCA’s validation tool for costing before attaching it.',
   parts: (c) => [
     { title: 'Company', fields: [...company(), ...fyFields()] },
     { title: 'Products and services', fields: costCoverage() },
     { title: 'Cost auditor', fields: costAuditor() },
     { title: 'Cost audit report', fields: [
       { key: 'craSrnCra2', label: 'SRN of CRA-2 (appointment of the cost auditor for this year)', input: { scope: 'filing' } },
+      { key: 'cost.corporateOffice', label: 'Address of the corporate office', input: { scope: 'client' }, optional: true, help: 'Blank = the registered office.' },
+      { key: 'craRounding', label: 'Level of rounding used in the cost statements', input: { scope: 'filing', type: 'select', options: ['Actual', 'Thousands', 'Lakhs', 'Millions', 'Crores'], default: 'Actual' } },
+      { key: 'craPlace', label: 'Place where the cost auditor signed the report', input: { scope: 'filing' }, optional: true },
       { key: 'craReportDate', label: 'Date of the cost audit report (CRA-3)', input: { scope: 'filing', type: 'date' } },
       { key: 'craReceivedOn', label: 'Date the board received the cost audit report', input: { scope: 'filing', type: 'date' }, help: 'CRA-4 is due within 30 days of this date.' },
       { key: 'craBoardApproval', label: 'Date of the board meeting that considered the report', input: { scope: 'filing', type: 'date' } },

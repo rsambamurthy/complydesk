@@ -42,7 +42,8 @@ const notesUrl = (obligationId: string, doc: Doc, rest = '', query = '') => {
   return `/obligations/${obligationId}/xbrl/notes${rest}${q ? `?${q}` : ''}`;
 };
 
-export function XbrlNotes({ obligationId, onSaved, doc = 'standalone' }: { obligationId: string; onSaved: () => void; doc?: Doc }) {
+export function XbrlNotes({ obligationId, onSaved, doc = 'standalone', form = 'AOC-4 XBRL' }: { obligationId: string; onSaved: () => void; doc?: Doc; form?: string }) {
+  const cost = form === 'CRA-4';
   const [v, setV] = useState(0);
   const { data, error } = useLoad<{ aiEnabled: boolean; taxonomy?: string; notes: NoteRow[]; values: number }>(notesUrl(obligationId, doc, '', `v=${v}`));
   const [open, setOpen] = useState<string | null>(null);
@@ -57,9 +58,9 @@ export function XbrlNotes({ obligationId, onSaved, doc = 'standalone' }: { oblig
   return (
     <section className="card pad" style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0 }} className="grow">{doc === 'consolidated' ? 'Consolidated notes to accounts (XBRL)' : 'Notes to accounts (XBRL)'}</h3>
+        <h3 style={{ margin: 0 }} className="grow">{cost ? 'Cost audit report (XBRL)' : doc === 'consolidated' ? 'Consolidated notes to accounts (XBRL)' : 'Notes to accounts (XBRL)'}</h3>
         <span className="small muted">{required.length} required · {todo ? `${todo} still to complete` : 'all complete'}</span>
-        {data.aiEnabled && <Button small variant="secondary" onClick={() => setReading(true)}>Read the notes with AI</Button>}
+        {data.aiEnabled && <Button small variant="secondary" onClick={() => setReading(true)}>{cost ? 'Read the cost audit report with AI' : 'Read the notes with AI'}</Button>}
       </div>
       <p className="muted small" style={{ margin: '6px 0 10px' }}>
         Each note follows MCA's {data.taxonomy ?? 'C&I taxonomy 2016'}. Share capital, directors and KMP, the board's report and the yes/no questions are filled in from the client's records; check them and add the rest. Figures already in the statements are not typed again.

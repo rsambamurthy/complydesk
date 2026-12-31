@@ -138,9 +138,9 @@ const tableItems = perPack((p) => {
   });
   return m;
 });
-export function requiredItems(table: string): string[] {
+export function requiredItems(table: string, items?: string[]): string[] {
   const r = tableItems().get(table);
-  const c = cube(table);
+  const c = items ? { items } : cube(table);
   if (!r || !c) return [];
   const real = (el: string) => !!concept(el) && !concept(el)!.abstract && c.items.includes(el);
   if (r.all) return c.items.filter((el) => real(el) && !(r.except ?? []).includes(el));

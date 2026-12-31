@@ -80,8 +80,8 @@ export function FormPack() {
       {p.form === 'AOC-4 XBRL' && ob.consolidated && (
         <TabStrip>{(['standalone', 'consolidated'] as const).map((d) => <button key={d} role="tab" className={doc === d ? 'active' : ''} aria-selected={doc === d} onClick={() => setDoc(d)}>{d === 'standalone' ? 'Standalone XBRL document' : 'Consolidated XBRL document'}</button>)}</TabStrip>
       )}
-      {p.form === 'AOC-4 XBRL' && <XbrlPanel key={`p-${doc}`} obligationId={ob.id} version={version} doc={doc} />}
-      {p.form === 'AOC-4 XBRL' && editable && <XbrlNotes key={`n-${doc}`} obligationId={ob.id} doc={doc} onSaved={() => setVersion((x) => x + 1)} />}
+      {(p.form === 'AOC-4 XBRL' || p.form === 'CRA-4') && <XbrlPanel key={`p-${doc}`} obligationId={ob.id} version={version} doc={doc} form={p.form} />}
+      {(p.form === 'AOC-4 XBRL' || p.form === 'CRA-4') && editable && <XbrlNotes key={`n-${doc}`} obligationId={ob.id} doc={doc} form={p.form} onSaved={() => setVersion((x) => x + 1)} />}
 
       {p.parts.map((part) => (
         <section key={part.title} className="card" style={{ marginBottom: 14 }}>

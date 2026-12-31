@@ -7,8 +7,9 @@
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { db, schema, HttpError } from '../lib/core.js';
 import { fyLabel } from '../compliance/dates.js';
-import { figuresFromFormData } from '../financials/statements.js';
+import { figuresFromFormData, type Figures } from '../financials/statements.js';
 import { aoc4Instance, type Pair, type XbrlData } from '../xbrl/aoc4.js';
+import { costDefaults } from '../xbrl/costDefaults.js';
 import { noteDefaults } from '../xbrl/noteDefaults.js';
 import { packContext } from './eforms.js';
 import { PACKS, isConsolidated, nature, pack, withPack, type PackId } from '../xbrl/pack.js';
@@ -17,19 +18,22 @@ const { obligations: o, clients: cl } = schema;
 
 /** The taxonomy a filing is written in: Ind AS 2017 when the client's "Ind AS" flag is on, otherwise C&I 2016. */
 export async function packFor(tenantId: string, obligationId: string): Promise<PackId> {
-  return (await filingFlags(tenantId, obligationId)).indAs ? 'indas2017' : 'ci2016';
+  const f = await filingFlags(tenantId, obligationId);
+  return f.ruleCode === 'CRA4' ? 'cost2019' : f.flags.indAs ? 'indas2017' : 'ci2016';
 }
 async function filingFlags(tenantId: string, obligationId: string) {
-  const [r] = await db.select({ flags: cl.flags }).from(o).innerJoin(cl, eq(cl.id, o.clientId)).where(and(eq(o.id, obligationId), eq(o.tenantId, tenantId))).limit(1);
-  return (r?.flags ?? {}) as Record<string, boolean>;
+  const [r] = await db.select({ flags: cl.flags, ruleCode: o.ruleCode }).from(o).innerJoin(cl, eq(cl.id, o.clientId)).where(and(eq(o.id, obligationId), eq(o.tenantId, tenantId))).limit(1);
+  return { flags: (r?.flags ?? {}) as Record<string, boolean>, ruleCode: r?.ruleCode ?? '' };
 }
+/** The filings Statutra writes an XBRL instance for. */
+export const XBRL_FORMS = ['AOC4_XBRL', 'CRA4'];
 /** Runs a filing's XBRL work in its taxonomy (xbrl/pack.ts), for the document asked for (`withNature`, standalone by
  * default). A consolidated document only for a client marked as having subsidiaries, associates or joint ventures. */
 export async function inPack<T>(tenantId: string, obligationId: string, fn: () => Promise<T>): Promise<T> {
-  const flags = await filingFlags(tenantId, obligationId);
+  const { flags, ruleCode } = await filingFlags(tenantId, obligationId);
   const n = nature();
-  if (n === 'consolidated' && !flags.consolidated) throw new HttpError(400, 'Mark the client as having subsidiaries, associates or joint ventures to prepare the consolidated XBRL document');
-  return withPack(flags.indAs ? 'indas2017' : 'ci2016', fn, n);
+  if (n === 'consolidated' && (ruleCode === 'CRA4' || !flags.consolidated)) throw new HttpError(400, ruleCode === 'CRA4' ? 'A cost audit report has no consolidated document' : 'Mark the client as having subsidiaries, associates or joint ventures to prepare the consolidated XBRL document');
+  return withPack(ruleCode === 'CRA4' ? 'cost2019' : flags.indAs ? 'indas2017' : 'ci2016', fn, n);
 }
 export const packTitle = (id: PackId) => PACKS[id].title;
 const num = (s: string | undefined | null) => (s === undefined || s === null || String(s).trim() === '' ? null : Number(String(s).replace(/,/g, '')));
@@ -41,7 +45,8 @@ const DESIG: Record<string, string> = { MANAGING_DIRECTOR: 'Managing Director', 
 /** The filing, its records, and the note values: defaults from the records under what was saved (blank = cleared). */
 export async function notesSources(tenantId: string, obligationId: string) {
   const { ob, ctx, clientId } = await packContext(tenantId, obligationId);
-  if (ob.ruleCode !== 'AOC4_XBRL') throw new HttpError(400, 'XBRL notes are for AOC-4 XBRL filings');
+  if (!XBRL_FORMS.includes(ob.ruleCode)) throw new HttpError(400, 'XBRL documents are for AOC-4 XBRL and CRA-4 filings');
+  if (ob.ruleCode === 'CRA4') return costSources(ob, ctx, clientId);
   const fd = (ob.formData ?? {}) as Record<string, string>;
   const c = ctx.client as any;
   const yearEnd = `${ob.fy + 1}-03-31`;
@@ -82,9 +87,39 @@ export async function notesSources(tenantId: string, obligationId: string) {
   return { ob, ctx, clientId, fd, figures, defaults, saved, values, firstYear, secondYear, size: { opc, small }, par, signers };
 }
 
+/** CRA-4: the note values the records give (company, years, cost auditor) under what was saved. */
+type PackCtx = Awaited<ReturnType<typeof packContext>>;
+function costSources(ob: PackCtx['ob'], ctx: PackCtx['ctx'], clientId: string) {
+  const fd = (ob.formData ?? {}) as Record<string, string>;
+  const pf = (ctx.profile ?? {}) as Record<string, string>;
+  const c = ctx.client as any;
+  const firstYear = !!c.incorporationDate && c.incorporationDate >= `${ob.fy}-04-01`;
+  const secondYear = !firstYear && !!c.incorporationDate && c.incorporationDate >= `${ob.fy - 1}-04-01`;
+  const defaults = costDefaults({
+    fy: ob.fy, firstYear, indAs: !!c.flags?.indAs,
+    company: { cin: c.cin, name: c.name, registeredOffice: c.registeredOffice ?? null, corporateOffice: pf['cost.corporateOffice'] || null, email: c.email ?? null },
+    filing: { rounding: fd.craRounding || null, boardDate: fd.craBoardApproval || null, qualified: fd.craQualified ? fd.craQualified === 'Yes' : null, reportDate: fd.craReportDate || null, place: fd.craPlace || null, cra2Srn: fd.craSrnCra2 || null },
+    auditor: { category: pf['cost.category'] || null, firmName: pf['cost.firmName'] || null, frn: pf['cost.frn'] || null, partner: pf['cost.partner'] || null, membership: pf['cost.membership'] || null, pan: pf['cost.pan'] || null, address: pf['cost.address'] || null, email: pf['cost.email'] || null, products: pf['cost.products'] || null },
+  });
+  const saved = ((ob as any).xbrlNotes ?? {}) as Record<string, string>;
+  const values: Record<string, string> = { ...defaults };
+  for (const [k, v] of Object.entries(saved)) { if (v === '') delete values[k]; else values[k] = v; }
+  return { ob, ctx, clientId, fd, figures: {} as Figures, defaults, saved, values, firstYear, secondYear, size: { opc: false, small: false }, par: null as number | null, signers: [] as { name: string; din: string; designation: string; date: string | null }[] };
+}
+
 export async function xbrlData(tenantId: string, obligationId: string): Promise<{ data: XbrlData; fileName: string; clientId: string }> {
   const s = await notesSources(tenantId, obligationId);
   const { ob, ctx, clientId, fd } = s;
+  if (ob.ruleCode === 'CRA4') {
+    const c = ctx.client as any;
+    const data: XbrlData = {
+      fy: ob.fy, firstYear: s.firstYear, secondYear: s.secondYear,
+      company: { cin: c.cin, name: c.name, address: c.registeredOffice ?? '', incorporationDate: c.incorporationDate ?? null, category: '', listed: false, industry: '' },
+      details: { rounding: fd.craRounding || 'Actual', employees: null, boardMeetingDate: fd.craBoardApproval || null, cashFlowMethod: '', booksElectronic: false, sustainabilityReport: false },
+      figures: {}, extra: {}, par: null, notes: s.values, size: s.size, signatories: { directors: [], cs: null, cfo: null }, auditor: null,
+    };
+    return { data, clientId, fileName: `${c.cin}_CRA-4_${fyLabel(ob.fy).replace(/\s/g, '')}.xml` };
+  }
   const pf = (ctx.profile ?? {}) as Record<string, string>;
   const c = ctx.client as any;
   const yearEnd = `${ob.fy + 1}-03-31`;

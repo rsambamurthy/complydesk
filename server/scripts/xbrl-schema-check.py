@@ -25,10 +25,18 @@ LOCAL = {
     'http://www.xbrl.org/2006/ref-2006-02-27.xsd': 'ref-2006-02-27.xsd',
 }
 
-loc = [(remote, os.path.join(tax, local)) for remote, local in LOCAL.items()]
-# The C&I 2016 package (IN-GAAP, IN-CA) or the Ind AS 2017 one (ind-as, in-ca) — told apart by its folders.
+# The XBRL standard schemas: in the C&I / Ind AS validator packages; the Costing Taxonomy package doesn't carry
+# them, so a third argument can name a folder that does (e.g. the Ind AS validator copy).
+std = sys.argv[3] if len(sys.argv) > 3 else tax
+loc = [(remote, os.path.join(std, local)) for remote, local in LOCAL.items()]
+# The C&I 2016 package (IN-GAAP, IN-CA), the Ind AS 2017 one (ind-as, in-ca) or the Costing Taxonomy 2019 one.
 INDAS = os.path.isdir(os.path.join(tax, 'ind-as'))
-if INDAS:
+COST = os.path.isdir(os.path.join(tax, 'reports', 'in-cost-aud'))
+if COST:
+    loc += [('http://www.icmai.in/xbrl/2018-04-01/in-cost-par', os.path.join(tax, 'elts/in-cost/in-cost-par-2018-04-01.xsd')),
+            ('http://www.icmai.in/xbrl/2018-04-01/in-cost', os.path.join(tax, 'elts/in-cost/in-cost-2018-04-01.xsd'))]
+    DEF_FOLDERS = ('reports/in-cost-aud',)
+elif INDAS:
     loc += [('http://www.icai.org/xbrl/taxonomy/2017-03-31/ind-as', os.path.join(tax, 'ind-as/ind-as-2017-03-31.xsd')),
             ('http://www.icai.org/xbrl/taxonomy/2017-03-31/in-ca', os.path.join(tax, 'in-ca/in-ca-2017-03-31.xsd'))]
     DEF_FOLDERS = ('ind-as/Definition', 'in-ca/Definition')
@@ -37,8 +45,8 @@ else:
             ('http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca', os.path.join(tax, 'IN-CA/in-ca-2016-03-31.xsd'))]
     DEF_FOLDERS = ('IN-GAAP/DEF', 'IN-CA/DEF')
 uri_map = {remote: 'file://' + os.path.abspath(path) for remote, path in loc if remote.startswith('http://www.xbrl.org')}
-schema = xmlschema.XMLSchema(os.path.join(tax, 'xbrl-instance-2003-12-31.xsd'), uri_mapper=lambda u: uri_map.get(u, u), allow='local')
-for ns, path in [('http://xbrl.org/2006/xbrldi', os.path.join(tax, 'xbrldi-2006.xsd')), *loc[-2:]]:
+schema = xmlschema.XMLSchema(os.path.join(std, 'xbrl-instance-2003-12-31.xsd'), uri_mapper=lambda u: uri_map.get(u, u), allow='local')
+for ns, path in [('http://xbrl.org/2006/xbrldi', os.path.join(std, 'xbrldi-2006.xsd')), *loc[-2:]]:
     schema.import_schema(ns, path)
 schema.build()
 errors = [f'{e.path}: {e.reason}' for e in schema.iter_errors(inst)]
@@ -48,7 +56,7 @@ import xml.etree.ElementTree as ET
 XL = '{http://www.w3.org/1999/xlink}'; LB = '{http://www.xbrl.org/2003/linkbase}'; DT = '{http://xbrl.org/2005/xbrldt}'
 roles = {}; defaults = {}
 for folder in DEF_FOLDERS:
-    for fn in sorted(os.listdir(os.path.join(tax, folder))):
+    for fn in sorted(f for f in os.listdir(os.path.join(tax, folder)) if not COST or f.endswith('-def.xml')):
         for dl in ET.parse(os.path.join(tax, folder, fn)).getroot().iter(LB + 'definitionLink'):
             loc = {l.get(XL + 'label'): l.get(XL + 'href').split('#')[1].split('_', 1)[1] for l in dl.findall(LB + 'loc')}
             r = roles.setdefault(dl.get(XL + 'role'), {'all': [], 'hd': {}, 'dd': {}, 'dm': {}})
