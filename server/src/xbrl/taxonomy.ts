@@ -59,16 +59,22 @@ export function childrenOf(table: string, axis: string, member: string) {
  * members in the axis's domain, never the default member, typed axes always given, other axes defaulted — and not
  * excluded by a notAll table. Elements outside every table must carry no dimensions.
  */
-/** Items presented in some role outside every table of that role, or in the calculation linkbase. */
+/** Items presented in some role outside every table of that role, and their calculation break-ups. */
 const plainHome = perPack((pk) => {
   const out = new Set<string>();
   for (const [role, rows] of Object.entries(pk.PRES)) {
     const inCube = new Set((pk.CUBES[role] ?? []).flatMap((c) => c.items));
     for (const [el] of rows) if (!inCube.has(el)) out.add(el);
   }
-  // MCA's tool also takes items of the calculation linkbase without dimensions (a statement line's break-up, e.g.
-  // trade receivables gross) — only table-only items outside every calculation (names, codes) need their table.
-  if (pk.id !== 'cost2019') for (const arcs of Object.values(pk.CALC)) for (const [p, c] of arcs) { out.add(p); out.add(c); }
+  // MCA's tool also takes, without dimensions, the calculation break-up of such an item, all the way down (trade
+  // receivables → gross; cash and bank balances → cash and cash equivalents → balances with banks → …). A table-only
+  // item outside those trees (receivables due by directors, names, codes) needs its table.
+  if (pk.id !== 'cost2019') {
+    const kids = new Map<string, string[]>();
+    for (const arcs of Object.values(pk.CALC)) for (const [p, c] of arcs) kids.set(p, [...(kids.get(p) ?? []), c]);
+    const todo = [...out];
+    while (todo.length) for (const c of kids.get(todo.pop()!) ?? []) if (!out.has(c)) { out.add(c); todo.push(c); }
+  }
   return out;
 });
 /** True when the item is presented outside every table in some role (a statement line). */
