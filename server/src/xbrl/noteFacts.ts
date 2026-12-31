@@ -118,6 +118,8 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
     // 4. Table rules: required line items for every row used (rule 2), numbered rows in order (rule 4).
     for (const part of note.parts) if (part.kind === 'table') tableRules(part, section, out, has, keyOf, issues);
+    // Required amounts reported as 0 on the rows roll up to the rows' totals too (MCA's tool asks for them on every row).
+    for (const part of note.parts) if (part.kind === 'table') derive(part, section, out, has, add, keyOf, num);
     // CRA-4: count only facts given (typed, read, or from the records) — a cost audit report section with nothing
     // entered stays "to do" though its blanks are reported as 0. AOC-4: a nil note (all 0) counts as done.
     const mine = out.slice(before);

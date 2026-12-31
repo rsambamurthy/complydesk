@@ -184,6 +184,8 @@ function typedFull(): Record<string, string> {
   both('CashFlowsFromUsedInFinancingActivitiesContinuingOperations', -150000, -160000);
   // Income taxes: current tax only.
   both('CurrentTaxExpenseIncome', 75000, 70000);
+  // Tax reconciliation: 25% of profit before tax (3,00,000 / 2,70,000), and the rest.
+  both('TaxExpenseIncomeAtApplicableTaxRate', 75000, 67500); both('OtherTaxEffectsForReconciliationBetweenAccountingProfitAndTaxExpenseIncome', 0, 2500);
   // Changes in equity: retained earnings 8,75,000 → +2,00,000 → 10,75,000 → +2,25,000 − 1,00,000 dividend → 12,00,000.
   const re = [{ axis: 'ComponentsOfEquityAxis', member: 'OtherRetainedEarningMember' }];
   put('OtherEquityBalances', 'PY0', 875000, re); both('OtherEquityBalances', 1200000, 1075000, re);
@@ -205,8 +207,7 @@ function typedFull(): Record<string, string> {
   // Financial assets (receivables and cash, at amortised cost) and liabilities (borrowings and payables).
   const cat = { axis: 'CategoriesOfFinancialAssetsAxis', member: 'FinancialAssetsAtAmortisedCostCategoryMember' };
   both('FinancialAssets', 1100000, 950000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'TradeReceivablesMember' }, cat]);
-  both('FinancialAssets', 700000, 600000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClassMember' }, cat]);
-  both('DescriptionOfOtherFinancialAssetsAtAmortisedCostClass', 'Cash and cash equivalents', 'Cash and cash equivalents', [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClassMember' }, cat]);
+  both('FinancialAssets', 700000, 600000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClass1Member' }, cat]);
   both('FinancialLiabilities', 900000, 925000, [{ axis: 'ClassesOfFinancialLiabilitiesAxis', member: 'FinancialLiabilitiesAtAmortisedCostMember' }, { axis: 'CategoriesOfFinancialLiabilitiesAxis', member: 'FinancialLiabilitiesAtAmortisedCostCategoryMember' }]);
   // Trade receivables: current, unsecured, considered good.
   const tr = [{ axis: 'ClassificationBasedOnCurrentNoncurrentAxis', member: 'CurrentMember' }, { axis: 'ClassificationOfAssetsBasedOnSecurityAxis', member: 'UnsecuredConsideredGoodMember' }];

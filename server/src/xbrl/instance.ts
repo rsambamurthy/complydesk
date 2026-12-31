@@ -106,9 +106,12 @@ export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1,
       }
       if (!present.length) {
         // A total whose parts are given in another role (e.g. cash flows from operations, indirect vs direct) has them.
-        // (Ind AS: the continuing / discontinued operations split is asked for on its own — MCA's tool.)
-        const elsewhere = !(pack().id === 'indas2017' && /Discontinu/.test(role)) && Object.values(pack().CALC).some((a) => a.some(([pp, ch]) => pp === parent && val.has(ch)));
-        if (pv !== 0 && !sig && !elsewhere) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` });
+        // Only the cash flow statement has alternatives (direct / indirect: the method not chosen isn't asked for); every
+        // other role's break-up is asked for on its own (MCA's tool: e.g. the tax reconciliation, continuing operations).
+        const elsewhere = /^CashFlowStatement(Direct|Indirect)/.test(role) && Object.entries(pack().CALC).some(([r, a]) => /^CashFlowStatement(Direct|Indirect)/.test(r) && a.some(([pp, ch]) => pp === parent && val.has(ch)));
+        // (C&I: MCA's tool doesn't ask for the discontinuing operations split — the Ind AS taxonomy's is asked for.)
+        const optionalRole = pack().id === 'ci2016' && /Discontinu/.test(role);
+        if (pv !== 0 && !sig && !elsewhere && !optionalRole) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` });
         continue;
       }
       const sum = present.reduce((s, [ch, w]) => s + w * val.get(ch)!, 0);
