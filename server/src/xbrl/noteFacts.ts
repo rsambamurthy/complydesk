@@ -139,7 +139,10 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
     const bs = notes().find((n) => n.key === '110000');
     if (bs && !input.firstYear && !input.secondYear) {
       const sec = titleOf(bs);
-      const given = new Set(out.filter((f) => f.section === sec && !f.dims?.length && (f.period === 'CY' || f.period === 'PY') && isTransitionItem(bs, f.concept)).map((f) => f.concept));
+      // A balance sheet line reported as 0 (a mandatory line left blank) is 0 at the date of transition too (MCA's tool
+      // asks for the opening figure of every line given this year).
+      for (const f of [...out]) if (!f.dims?.length && f.period === 'CY' && f.derived && f.value === 0 && concept(f.concept)?.periodType === 'i' && inNote(bs, f.concept, []) && !has.has(keyOf(f.concept, 'PY0'))) add({ ...f, period: 'PY0' });
+      const given = new Set(out.filter((f) => f.section === sec && !f.dims?.length && (f.period === 'CY' || f.period === 'PY') && concept(f.concept)?.periodType === 'i' && concept(f.concept)?.type === 'monetary' && (isTransitionItem(bs, f.concept) || !f.derived)).map((f) => f.concept));
       const missing = [...given].filter((el) => !has.has(keyOf(el, 'PY0')));
       if (missing.length) issues.push({ level: 'fix', section: sec, text: `First-time Ind AS adoption: the opening balance sheet (start of last year) needs ${missing.length === 1 ? labelOf(bs, missing[0]) : `${missing.length} figures, e.g. ${missing.slice(0, 3).map((el) => labelOf(bs, el)).join(', ')}`} (rule 16).` });
     }
@@ -175,6 +178,10 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   // Not a first-time adopter: no opening balance sheet, so no totals at the opening date there.
   for (const note of notes()) if (statuses.find((x) => x.key === note.key)?.status !== 'na')
     deriveCalc(note, titleOf(note), out, (f) => (f.period === 'PY0' && !firstTime && isTransitionItem(note, f.concept) ? false : add(f)), num);
+  // First-time adopter: a balance sheet line worked out as 0 is 0 at the date of transition too.
+  const bsNote = notes().find((n) => n.key === '110000');
+  if (firstTime && bsNote && !input.firstYear && !input.secondYear)
+    for (const f of [...out]) if (!f.dims?.length && f.period === 'CY' && f.value === 0 && concept(f.concept)?.periodType === 'i' && inNote(bsNote, f.concept, []) && !has.has(keyOf(f.concept, 'PY0'))) add({ ...f, period: 'PY0', derived: true });
 
   // Until the statements are read every balance-sheet figure is a nil placeholder: nothing to agree with yet.
   const statementsRead = input.base.some((f) => !f.dims?.length && typeof f.value === 'number' && f.value !== 0 && concept(f.concept)?.type === 'monetary');
