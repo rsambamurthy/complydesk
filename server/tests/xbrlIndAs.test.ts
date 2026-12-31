@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { writeFileSync } from 'node:fs';
 import { aoc4Instance, type XbrlData } from '../src/xbrl/aoc4.js';
 import { notes, noteByKey, factKey } from '../src/xbrl/notes.js';
 import { noteDefaults, type DefaultsIn } from '../src/xbrl/noteDefaults.js';
@@ -131,5 +132,65 @@ describe('first-time Ind AS adoption (business rule 16)', () => {
     expect(second.issues.some((i) => /rule 16/.test(i.text))).toBe(false);
     const no = aoc4Instance(sample(noteDefaults(opening())));
     expect(atOpening(no.xml, 'Assets')).toEqual([]);
+  }));
+});
+
+// ---- A complete Ind AS company (the C&I demo company's figures in Division II), as MCA's tool v5.1 accepts it.
+const figuresFull = (): Figures => {
+  const f: Figures = {};
+  const set = (k: string, cy: number, py: number) => { f[k] = { cy, py }; };
+  set('shareCapital', 500000, 400000); set('reserves', 1200000, 1075000); set('ltBorrowings', 300000, 400000);
+  set('tradePayables', 600000, 525000); set('otherCurLiab', 250000, 200000); set('stProvisions', 150000, 100000);
+  set('totalEqLiab', 3000000, 2700000);
+  set('ppe', 800000, 850000); set('tradeReceivables', 1100000, 950000); set('cash', 700000, 600000); set('otherCurAssets', 400000, 300000);
+  set('totalAssets', 3000000, 2700000);
+  set('revenue', 9000000, 8000000); set('otherIncome', 100000, 50000); set('totalIncome', 9100000, 8050000);
+  set('employee', 5000000, 4500000); set('finance', 50000, 60000); set('depreciation', 150000, 140000); set('otherExpenses', 3600000, 3080000);
+  set('totalExpenses', 8800000, 7780000); set('pbt', 300000, 270000); set('currentTax', 75000, 70000); set('pat', 225000, 200000);
+  return f;
+};
+const defaultsFull = (): DefaultsIn => ({
+  ...defaultsIn(), small: false, figures: figuresFull(),
+  members: [{ name: 'Anita Rao', pan: 'ABCPR1234K', shareClass: 'EQUITY', shares: 30000, faceValue: 10 }, { name: 'Suresh Kumar Iyer', pan: 'ABCPI4321L', shareClass: 'EQUITY', shares: 20000, faceValue: 10 }],
+  sharesPy: 40000, sharesPyOpening: 40000, pat: { cy: 225000, py: 200000 }, pbt: 300000,
+});
+function typedFull(): Record<string, string> {
+  const k: Record<string, string> = {};
+  type D = { axis: string; member?: string; typed?: string }[];
+  const put = (el: string, p: 'CY' | 'PY' | 'PY0', v: string | number | boolean, dims: D = []) => { k[factKey(el, p, dims)] = String(v); };
+  const both = (el: string, cy: number | string | boolean, py: number | string | boolean, dims: D = []) => { put(el, 'CY', cy, dims); put(el, 'PY', py, dims); };
+  // Every required text of a note's fields, briefly (policies, Ind AS compliance, directors' report …).
+  for (const n of notes()) for (const part of n.parts) if (part.kind === 'fields') for (const i of part.items) if (i.mandatory && (i.type === 'text' || i.type === 'string')) put(i.el, 'CY', 'As stated in the annual report.');
+  // Statement break-ups.
+  both('BalanceWithBanks', 650000, 560000); both('OtherBalancesWithBanks', 650000, 560000); both('CashOnHand', 50000, 40000);
+  both('CurrentAdvances', 400000, 300000); both('OtherCurrentLiabilitiesOthers', 250000, 200000);
+  both('RevenueFromSaleOfServices', 9000000, 8000000); both('DomesticRevenueServices', 9000000, 8000000); both('ExportRevenueServices', 0, 0);
+  both('InterestOnFixedDepositsCurrentInvestments', 100000, 50000);
+  both('SalariesAndWages', 3800000, 3500000); both('SalaryToDirectors', 1200000, 1000000);
+  both('InterestExpenseNoncurrentLoansBanks', 50000, 60000);
+  both('InformationTechnologyExpenses', 3045000, 2600000); both('Rent', 480000, 420000); both('PaymentsToAuditor', 75000, 60000); both('PaymentForAuditServices', 75000, 60000);
+  both('CurrentTaxPertainingToCurrentYear', 75000, 70000); both('DepreciationExpense', 150000, 140000);
+  // Cash flow statement (indirect), as for the C&I company.
+  both('AdjustmentsForFinanceCosts', 50000, 60000); both('AdjustmentsForDepreciationAndAmortisationExpense', 150000, 140000);
+  both('AdjustmentsForDecreaseIncreaseInTradeReceivablesCurrent', -150000, -150000); both('AdjustmentsForDecreaseIncreaseInOtherCurrentAssets', -100000, -50000);
+  both('AdjustmentsForIncreaseDecreaseInTradePayablesCurrent', 75000, 75000); both('AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities', 50000, 55000);
+  both('IncomeTaxesPaidRefundClassifiedAsOperatingActivities', 25000, 50000); both('IncomeTaxesPaidRefund', 25000, 50000);
+  both('PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities', 100000, 90000);
+  both('ProceedsFromIssuingShares', 100000, 0); both('RepaymentsOfBorrowingsClassifiedAsFinancingActivities', 100000, 100000);
+  both('DividendsPaidClassifiedAsFinancingActivities', 100000, 0); both('InterestPaidClassifiedAsFinancingActivities', 50000, 60000);
+  both('CashAndCashEquivalentsCashFlowStatement', 700000, 600000); put('CashAndCashEquivalentsCashFlowStatement', 'PY0', 500000);
+  // KMP: date of birth and qualification.
+  const kmp = [{ axis: 'KeyManagerialPersonnelsAndDirectorsAxis', typed: '1' }];
+  put('DateOfBirthOfKeyManagerialPersonnelOrDirector', 'CY', '1975-04-02', kmp); put('QualificationOfKeyManagerialPersonnelOrDirector', 'CY', 'Graduate', kmp);
+  for (const el of ['DepreciationMethodInvestmentPropertyCostModel', 'UsefulLivesOrDepreciationRatesInvestmentPropertyCostModel', 'DepreciationMethodBiologicalAssetsOtherThanBearerPlantsAtCost', 'UsefulLivesOrDepreciationRatesBiologicalAssetsOtherThanBearerPlantsAtCost']) both(el, 'Not applicable', 'Not applicable');
+  return k;
+}
+export const fullIndAs = () => ia(() => ({ ...sample({ ...noteDefaults(defaultsFull()), ...typedFull() }), figures: figuresFull() }));
+
+describe('a complete Ind AS company', () => {
+  it('passes every rule checked here', () => ia(() => {
+    const out = aoc4Instance(fullIndAs());
+    if (process.env.XBRL_OUT_IA) writeFileSync(process.env.XBRL_OUT_IA, out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
   }));
 });

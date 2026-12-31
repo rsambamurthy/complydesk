@@ -146,6 +146,12 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   }
 
   // 5. Totals that must agree with the statements.
+  // A last pass of totals: parts that came from a later note (e.g. equity share capital at the opening date, from the
+  // share capital note) give earlier notes' totals for that date too.
+  // Not a first-time adopter: no opening balance sheet, so no totals at the opening date there.
+  for (const note of notes()) if (statuses.find((x) => x.key === note.key)?.status !== 'na')
+    deriveCalc(note, titleOf(note), out, (f) => (f.period === 'PY0' && !firstTime && isTransitionItem(note, f.concept) ? false : add(f)), num);
+
   // Until the statements are read every balance-sheet figure is a nil placeholder: nothing to agree with yet.
   const statementsRead = input.base.some((f) => !f.dims?.length && typeof f.value === 'number' && f.value !== 0 && concept(f.concept)?.type === 'monetary');
   if (statementsRead) for (const note of notes()) for (const tie of note.ties ?? []) {
@@ -174,7 +180,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
     // note gives a break-up must agree with it, and a non-zero line needs at least one of its parts (statement lines
     // only; a dimensional row without parts isn't flagged).
     const notesAndStatements = [...base.filter((f) => !has.has(keyOf(f.concept, f.period, f.dims)) || has.get(keyOf(f.concept, f.period, f.dims)) === f), ...out];
-    issues.push(...checkCalculations(notesAndStatements, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }));
+    issues.push(...checkCalculations(notesAndStatements, noteRoles, 1, firstTime ? ['CY', 'PY', 'PY0'] : ['CY', 'PY'], { dims: true, section: (r) => sectionForElr(r) }));
   }
   // MCA's tool: a movement in a table (dividend, issue of shares …) entered for the current year needs the previous
   // year too — reported as 0 when there was none, and flagged so the CS checks it.
@@ -369,6 +375,10 @@ function deriveCalc(note: Note, section: string, out: Fact[], add: (f: Fact) => 
     let added = 0;
     const ctxs = new Map<string, { p: Period; dims?: Dim[] }>();
     for (const f of out) if (typeof f.value === 'number' && f.section === section) ctxs.set(`${f.period}|${dimSig(f.dims)}`, { p: f.period, dims: f.dims });
+    // Statement-level parts reported elsewhere (e.g. equity share capital at the opening date, from the share capital
+    // note) give this role's totals for that date too.
+    const childEls = new Set(arcs.map(([, c]) => c));
+    for (const f of out) if (typeof f.value === 'number' && !f.dims?.length && childEls.has(f.concept)) ctxs.set(`${f.period}|`, { p: f.period, dims: undefined });
     for (const { p, dims } of ctxs.values()) for (const [parent, children] of order) {
       if (num(parent, p, dims) !== null) continue;
       const vals = children.map(([c, w]) => { const v = num(c, p, dims); return v === null ? null : v * w; }).filter((v): v is number => v !== null);

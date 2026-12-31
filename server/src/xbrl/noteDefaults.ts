@@ -114,7 +114,7 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
       const hd: Dim[] = [...dims, { axis: 'NameOfShareholderAxis', member: `Shareholder${i + 1}Member` }];
       put('TypeOfShare', 'CY', cl.kind === 'PREFERENCE' ? 'Preference shares' : 'Equity shares', hd);
       put('NameOfShareholder', 'CY', h.name, hd);
-      put('PANOfShareholder', 'CY', h.pan?.toUpperCase() ?? null, hd);
+      put(pack().id === 'indas2017' ? 'PermanentAccountNumberOfShareholder' : 'PANOfShareholder', 'CY', h.pan?.toUpperCase() ?? null, hd);
       put('CountryOfIncorporationOrResidenceOfShareholder', 'CY', !h.nationality || /indian?/i.test(h.nationality) ? 'INDIA' : null, hd);
       put('NumberOfSharesHeldInCompany', 'CY', h.shares, hd);
       put('PercentageOfShareholdingInCompany', 'CY', Math.round((h.shares / n) * 10000) / 10000, hd);

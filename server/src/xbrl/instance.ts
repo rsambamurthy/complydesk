@@ -100,7 +100,8 @@ export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1,
       const pv = val.get(parent);
       const present = children.filter(([ch]) => val.has(ch));
       if (pv === undefined) {
-        if (present.some(([ch]) => val.get(ch) !== 0)) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p})${where} is missing but its parts are reported` });
+        // (A row of a table — dimensional — isn't flagged: MCA's tool asks for the total only at statement level.)
+        if (!sig && present.some(([ch]) => val.get(ch) !== 0)) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) is missing but its parts are reported` });
         continue;
       }
       if (!present.length) {
