@@ -84,6 +84,8 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
       put('NumberOfSharesPaidUp', p, shares, dims); put('ValueOfSharesCalled', p, money(shares), dims); put('ValueOfSharesPaidUp', p, money(shares), dims);
       put('AmountPerShareCalledInCaseSharesNotFullyCalled', p, 0, dims);
       put('NumberOfSharesOutstanding', p, shares, dims); put(capitalEl, p, money(shares), dims);
+      // MCA's tool asks for application money due for refund by class (a mandatory line, nil unless entered).
+      put('ApplicationMoneyReceivedForAllotmentOfSecuritiesAndDueForRefundAndInterestAccruedThereon', p, 0, dims);
     }
     // Reconciliation: change in the year = closing − opening; the opening of the previous year is asked for separately.
     const opening = { CY: py, PY: firstEquity ? d.sharesPyOpening : n } as const;
