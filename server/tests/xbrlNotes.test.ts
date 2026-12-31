@@ -52,13 +52,14 @@ function typed(): Record<string, string> {
   for (const [el, cy, py] of [['TradeReceivablesGross', 1100000, 950000], ['AllowanceForBadAndDoubtfulDebts', 0, 0], ['TradeReceivables', 1100000, 950000], ['TradeReceivablesDueByDirectors', 0, 0], ['TradeReceivablesDueByOtherOfficers', 0, 0], ['TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector', 0, 0]] as const) { put(el, 'CY', cy, tr); put(el, 'PY', py, tr); }
   // Tangible assets: computers. Gross 10,00,000 → +90,000 → 10,90,000 → +1,00,000 → 11,90,000; depreciation 1,40,000 then 1,50,000.
   const pc = { axis: 'ClassesOfTangibleAssetsAxis', member: 'ComputerEquipmentsMember' };
-  const gross = [pc, { axis: 'CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis', member: 'GrossCarryingAmountMember' }];
-  const acc = [pc, { axis: 'CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis', member: 'AccumulatedDepreciationAndImpairmentMember' }];
+  const owned = { axis: 'SubClassesOfTangibleAssetsAxis', member: 'OwnedAssetsMember' };
+  const gross = [pc, owned, { axis: 'CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis', member: 'GrossCarryingAmountMember' }];
+  const acc = [pc, owned, { axis: 'CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis', member: 'AccumulatedDepreciationAndImpairmentMember' }];
   put('TangibleAssets', 'PY0', 1000000, gross); put('AdditionsOtherThanThroughBusinessCombinationsTangibleAssets', 'PY', 90000, gross); put('TangibleAssets', 'PY', 1090000, gross);
   put('AdditionsOtherThanThroughBusinessCombinationsTangibleAssets', 'CY', 100000, gross); put('TangibleAssets', 'CY', 1190000, gross);
   put('TangibleAssets', 'PY0', 100000, acc); put('DepreciationTangibleAssets', 'PY', 140000, acc); put('TangibleAssets', 'PY', 240000, acc);
   put('DepreciationTangibleAssets', 'CY', 150000, acc); put('TangibleAssets', 'CY', 390000, acc);
-  put('DepreciationMethodTangibleAssets', 'CY', 'Written down value', [pc]); put('UsefulLivesOrDepreciationRatesTangibleAssets', 'CY', '3 years', [pc]);
+  for (const p of ['CY', 'PY'] as const) { put('DepreciationMethodTangibleAssets', p, 'Written down value', [pc, owned]); put('UsefulLivesOrDepreciationRatesTangibleAssets', p, '3 years', [pc, owned]); }
   // Text notes and the yes / no questions.
   for (const el of ['DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock', 'DisclosureOfEmployeeBenefitsExplanatoryTextBlock', 'DisclosureOfRevenueExplanatoryTextBlock', 'DisclosureInAuditorsReportExplanatoryTextBlock']) put(el, 'CY', 'As stated in the notes to accounts.');
   for (const el of ['WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa', 'WhetherThereAreAnyRelatedPartyTransactionsDuringYear', 'WhetherCompanyIsSubsidiaryCompany', 'WhetherCompanyHasInvestedInAssociates', 'WhetherCompanyHasAssociatesWhichAreYetToCommenceOperations', 'WhetherCompanyHasInvestedInJointVentures', 'WhetherCompanyHasJointVenturesWhichAreYetToCommenceOperations', 'WhetherCompanyHasJointVenturesLiquidatedOrSoldDuringYear', 'WhetherCompanyHasSubsidiaryCompanies', 'WhetherCompanyHasSubsidiaryCompaniesWhichAreYetToCommenceOperations', 'WhetherCompanyHasSubsidiaryCompaniesLiquidatedOrSoldDuringYear', 'WhetherAuditorsReportHasBeenQualifiedOrHasAnyReservationsOrContainsAdverseRemarks', 'WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014', 'WhetherThereAreContractsArrangementsTransactionsNotAtArmsLengthBasis', 'WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis']) put(el, 'CY', false);
@@ -97,6 +98,12 @@ function typed(): Record<string, string> {
   // Yes / no answers for the previous year too.
   for (const el of ['WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa', 'WhetherThereAreAnyRelatedPartyTransactionsDuringYear', 'WhetherCompanyIsSubsidiaryCompany', 'WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014', 'WhetherMoneyRaisedFromPublicOfferingDuringYear']) put(el, 'PY', false);
   put('WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany', 'PY', true);
+  // The previous year's shareholders over 5% (40,000 shares: 30,000 and 10,000).
+  for (const [i, name, pan, shares] of [[1, 'Anita Rao', 'ABCPR1234K', 30000], [2, 'Suresh Kumar Iyer', 'ABCPI4321L', 10000]] as const) {
+    const hd = [{ axis: 'ClassesOfShareCapitalAxis', member: 'EquityShares1Member' }, { axis: 'NameOfShareholderAxis', member: `Shareholder${i}Member` }];
+    put('TypeOfShare', 'PY', 'Equity shares', hd); put('NameOfShareholder', 'PY', name, hd); put('PANOfShareholder', 'PY', pan, hd); put('CountryOfIncorporationOrResidenceOfShareholder', 'PY', 'INDIA', hd);
+    put('NumberOfSharesHeldInCompany', 'PY', shares, hd); put('PercentageOfShareholdingInCompany', 'PY', shares / 40000, hd);
+  }
   // Directors' report: every mandatory text, briefly.
   for (const el of noteByKey('400400')!.parts.flatMap((p) => p.items).filter((i) => i.mandatory && (i.type === 'text' || i.type === 'string')).map((i) => i.el)) put(el, 'CY', 'Nil');
   return k;

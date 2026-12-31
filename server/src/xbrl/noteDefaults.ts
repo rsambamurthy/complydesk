@@ -73,7 +73,7 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
     const py = firstEquity ? d.sharesPy ?? n : n;
     const authorised = firstEquity && d.authorisedCapital && classes.filter((c) => c.kind !== 'PREFERENCE').length === 1 ? Math.round(d.authorisedCapital / par) : null;
     const money = (x: number) => Math.round(x * par * 100) / 100;
-    put('TypeOfShare', 'CY', cl.kind === 'PREFERENCE' ? `Preference shares of ₹${par} each` : `Equity shares of ₹${par} each`, dims);
+    for (const p of ['CY', ...(d.firstYear ? [] : ['PY'])] as P[]) put('TypeOfShare', p, cl.kind === 'PREFERENCE' ? `Preference shares of ₹${par} each` : `Equity shares of ₹${par} each`, dims);
     for (const [p, shares] of [['CY', n], ['PY', py]] as const) {
       put('ParValuePerShare', p, par, dims);
       if (authorised !== null) { put('NumberOfSharesAuthorised', p, authorised, dims); put('ValueOfSharesAuthorised', p, money(authorised), dims); }
@@ -88,19 +88,24 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
     // Reconciliation: change in the year = closing − opening; the opening of the previous year is asked for separately.
     const opening = { CY: py, PY: firstEquity ? d.sharesPyOpening : n } as const;
     if (opening.PY !== null && opening.PY !== undefined) { put('NumberOfSharesOutstanding', 'PY0', opening.PY, dims); put(capitalEl, 'PY0', money(opening.PY), dims); }
-    for (const [p, close] of [['CY', n], ['PY', py]] as const) {
-      const open = opening[p];
-      if (open === null || open === undefined) continue;
-      const change = close - open;
+    // MCA's tool: a movement reported for one year needs the other year too (0 when there was none).
+    const changes = (['CY', 'PY'] as const).map((p) => { const open = opening[p]; const close = p === 'CY' ? n : py; return open === null || open === undefined || close === null || close === undefined ? null : close - open; });
+    const issued = changes.some((c) => c !== null && c > 0); const reduced = changes.some((c) => c !== null && c < 0);
+    (['CY', 'PY'] as const).forEach((p, i) => {
+      const change = changes[i];
+      if (change === null) return;
       put('IncreaseDecreaseInNumberOfSharesOutstanding', p, change, dims); put('IncreaseDecreaseInShareCapital', p, money(change), dims);
-      if (change > 0) {
-        put('NumberOfOtherIssuesOfShares', p, change, dims); put('AggregateNumberOfSharesIssuedDuringPeriod', p, change, dims);
-        put('AmountOfOtherIssuesDuringPeriod', p, money(change), dims); put('AggregateAmountOfIncreaseInShareCapitalDuringPeriod', p, money(change), dims);
-      } else if (change < 0) {
-        put('OtherDecreaseInNumberOfShares', p, -change, dims); put('DecreaseInNumberOfSharesDuringPeriod', p, -change, dims);
-        put('OtherDecreaseInAmountOfShares', p, money(-change), dims); put('DecreaseInShareCapitalDuringPeriod', p, money(-change), dims);
+      if (issued) {
+        const up = Math.max(change, 0);
+        put('NumberOfOtherIssuesOfShares', p, up, dims); put('AggregateNumberOfSharesIssuedDuringPeriod', p, up, dims);
+        put('AmountOfOtherIssuesDuringPeriod', p, money(up), dims); put('AggregateAmountOfIncreaseInShareCapitalDuringPeriod', p, money(up), dims);
       }
-    }
+      if (reduced) {
+        const down = Math.max(-change, 0);
+        put('OtherDecreaseInNumberOfShares', p, down, dims); put('DecreaseInNumberOfSharesDuringPeriod', p, down, dims);
+        put('OtherDecreaseInAmountOfShares', p, money(down), dims); put('DecreaseInShareCapitalDuringPeriod', p, money(down), dims);
+      }
+    });
     // Shareholders holding more than 5% of the class.
     const big = cl.holders.filter((h) => n > 0 && h.shares / n > 0.05).sort((a, b) => b.shares - a.shares).slice(0, 20);
     big.forEach((h, i) => {
@@ -157,7 +162,7 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
   put('DateOfBoardOfDirectorsMeetingInWhichBoardReportReferredToUnderSection134WasApproved', 'CY', d.boardReportDate);
 
   // ---- Applicability that follows from the company's size (the person can change any of these).
-  put('WhetherCashFlowStatementIsApplicableOnCompany', 'CY', !(d.opc || d.small));
+  for (const p of ['CY', ...(d.firstYear ? [] : ['PY'])] as P[]) put('WhetherCashFlowStatementIsApplicableOnCompany', p, !(d.opc || d.small));
   const caroExempt = d.opc || d.small || (d.privateCo && (d.paidUp ?? 0) + (d.reserves ?? 0) <= CR && (d.borrowings ?? 0) <= CR && (d.revenue ?? 0) <= 10 * CR);
   put('WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany', 'CY', !caroExempt);
   if (d.privateCo || d.opc) { put('WhetherSecretarialAuditReportIsApplicableOnCompany', 'CY', false); put('WhetherMoneyRaisedFromPublicOfferingDuringYear', 'CY', false); }

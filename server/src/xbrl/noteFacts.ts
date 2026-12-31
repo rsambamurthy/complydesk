@@ -9,7 +9,7 @@ import { costDerivedTotals } from './costToolRules.js';
 import { pack, perPack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
 import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
-import { calcKey, checkDims, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
+import { calcKey, checkDims, hasPlainHome, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
 
 const NUMERIC = new Set(['monetary', 'shares', 'perShare', 'decimal', 'percent', 'pure', 'integer']);
 
@@ -83,7 +83,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
       const zero: string[] = []; const no: string[] = [];
       for (const el of new Set([...mandatoryIn(note.role), ...(note.mandatory ?? [])])) {
         const c = concept(el);
-        if (!c || c.abstract || cubesOf(el).length || !inNote(note, el, [])) continue;
+        if (!c || c.abstract || (cubesOf(el).length && !hasPlainHome(el)) || !inNote(note, el, [])) continue;
         // MCA's tool v5.1 asks for the previous year of every mandatory amount and yes/no answer outside the
         // current-year-only roles (e.g. "Whether company is subsidiary company" for both years); text: current year.
         const both = NUMERIC.has(c.type) || c.type === 'boolean';
@@ -176,6 +176,50 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
     const notesAndStatements = [...base.filter((f) => !has.has(keyOf(f.concept, f.period, f.dims)) || has.get(keyOf(f.concept, f.period, f.dims)) === f), ...out];
     issues.push(...checkCalculations(notesAndStatements, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }));
   }
+  // MCA's tool: a movement in a table (dividend, issue of shares …) entered for the current year needs the previous
+  // year too — reported as 0 when there was none, and flagged so the CS checks it.
+  if (pack().id !== 'cost2019' && !input.firstYear) {
+    const filled = new Set<string>();
+    for (const f of [...out]) {
+      const c = concept(f.concept);
+      if (f.period !== 'CY' || typeof f.value !== 'number' || (!f.dims?.length && !f.derived) || f.dims?.some((d) => d.typed) || c?.type !== 'monetary' || c.periodType !== 'd') continue;
+      const note = notes().find((n) => titleOf(n) === f.section);
+      if (!note || isCyOnly(note.role) || has.has(keyOf(f.concept, 'PY', f.dims))) continue;
+      add({ ...f, period: 'PY', value: 0, derived: true }); filled.add(labelOf(note, f.concept));
+    }
+    if (filled.size) issues.push({ level: 'look', section: 'Notes', text: `Previous year reported as 0 for ${[...filled].slice(0, 4).join(', ')}${filled.size > 4 ? '…' : ''} (entered for the current year only).` });
+  }
+
+  // MCA's tool (parent-child rule for every axis): an amount reported in a table at an axis's total needs at least one
+  // of the members under it — e.g. tangible assets by sub-class (owned / leased), receivables by security.
+  if (pack().id !== 'cost2019') {
+    const seen = new Set<string>();
+    for (const note of notes()) for (const part of note.parts) {
+      if (part.kind !== 'table') continue;
+      const amounts = new Set(part.items.filter((i) => NUMERIC.has(i.type) && i.type !== 'perShare' && i.type !== 'percent').map((i) => i.el));
+      for (const f of out) {
+        if (!amounts.has(f.concept) || typeof f.value !== 'number' || f.value === 0 || (f.period !== 'CY' && f.period !== 'PY') || !f.dims?.some((d) => part.axes.some((a) => a.axis === d.axis))) continue;
+        for (const ax of part.axes) {
+          if (ax.typed || f.dims.some((d) => d.axis === ax.axis)) continue;
+          const def = AXIS_DEFAULT(ax.axis);
+          // (MCA's exemption from adding up doesn't remove the need for a member: the tool asks for one anyway.)
+          if (!def) continue;
+          const kids = childrenOf(part.table, ax.axis, def);
+          if (!kids.length || kids.some((m) => has.has(keyOf(f.concept, f.period, [...f.dims!, { axis: ax.axis, member: m }])))) continue;
+          const k = `${f.concept}|${f.period}|${ax.axis}`;
+          if (seen.has(k)) continue; seen.add(k);
+          issues.push({ level: 'fix', section: f.section, concept: f.concept, text: `${labelOf(note, f.concept)} (${f.period === 'CY' ? 'current' : f.period === 'PY' ? 'previous' : 'opening'} year): give the break-up by ${axisLabel(ax.axis)} (e.g. ${kids.slice(0, 3).map((m) => memberLabel(m)).join(', ')}).` });
+        }
+      }
+    }
+  }
+
+  // MCA's tool: "Yes" to shareholders holding more than 5% needs the shareholders for that year.
+  for (const p of years) {
+    const yes = has.get(keyOf('WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany', p))?.value === true;
+    if (yes && !out.some((f) => f.concept === 'NumberOfSharesHeldInCompany' && f.period === p))
+      issues.push({ level: 'fix', section: 'Notes', concept: 'NumberOfSharesHeldInCompany', text: `Shareholders holding more than 5% (${p === 'CY' ? 'current' : 'previous'} year): answered Yes, so give the shareholders and their holdings for that year.` });
+  }
   // MCA's tool: a shareholder (more than 5%) resident in India needs a CIN or a PAN.
   for (const f of out) {
     if (f.concept !== 'CountryOfIncorporationOrResidenceOfShareholder' || String(f.value).toUpperCase() !== 'INDIA') continue;
@@ -198,6 +242,8 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
 const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const isCyOnly = (role: string) => pack().cyOnly.includes(role);
+const axisLabel = (axis: string) => (pack().LABELS[axis] ?? axis).replace(/ \[Axis\]$/, '').toLowerCase();
+const memberLabel = (m: string) => (pack().LABELS[m] ?? m).replace(/ \[Member\]$/, '').toLowerCase();
 
 /** Calculation arcs of every role, by parent and by child (cached per pack). */
 const calcIndex = perPack((pk) => {
@@ -269,13 +315,16 @@ function derive(part: TablePart, section: string, out: Fact[], has: Has, add: (f
         const d = f.dims?.find((x) => x.axis === ax.axis);
         if (!d?.member) continue;
         const parent = memberParent(part.table, ax.axis, d.member);
-        if (!parent || parentExempt(part.table, ax.axis, parent)) continue;
+        if (!parent) continue;
         const rest = f.dims!.filter((x) => x.axis !== ax.axis);
         const k = `${f.concept}|${f.period}|${dimSig(rest)}|${parent}`;
         const g = groups.get(k) ?? { el: f.concept, p: f.period, rest, parent, kids: [] };
         g.kids.push(f.value); groups.set(k, g);
       }
       for (const g of groups.values()) {
+        // A parent exempt from adding up (e.g. owned and leased assets) is still worked out when only one member under
+        // it is given — then the total is unambiguous (MCA's tool asks for the class totals).
+        if (parentExempt(part.table, ax.axis, g.parent) && g.kids.length !== 1) continue;
         const isDefault = AXIS_DEFAULT(ax.axis) === g.parent;
         const dims = isDefault ? g.rest : [...g.rest, { axis: ax.axis, member: g.parent }];
         if (has.has(keyOf(g.el, g.p, dims))) continue;

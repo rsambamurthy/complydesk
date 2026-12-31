@@ -59,10 +59,24 @@ export function childrenOf(table: string, axis: string, member: string) {
  * members in the axis's domain, never the default member, typed axes always given, other axes defaulted — and not
  * excluded by a notAll table. Elements outside every table must carry no dimensions.
  */
+/** Items presented in some role outside every table of that role. */
+const plainHome = perPack((pk) => {
+  const out = new Set<string>();
+  for (const [role, rows] of Object.entries(pk.PRES)) {
+    const inCube = new Set((pk.CUBES[role] ?? []).flatMap((c) => c.items));
+    for (const [el] of rows) if (!inCube.has(el)) out.add(el);
+  }
+  return out;
+});
+/** True when the item is presented outside every table in some role (a statement line). */
+export const hasPlainHome = (el: string) => plainHome().has(el);
 const noDefault = (axis: string) => (pack().NO_DEFAULT_AXES ?? []).includes(axis);
 export function checkDims(el: string, dims: Dim[] = []): string | null {
   const cs = cubesOf(el);
   if (!cs.length) return dims.length ? `${el} is not part of any table, so it can't carry ${dims.map((d) => d.axis).join(', ')}` : null;
+  // Without dimensions, an item shown outside any table in some role (a balance sheet line) is valid as it is — as in
+  // MCA's tool, which looks for a valid hypercube only for items that exist solely inside tables.
+  if (!dims.length && plainHome().has(el)) return null;
   let why = '';
   for (const c of cs) {
     const r = fits(c, el, dims);
@@ -80,9 +94,8 @@ function fits(c: Cube, el: string, dims: Dim[]): string | null {
     if (!d.member || !(d.member in a.parent)) return `${d.member ?? '(none)'} is not a member of ${d.axis} in ${c.table}`;
     if (axisDefault(d.axis) === d.member) return `${d.member} is the default of ${d.axis} and is never written`;
   }
-  // An axis with no default needs a member. So does one whose default the taxonomy marks not usable, for a fact that
-  // already carries dimensions (MCA's tool checks dimensional contexts only: a balance sheet total stays valid).
-  for (const a of c.axes) if (!dims.some((d) => d.axis === a.axis) && (isTyped(a.axis) || !axisDefault(a.axis) || (dims.length > 0 && noDefault(a.axis)))) return `${el} in ${c.table} needs ${a.axis}`;
+  // An axis with no default needs a member; so does one whose default the taxonomy marks not usable.
+  for (const a of c.axes) if (!dims.some((d) => d.axis === a.axis) && (isTyped(a.axis) || !axisDefault(a.axis) || noDefault(a.axis))) return `${el} in ${c.table} needs ${a.axis}`;
   for (const t of c.notAll[el] ?? []) {
     const ex = pack().NOT_ALL[t] ?? {};
     const hit = Object.entries(ex).every(([axis, ms]) => {
