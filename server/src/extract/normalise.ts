@@ -163,8 +163,9 @@ export function normalise(docType: DocType, raw: Any, ctx: Context = {}): Read {
     case 'FIN_STATEMENTS': {
       const signed = (v: unknown) => { if (v === null || v === undefined || v === '') return null; const x = typeof v === 'number' ? v : Number(String(v).replace(/[₹,\s]/g, '').replace(/^\((.*)\)$/, '-$1')); return Number.isFinite(x) ? Math.round(x) : null; };
       const figures: Figures = Object.fromEntries(ALL_LINES.map((l) => {
-        const src = (d.balanceSheet ?? {})[l.key] ?? (d.profitLoss ?? {})[l.key] ?? {};
-        return [l.key, { cy: signed(src.cy), py: signed(src.py) }];
+        const bsSrc = (d.balanceSheet ?? {})[l.key];
+        const src = bsSrc ?? (d.profitLoss ?? {})[l.key] ?? {};
+        return [l.key, { cy: signed(src.cy), py: signed(src.py), ...(bsSrc ? { py0: signed(bsSrc.py0) } : {}) }];
       }));
       const roundedTo = [1, 10, 100, 1000, 10000, 100000, 1000000].includes(Number(d.roundedTo)) ? Number(d.roundedTo) : 1;
       const standard = /ind/i.test(String(d.standard ?? '')) ? 'IND_AS' : 'AS';

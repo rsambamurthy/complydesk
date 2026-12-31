@@ -70,7 +70,11 @@ export const ALL_LINES = [...BALANCE_SHEET, ...PROFIT_LOSS].flatMap((g) => g.lin
 export const LINE = Object.fromEntries(ALL_LINES.map((l) => [l.key, l])) as Record<string, LineDef>;
 
 /** Figures in whole rupees: { shareCapital: { cy: 500000, py: 500000 }, … }. Missing = null. */
-export type Figures = Record<string, { cy: number | null; py: number | null }>;
+/** `py0`: the balance sheet at the start of the previous year — given only in a company's first Ind AS statements
+ * (the date of transition, Ind AS 101; MCA Ind AS business rule 16). Balance-sheet lines only. */
+export type Figures = Record<string, { cy: number | null; py: number | null; py0?: number | null }>;
+export const BS_LINES = BALANCE_SHEET.flatMap((g) => g.lines);
+export type Col = Year | 'py0';
 export interface Issue { level: 'fix' | 'look'; text: string; keys: string[] }
 
 const EQ_LIAB = ['shareCapital', 'reserves', 'shareWarrants', 'shareAppMoney', 'minorityInterest', 'ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions', 'stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'];
@@ -112,6 +116,15 @@ export function checkStatements(f: Figures, opts: { roundedTo?: number; paidUpOn
     if (pat !== null && pbt !== null && !near(expPat, pat, group ? 5 : 3)) out.push({ level: 'fix', text: `Profit for the year, ${yl}: profit before tax − taxes${group ? ' − minority interest + share of associates' : ''} = ${inr(expPat)}, the statement says ${inr(pat)}.`, keys: ['pat'] });
     for (const l of ALL_LINES) { const x = v(l.key, y); if (x !== null && x < 0 && !l.signed) out.push({ level: 'look', text: `${l.label} is negative (${yl}) — check the sign.`, keys: [l.key] }); }
   }
+  // Opening balance sheet (first Ind AS statements): it must balance too.
+  const o = (k: string) => f[k]?.py0 ?? null;
+  if (BS_LINES.some((l) => o(l.key) !== null)) {
+    const tEL = o('totalEqLiab'); const tA = o('totalAssets');
+    const sumO = (keys: string[]) => keys.reduce((s, k) => s + (o(k) ?? 0), 0);
+    if (tEL !== null && !near(sumO(EQ_LIAB), tEL, EQ_LIAB.length)) out.push({ level: 'fix', text: `Equity and liabilities, opening balance sheet: the lines add up to ${inr(sumO(EQ_LIAB))}, the total says ${inr(tEL)}.`, keys: ['totalEqLiab'] });
+    if (tA !== null && !near(sumO(ASSETS), tA, ASSETS.length)) out.push({ level: 'fix', text: `Assets, opening balance sheet: the lines add up to ${inr(sumO(ASSETS))}, the total says ${inr(tA)}.`, keys: ['totalAssets'] });
+    if (tEL !== null && tA !== null && !near(tEL, tA, 1)) out.push({ level: 'fix', text: `The opening balance sheet doesn’t balance: assets ${inr(tA)}, equity and liabilities ${inr(tEL)}.`, keys: ['totalAssets', 'totalEqLiab'] });
+  }
   const sc = v('shareCapital', 'cy');
   if (sc !== null && opts.paidUpOnRecord !== null && opts.paidUpOnRecord !== undefined && !near(sc, opts.paidUpOnRecord, 1))
     out.push({ level: 'look', text: `Share capital in the statements is ${inr(sc)}; Statutra has paid-up capital ${inr(opts.paidUpOnRecord)}. Update the client, or check for an allotment (PAS-3) during the year.`, keys: ['shareCapital'] });
@@ -144,10 +157,14 @@ export function xbrlRequired(x: { paidUp?: number | null; turnover?: number | nu
 export type StatementsKind = 'standalone' | 'consolidated';
 /** Form-data prefix of each set of statements: "fs.pat.cy" (standalone), "cfs.pat.cy" (consolidated). */
 export const FS_PREFIX: Record<StatementsKind, string> = { standalone: 'fs', consolidated: 'cfs' };
-export const fsKey = (line: string, y: Year, kind: StatementsKind = 'standalone') => `${FS_PREFIX[kind]}.${line}.${y}`;
+export const fsKey = (line: string, y: Col, kind: StatementsKind = 'standalone') => `${FS_PREFIX[kind]}.${line}.${y}`;
 /** The lines of one set of statements (the consolidated-only lines are left out of standalone ones). */
 export const linesOf = (kind: StatementsKind) => ALL_LINES.filter((l) => kind === 'consolidated' || !l.cfs);
 export function figuresFromFormData(formData: Record<string, string | undefined>, kind: StatementsKind = 'standalone'): Figures {
   const num = (s: string | undefined) => (s === undefined || s === '' ? null : Number(String(s).replace(/,/g, '')));
-  return Object.fromEntries(ALL_LINES.map((l) => [l.key, { cy: num(formData[fsKey(l.key, 'cy', kind)]), py: num(formData[fsKey(l.key, 'py', kind)]) }]));
+  const bs = new Set(BS_LINES.map((l) => l.key));
+  return Object.fromEntries(ALL_LINES.map((l) => {
+    const py0 = bs.has(l.key) ? num(formData[fsKey(l.key, 'py0', kind)]) : null;
+    return [l.key, { cy: num(formData[fsKey(l.key, 'cy', kind)]), py: num(formData[fsKey(l.key, 'py', kind)]), ...(py0 !== null ? { py0 } : {}) }];
+  }));
 }

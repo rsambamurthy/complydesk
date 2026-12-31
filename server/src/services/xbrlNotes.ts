@@ -15,6 +15,7 @@ import { belongsTo, decode, encode, notes, noteByKey, parseKey, type NoteValue }
 import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
 import { assertDailyLimit } from './extract.js';
 import { inPack, notesSources, xbrlData } from './xbrl.js';
+import { adoptsIndAsFirstTime } from '../xbrl/noteFacts.js';
 import { isConsolidated, nature, pack } from '../xbrl/pack.js';
 
 const { obligations: o, extractions: x, attachments } = schema;
@@ -61,6 +62,7 @@ async function getNoteIn(tenantId: string, obligationId: string, key: string) {
     parts: note.parts, value: decode(note, data.notes), defaults: decode(note, src.defaults), fixed: fixedHere,
     fixes: is.filter((i) => i.level === 'fix').map((i) => i.text), looks: is.filter((i) => i.level === 'look').map((i) => i.text),
     facts: status.facts, firstYear: data.firstYear,
+    openingBalanceSheet: adoptsIndAsFirstTime(data.notes) && !data.firstYear && !data.secondYear,
   };
 }
 

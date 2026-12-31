@@ -102,3 +102,34 @@ describe('AOC-4 XBRL in the Ind AS taxonomy', () => {
     expect(out.statuses.find((s) => s.key === '310000')?.status).toBe('na');
   }));
 });
+
+describe('first-time Ind AS adoption (business rule 16)', () => {
+  /** Facts of an element at the start of last year (instant 31 Mar 2024), no dimensions. */
+  const atOpening = (xml: string, el: string) => {
+    const ids = [...xml.matchAll(/<xbrli:context id="([^"]+)">((?:(?!<\/xbrli:context>)[\s\S])*)<\/xbrli:context>/g)].filter((m) => m[2].includes('<xbrli:instant>2024-03-31</xbrli:instant>') && !m[2].includes('segment') && !m[2].includes('scenario')).map((m) => m[1]);
+    return [...xml.matchAll(new RegExp(`<[\\w-]+:${el} contextRef="([^"]+)"[^>]*>([^<]*)<`, 'g'))].filter((m) => ids.includes(m[1])).map((m) => m[2]);
+  };
+  const opening = (): DefaultsIn => {
+    const d = defaultsIn(); const f = { ...d.figures! };
+    for (const [k, v] of Object.entries(f)) if (['shareCapital', 'reserves', 'ltBorrowings', 'tradePayables', 'stProvisions', 'otherCurLiab', 'totalEqLiab', 'ppe', 'tradeReceivables', 'cash', 'otherCurAssets', 'totalAssets'].includes(k)) f[k] = { ...v!, py0: v!.py };
+    return { ...d, figures: f };
+  };
+  const yes = { [factKey('WhetherCompanyHasAdoptedIndAsFirstTime', 'CY', [])]: 'true', [factKey('EquityAsPerIndianGaap', 'PY', [])]: '1450000' };
+  it('the opening balance sheet is filed for a first-time adopter: figures at the start of last year, totals worked out', () => ia(() => {
+    const out = aoc4Instance(sample({ ...noteDefaults(opening()), ...yes }));
+    expect(atOpening(out.xml, 'EquityShareCapital')).toEqual(['500000']);
+    expect(atOpening(out.xml, 'Equity')).toEqual(['1500000']);
+    expect(out.issues.filter((i) => /rule 16|Indian GAAP/.test(i.text))).toEqual([]);
+  }));
+  it('a missing opening figure or equity as per Indian GAAP is flagged', () => ia(() => {
+    const out = aoc4Instance(sample({ ...noteDefaults(defaultsIn()), [factKey('WhetherCompanyHasAdoptedIndAsFirstTime', 'CY', [])]: 'true' }));
+    expect(out.issues.some((i) => i.level === 'fix' && /opening balance sheet.*rule 16/.test(i.text))).toBe(true);
+    expect(out.issues.some((i) => i.level === 'fix' && /equity as per Indian GAAP/.test(i.text))).toBe(true);
+  }));
+  it('not asked of a company in its second year, and not filed when it isn’t a first-time adopter', () => ia(() => {
+    const second = aoc4Instance({ ...sample({ ...noteDefaults(defaultsIn()), [factKey('WhetherCompanyHasAdoptedIndAsFirstTime', 'CY', [])]: 'true' }), secondYear: true });
+    expect(second.issues.some((i) => /rule 16/.test(i.text))).toBe(false);
+    const no = aoc4Instance(sample(noteDefaults(opening())));
+    expect(atOpening(no.xml, 'Assets')).toEqual([]);
+  }));
+});

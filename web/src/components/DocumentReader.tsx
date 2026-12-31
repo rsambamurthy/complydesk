@@ -300,13 +300,16 @@ interface StatementLines { groups: { title: string; lines: { key: string; label:
 function StatementsReview({ read, obligationId, onDone, onCancel }: { read: Read; obligationId: string; onDone: (o: any) => void; onCancel: () => void }) {
   const v = read.values;
   const layout = useLoad<StatementLines>('/extract/statement-lines').data;
-  const [fig, setFig] = useState<Record<string, { cy: string; py: string }>>(() => Object.fromEntries(Object.entries(v.figures as Record<string, { cy: number | null; py: number | null }>).map(([k, x]) => [k, { cy: x.cy === null ? '' : x.cy.toLocaleString('en-IN'), py: x.py === null ? '' : x.py.toLocaleString('en-IN') }])));
+  const show = (n: number | null | undefined) => (n === null || n === undefined ? '' : n.toLocaleString('en-IN'));
+  const [fig, setFig] = useState<Record<string, { cy: string; py: string; py0?: string }>>(() => Object.fromEntries(Object.entries(v.figures as Record<string, { cy: number | null; py: number | null; py0?: number | null }>).map(([k, x]) => [k, { cy: show(x.cy), py: show(x.py), ...('py0' in x ? { py0: show(x.py0) } : {}) }])));
+  // First Ind AS statements carry a third balance-sheet column: the date of transition (start of the previous year).
+  const [opening, setOpening] = useState<boolean>(() => Object.values(v.figures as Record<string, { py0?: number | null }>).some((x) => x.py0 !== null && x.py0 !== undefined));
   const [issues, setIssues] = useState<{ level: 'fix' | 'look'; text: string; keys: string[] }[]>(v.issues);
   const [xbrl, setXbrl] = useState<boolean>(!!v.xbrl?.required);
   const [kind, setKind] = useState<'standalone' | 'consolidated'>(v.nature === 'consolidated' ? 'consolidated' : 'standalone');
   const s = useSave(onDone);
   const recheck = async (next: typeof fig) => { try { setIssues((await api<{ issues: typeof issues }>('/extract/statement-check', { body: { figures: next, roundedTo: v.roundedTo, obligationId } })).issues); } catch { /* keep the last result */ } };
-  const set = (k: string, y: 'cy' | 'py', val: string) => setFig((f) => ({ ...f, [k]: { ...f[k], [y]: val } }));
+  const set = (k: string, y: 'cy' | 'py' | 'py0', val: string) => setFig((f) => ({ ...f, [k]: { ...f[k], [y]: val } }));
   const bad = new Set(issues.filter((i) => i.level === 'fix').flatMap((i) => i.keys));
   const look = new Set([...issues.filter((i) => i.level === 'look').flatMap((i) => i.keys), ...Object.keys(read.check).filter((k) => k.startsWith('fs.')).map((k) => k.slice(3))]);
   const fixes = issues.filter((i) => i.level === 'fix').length;
@@ -323,21 +326,23 @@ function StatementsReview({ read, obligationId, onDone, onCancel }: { read: Read
         <div key={g.title}>
           <h4 style={{ margin: '6px 0 4px' }}>{g.title}</h4>
           <div className="table-wrap"><table className="table compact">
-            <thead><tr><th>Line</th><th className="num" style={{ width: 160 }}>Current year (₹)</th><th className="num" style={{ width: 160 }}>Previous year (₹)</th></tr></thead>
+            <thead><tr><th>Line</th><th className="num" style={{ width: 160 }}>Current year (₹)</th><th className="num" style={{ width: 160 }}>Previous year (₹)</th>{opening && 'py0' in (fig[g.lines[0]?.key] ?? {}) && <th className="num" style={{ width: 160 }}>Opening (transition) (₹)</th>}</tr></thead>
             <tbody>{g.lines.map((l) => (
               <tr key={l.key} className={l.total ? 'strong' : ''}>
                 <td className={bad.has(l.key) ? 'fs-bad' : look.has(l.key) ? 'fs-look' : ''}>{l.total ? <strong>{l.label}</strong> : l.label}</td>
-                {(['cy', 'py'] as const).map((y) => <td key={y} className="num"><input inputMode="numeric" className="fs-input" aria-label={`${l.label} ${y === 'cy' ? 'current' : 'previous'} year`}
+                {((opening && 'py0' in (fig[l.key] ?? {}) ? ['cy', 'py', 'py0'] : ['cy', 'py']) as ('cy' | 'py' | 'py0')[]).map((y) => <td key={y} className="num"><input inputMode="numeric" className="fs-input" aria-label={`${l.label} ${y === 'cy' ? 'current year' : y === 'py' ? 'previous year' : 'opening balance sheet'}`}
                   value={fig[l.key]?.[y] ?? ''} onChange={(e) => set(l.key, y, e.target.value)} onBlur={() => recheck(fig)} /></td>)}
               </tr>
             ))}</tbody>
           </table></div>
         </div>
       ))}
+      {v.standard === 'IND_AS' && <label className="check-row" style={{ marginTop: 6 }}><input type="checkbox" checked={opening} onChange={(e) => setOpening(e.target.checked)} />
+        <span>First Ind AS financial statements — the balance sheet also shows the date of transition<span className="muted small block">MCA then needs the opening balance sheet (start of the previous year) too.</span></span></label>}
       {v.xbrl && <label className="check-row" style={{ marginTop: 6 }}><input type="checkbox" checked={xbrl} onChange={(e) => setXbrl(e.target.checked)} />
         <span>The company files in XBRL (AOC-4 XBRL){v.xbrl.required ? <span className="muted small block">Required: {v.xbrl.reasons.join('; ')}.</span> : <span className="muted small block">Not required by the figures — tick only if listed / a listed company’s subsidiary, Ind AS, or filed in XBRL before.</span>}</span></label>}
       <Actions busy={s.busy} error={s.error} label={fixes ? `Save anyway (${fixes} to fix)` : 'Save to the filing'} onCancel={onCancel}
-        onSave={() => s.save(() => api(`/extract/${read.id}/apply`, { body: { obligationId, figures: fig, filesXbrl: xbrl, statements: kind } }))} />
+        onSave={() => s.save(() => api(`/extract/${read.id}/apply`, { body: { obligationId, figures: opening ? fig : Object.fromEntries(Object.entries(fig).map(([k, x]) => [k, { cy: x.cy, py: x.py }])), filesXbrl: xbrl, statements: kind } }))} />
     </>
   );
 }

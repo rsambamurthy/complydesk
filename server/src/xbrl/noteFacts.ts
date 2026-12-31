@@ -12,7 +12,14 @@ import { calcKey, checkDims, childrenOf, cubesOf, elrOf, conditionalIn, isCountr
 
 const NUMERIC = new Set(['monetary', 'shares', 'perShare', 'decimal', 'percent', 'pure', 'integer']);
 
-export interface NotesIn { values: Record<string, string>; base: Fact[]; firstYear: boolean; opc: boolean; small: boolean }
+export interface NotesIn {
+  values: Record<string, string>; base: Fact[]; firstYear: boolean; opc: boolean; small: boolean;
+  /** The company's second financial year (Ind AS rule 16 doesn't ask it for an opening balance sheet). */
+  secondYear?: boolean;
+}
+/** Ind AS: the company adopted Ind AS for the first time this year (answer in [610900]). */
+export const adoptsIndAsFirstTime = (values: Record<string, string>) => pack().id === 'indas2017' && /^(true|yes)$/i.test(values['WhetherCompanyHasAdoptedIndAsFirstTime@CY'] ?? '');
+const isTransitionItem = (note: Note, el: string) => note.parts.some((p) => p.kind === 'fields' && p.items.some((i) => i.el === el && i.transition));
 export interface NoteStatus { key: string; title: string; status: Status; facts: number; why?: string }
 
 /** The context a note's status is decided on: current-year statement figures and answers already given. */
@@ -42,6 +49,9 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   const add = (f: Fact) => { const k = keyOf(f.concept, f.period, f.dims); if (has.has(k)) return false; has.set(k, f); out.push(f); return true; };
   const num = (el: string, p: Period, dims?: Dim[]) => { const v = has.get(keyOf(el, p, dims))?.value; return typeof v === 'number' ? v : null; };
   const years: Period[] = input.firstYear ? ['CY'] : ['PY', 'CY'];
+  const firstTime = adoptsIndAsFirstTime(values);
+  // The opening balance sheet is being given (first-time adopter, past its second year, with opening figures entered).
+  const openingGiven = (note: Note) => firstTime && !input.firstYear && !input.secondYear && out.some((f) => f.period === 'PY0' && f.section === titleOf(note) && !f.dims?.length);
 
   const statuses: NoteStatus[] = [];
   const gateNo = pack().id === 'indas2017';
@@ -56,6 +66,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
       const f = parseKey(k);
       if (!f || !inNote(note, f.el, f.dims)) continue;
       if (input.firstYear && f.p !== 'CY') continue;
+      if (f.p === 'PY0' && !firstTime && isTransitionItem(note, f.el)) continue;   // opening balance sheet: first-time adopters only
       const v = coerce(f.el, raw);
       if (v === null) { issues.push({ level: 'fix', section, concept: f.el, text: `${f.el}: “${raw}” is not a valid value` }); continue; }
       add({ section, concept: f.el, period: f.p, value: v, dims: f.dims.length ? f.dims : undefined });
@@ -71,7 +82,7 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
       for (const el of new Set([...mandatoryIn(note.role), ...(note.mandatory ?? [])])) {
         const c = concept(el);
         if (!c || c.abstract || cubesOf(el).length || !inNote(note, el, [])) continue;
-        const periods: Period[] = NUMERIC.has(c.type) && !isCyOnly(note.role) ? years : ['CY'];
+        const periods: Period[] = NUMERIC.has(c.type) && !isCyOnly(note.role) ? [...years, ...(openingGiven(note) && isTransitionItem(note, el) ? ['PY0' as Period] : [])] : ['CY'];
         for (const p of periods) {
           if (has.has(keyOf(el, p))) continue;
           if (NUMERIC.has(c.type)) { add({ section, concept: el, period: p, value: 0 }); zero.push(el); }
@@ -103,6 +114,21 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
       const rows = out.some((f) => !f.derived && part?.items.some((i) => i.el === f.concept) && f.dims?.some((d) => axes.has(d.axis)));
       if (!rows) issues.push({ level: 'fix', section, text: `${note.title}: add ${need.label}.` });
     }
+  }
+
+  // 4b. Ind AS business rule 16: a first-time adopter gives the balance sheet at the date of transition (start of last
+  // year) for every figure it gives this year or last year — not in the company's first or second financial year.
+  if (firstTime) {
+    const bs = notes().find((n) => n.key === '110000');
+    if (bs && !input.firstYear && !input.secondYear) {
+      const sec = titleOf(bs);
+      const given = new Set(out.filter((f) => f.section === sec && !f.dims?.length && (f.period === 'CY' || f.period === 'PY') && isTransitionItem(bs, f.concept)).map((f) => f.concept));
+      const missing = [...given].filter((el) => !has.has(keyOf(el, 'PY0')));
+      if (missing.length) issues.push({ level: 'fix', section: sec, text: `First-time Ind AS adoption: the opening balance sheet (start of last year) needs ${missing.length === 1 ? labelOf(bs, missing[0]) : `${missing.length} figures, e.g. ${missing.slice(0, 3).map((el) => labelOf(bs, el)).join(', ')}`} (rule 16).` });
+    }
+    const fta = notes().find((n) => n.key === '610900');
+    if (fta && !has.has(keyOf('EquityAsPerIndianGaap', 'CY')) && !has.has(keyOf('EquityAsPerIndianGaap', 'PY')))
+      issues.push({ level: 'fix', section: titleOf(fta), concept: 'EquityAsPerIndianGaap', text: 'First-time Ind AS adoption: equity as per Indian GAAP is required (reconciliation to Ind AS equity).' });
   }
 
   // 5. Totals that must agree with the statements.

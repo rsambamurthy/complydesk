@@ -107,6 +107,15 @@ the consolidated statements only).
   assets / liabilities) are typed or read with AI. Share capital: equity classes only (`ClassesOfEquityShareCapitalAxis`;
   preference shares are usually financial liabilities under Ind AS). Totals (Equity, Assets…) come from the
   calculation linkbase.
+- **First-time adoption (Ind AS business rule 16).** When "Whether company has adopted Ind AS first time" ([610900])
+  is Yes, every [110000] balance-sheet figure given for this year or last year needs one at the date of transition
+  (PY0 = start of last year), not in the company's first or second financial year. Statement lines carry a third
+  balance-sheet column `py0` (`Figures`, `fs.<line>.py0`; read by the FIN_STATEMENTS reader as the transition column;
+  the reviewer ticks "First Ind AS financial statements"; Ind AS form packs show the column). [110000] items are marked
+  `transition` (PY0 shown and filed only for first-time adopters); totals at PY0 come from the calculation linkbase,
+  mandatory blanks at PY0 are 0 once opening figures are entered, and a missing opening figure or "Equity as per
+  Indian GAAP" is a fix (`noteFacts.ts`, `adoptsIndAsFirstTime`). The opening balance sheet must balance
+  (`checkStatements`).
 - Every Ind AS note asks "Whether there are any …" (mandatory). Unanswered, it is reported as **No** with a warning on
   the note, so the CS confirms it.
 - Tests `server/tests/xbrlIndAs.test.ts`; the smoke (`smoke-xbrl.ts`) switches the demo client to Ind AS and writes

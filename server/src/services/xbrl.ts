@@ -58,6 +58,7 @@ export async function notesSources(tenantId: string, obligationId: string) {
   const equity = members.filter((m) => m.shareClass !== 'PREFERENCE');
   const par = equity.length ? equity[0].faceValue : null;
   const firstYear = !!c.incorporationDate && c.incorporationDate >= `${ob.fy}-04-01`;
+  const secondYear = !firstYear && !!c.incorporationDate && c.incorporationDate >= `${ob.fy - 1}-04-01`;
   const opc = /OPC/.test(c.cin ?? '') || c.companyType === 'OPC';
   const paidUp = figures.shareCapital?.cy ?? (c.paidUpCapital ? Number(c.paidUpCapital) : null);
   const turnover = figures.revenue?.cy ?? null;
@@ -77,7 +78,7 @@ export async function notesSources(tenantId: string, obligationId: string) {
   const saved = ((isConsolidated() ? (ob as any).xbrlNotesCfs : (ob as any).xbrlNotes) ?? {}) as Record<string, string>;
   const values: Record<string, string> = { ...defaults };
   for (const [k, v] of Object.entries(saved)) { if (v === '') delete values[k]; else values[k] = v; }
-  return { ob, ctx, clientId, fd, figures, defaults, saved, values, firstYear, size: { opc, small }, par, signers };
+  return { ob, ctx, clientId, fd, figures, defaults, saved, values, firstYear, secondYear, size: { opc, small }, par, signers };
 }
 
 export async function xbrlData(tenantId: string, obligationId: string): Promise<{ data: XbrlData; fileName: string; clientId: string }> {
@@ -92,7 +93,7 @@ export async function xbrlData(tenantId: string, obligationId: string): Promise<
   const auditor = ctx.auditors.find((a: any) => a.current) ?? null;
   const [adt1] = await db.select({ srn: o.srn }).from(o).where(and(eq(o.clientId, clientId), eq(o.ruleCode, 'ADT1'), isNotNull(o.srn))).orderBy(desc(o.filedOn)).limit(1);
   const data: XbrlData = {
-    fy: ob.fy, firstYear: s.firstYear,
+    fy: ob.fy, firstYear: s.firstYear, secondYear: s.secondYear,
     company: {
       cin: c.cin, name: c.name, pan: pf.pan || null, address: c.registeredOffice ?? '', incorporationDate: c.incorporationDate ?? null,
       category: pf['xbrl.category'] || 'Company limited by shares, Indian Non-Government company', listed: false, industry: pf['xbrl.industry'] || 'Commercial and Industrial',

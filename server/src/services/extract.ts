@@ -17,7 +17,7 @@ import { getClient, createClient, updateClient, peopleSvc, shareholdersSvc, audi
 import { syncClient, rulesFor } from '../compliance/sync.js';
 import { addEvent } from './obligations.js';
 import { saveInputs } from './eforms.js';
-import { fsKey, linesOf, type StatementsKind } from '../financials/statements.js';
+import { BS_LINES, fsKey, linesOf, type Col, type StatementsKind } from '../financials/statements.js';
 
 /** Filings that carry financial statements. */
 export const AOC4_CODES = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL', 'AOC4_CFS'];
@@ -254,7 +254,8 @@ export async function applyRead(staff: StaffCtx, id: string, body: Record<string
         if (ob.ruleCode !== 'AOC4_XBRL' || !c.flags?.consolidated) throw new HttpError(400, 'Consolidated statements go on AOC-4 CFS, or on AOC-4 XBRL for a client marked as having subsidiaries, associates or joint ventures');
       }
       const values: Record<string, string> = {};
-      for (const l of linesOf(kind)) for (const y of ['cy', 'py'] as const) {
+      const bsKeys = new Set(BS_LINES.map((l) => l.key));
+      for (const l of linesOf(kind)) for (const y of (bsKeys.has(l.key) ? ['cy', 'py', 'py0'] : ['cy', 'py']) as Col[]) {
         const v = body.figures?.[l.key]?.[y];
         if (v === null || v === undefined || v === '') { values[fsKey(l.key, y, kind)] = ''; continue; }
         const x = Number(String(v).replace(/,/g, ''));

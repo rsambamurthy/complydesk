@@ -22,7 +22,11 @@ export interface NoteCtx {
   opc: boolean; small: boolean; firstYear: boolean;
 }
 
-export interface Item { el: string; label: string; type: string; periods: P[]; mandatory?: boolean; enum?: string[]; depth?: number; heading?: boolean }
+export interface Item {
+  el: string; label: string; type: string; periods: P[]; mandatory?: boolean; enum?: string[]; depth?: number; heading?: boolean;
+  /** Ind AS balance sheet: also reported at the date of transition (PY0) when the company adopts Ind AS for the first time (rule 16). */
+  transition?: boolean;
+}
 export interface FieldsPart { kind: 'fields'; key: string; title: string; role: string; items: Item[] }
 export interface RowAxis { axis: string; label: string; typed?: boolean; sequence?: boolean; members: { member: string; label: string; depth: number }[] }
 export interface TablePart {
@@ -244,6 +248,8 @@ function forNature(n: Note | null): Note | null {
 }
 /** Ind AS: one cash flow statement, by the method chosen in general information; titles tidied. */
 const OVERRIDES_INDAS: Record<string, (n: Note) => Note | null> = {
+  // First Ind AS statements: the balance sheet at the date of transition too (business rule 16; PY0 = start of last year).
+  '110000': (n) => ({ ...n, parts: n.parts.map((p) => (p.kind !== 'fields' ? p : { ...p, items: p.items.map((i) => (!i.heading && concept(i.el)?.periodType === 'i' && isMonetary(i.el) ? { ...i, periods: ['PY0', 'PY', 'CY'] as P[], transition: true } : i)) })) }),
   '310000': (n) => ({ ...n, title: 'Cash flow statement (direct method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? 'required' : 'na'), why: 'Only the method chosen in general information is filed.' }),
   '320000': (n) => ({ ...n, title: 'Cash flow statement (indirect method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? 'na' : 'required'), why: 'Only the method chosen in general information is filed.' }),
   '610200': (n) => ({ ...n, title: 'Corporate information and statement of Ind AS compliance' }),

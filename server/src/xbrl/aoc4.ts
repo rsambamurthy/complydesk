@@ -45,6 +45,8 @@ export type Pair = { cy: number | null; py: number | null };
 export interface Person { name: string; din?: string | null; pan?: string | null; designation?: string | null; date?: string | null }
 export interface XbrlData {
   fy: number; firstYear: boolean;
+  /** The company's second financial year (no opening balance sheet for a first-time Ind AS adopter then). */
+  secondYear?: boolean;
   company: { cin: string; name: string; pan?: string | null; address: string; incorporationDate: string | null; category: string; listed: boolean; industry: string };
   details: { rounding: string; employees: number | null; boardMeetingDate: string | null; cashFlowMethod: string; booksElectronic: boolean; sustainabilityReport: boolean };
   figures: Figures;
@@ -232,7 +234,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
   if (!indAs) issues.push(...checkCalculations(facts, ['BalanceSheet', 'StatementOfProfitAndLoss']));
 
   // ---- Notes ([100300] onwards): typed and from the records; derived totals; MCA's table and tie rules.
-  const n = buildNoteFacts({ values: d.notes, base: facts, firstYear: d.firstYear, opc: d.size.opc, small: d.size.small });
+  const n = buildNoteFacts({ values: d.notes, base: facts, firstYear: d.firstYear, secondYear: d.secondYear, opc: d.size.opc, small: d.size.small });
   return { facts: [...facts, ...n.facts], base: facts, issues: [...issues, ...n.issues], statuses: n.statuses };
 }
 

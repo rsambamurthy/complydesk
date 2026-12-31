@@ -23,7 +23,7 @@ export interface DefaultsIn {
   pat: { cy: number | null; py: number | null }; csr: number | null;
   paidUp: number | null; reserves: number | null; borrowings: number | null; revenue: number | null; pbt: number | null;
   /** Ind AS only: statement lines read on the filing (Schedule III line keys), for the balance sheet and P&L notes. */
-  figures?: Record<string, { cy: number | null; py: number | null } | undefined>;
+  figures?: Record<string, { cy: number | null; py: number | null; py0?: number | null } | undefined>;
 }
 
 const DESIG: Record<string, string> = {
@@ -51,6 +51,7 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
     for (const [line, el] of Object.entries(lineMap)) {
       const f = d.figures[line];
       for (const p of ['CY', 'PY'] as const) put(el, p, f?.[p === 'CY' ? 'cy' : 'py']);
+      put(el, 'PY0', f?.py0);   // opening balance sheet (first Ind AS statements; balance-sheet lines only)
     }
     if (isConsolidated()) for (const p of ['CY', 'PY'] as const) {
       const y = p === 'CY' ? 'cy' : 'py'; const owners = d.figures.pat?.[y]; const nci = d.figures.minorityProfit?.[y];
@@ -169,7 +170,7 @@ export const INDAS_LINE: Record<string, string> = {
   ltProvisions: 'ProvisionsNoncurrent', stBorrowings: 'BorrowingsCurrent', tradePayables: 'TradePayablesCurrent', otherCurLiab: 'OtherCurrentLiabilities',
   stProvisions: 'ProvisionsCurrent', totalEqLiab: 'EquityAndLiabilities', ppe: 'PropertyPlantAndEquipment', intangibles: 'OtherIntangibleAssets',
   cwip: 'CapitalWorkInProgress', intangiblesDev: 'IntangibleAssetsUnderDevelopment', ncInvestments: 'NoncurrentInvestments', deferredTaxAsset: 'DeferredTaxAssetsNet',
-  otherNcAssets: 'OtherNoncurrentAssets', curInvestments: 'CurrentInvestments', inventories: 'Inventories', tradeReceivables: 'TradeReceivablesCurrent',
+  otherNcAssets: 'OtherNoncurrentAssets', curInvestments: 'CurrentInvestments', inventories: 'Inventories', tradeReceivables: 'TradeReceivablesCurrent', cash: 'CashAndCashEquivalents',
   otherCurAssets: 'OtherCurrentAssets', totalAssets: 'Assets',
   revenue: 'RevenueFromOperations', otherIncome: 'OtherIncome', totalIncome: 'Income', materials: 'CostOfMaterialsConsumed', purchases: 'PurchasesOfStockInTrade',
   inventoryChange: 'ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade', employee: 'EmployeeBenefitExpense', finance: 'FinanceCosts',

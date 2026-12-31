@@ -12,7 +12,7 @@ import { DropZone } from './DropZone';
 
 type P = 'CY' | 'PY' | 'PY0';
 type Cell = Partial<Record<P, string>>;
-interface Item { el: string; label: string; type: string; periods: P[]; mandatory?: boolean; enum?: string[]; depth?: number; heading?: boolean }
+interface Item { el: string; label: string; type: string; periods: P[]; mandatory?: boolean; enum?: string[]; depth?: number; heading?: boolean; transition?: boolean }
 interface RowAxis { axis: string; label: string; typed?: boolean; sequence?: boolean; members: { member: string; label: string; depth: number }[] }
 interface FieldsPart { kind: 'fields'; key: string; title: string; items: Item[] }
 interface TablePart {
@@ -26,6 +26,8 @@ interface NoteRow { key: string; role: string; title: string; status: 'required'
 interface NoteDetail {
   key: string; title: string; status: NoteRow['status']; why: string | null; prefilled: string | null; parts: Part[]; value: Value; defaults: Value;
   fixed: Record<string, Partial<Record<P, string>>>; fixes: string[]; looks: string[]; facts: number; firstYear: boolean;
+  /** Ind AS: whether the company adopted Ind AS for the first time (then the balance sheet has an opening column). */
+  openingBalanceSheet?: boolean;
 }
 
 const PERIOD: Record<P, string> = { CY: 'This year', PY: 'Last year', PY0: 'Start of last year' };
@@ -106,7 +108,7 @@ function NoteModal({ obligationId, doc, noteKey, onClose, onSaved }: { obligatio
           {d.fixes.length > 0 && <Alert kind="error"><strong>Needed before filing</strong><ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{d.fixes.map((t) => <li key={t}>{t}</li>)}</ul></Alert>}
           {d.looks.length > 0 && <Alert kind="warning"><ul style={{ margin: 0, paddingInlineStart: 18 }}>{d.looks.map((t) => <li key={t}>{t}</li>)}</ul></Alert>}
           {dirty && <p className="small warn-text">Unsaved changes — the checks above refresh when you save.</p>}
-          {d.parts.map((p) => p.kind === 'fields'
+          {d.parts.map((p) => (d.openingBalanceSheet || p.kind !== 'fields' ? p : { ...p, items: p.items.map((i) => (i.transition ? { ...i, periods: i.periods.filter((x) => x !== 'PY0') } : i)) })).map((p) => p.kind === 'fields'
             ? <FieldsEditor key={p.key} part={p} value={(value[p.key] as Record<string, Cell>) ?? {}} defaults={(d.defaults[p.key] as Record<string, Cell>) ?? {}} fixed={d.fixed} firstYear={d.firstYear} onChange={(x) => setPart(p.key, x)} />
             : <TableEditor key={p.key} part={p} rows={(value[p.key] as Row[]) ?? []} defaults={(d.defaults[p.key] as Row[]) ?? []} firstYear={d.firstYear} onChange={(x) => setPart(p.key, x)} />)}
         </>

@@ -37,6 +37,9 @@ const director = obj({
 /** Each Schedule III line as { cy, py } in rupees — the line list is the one the checks use (financials/statements.ts). */
 const yearPair = (label: string): Schema => obj({ cy: n(`${label}, current year, ${MONEY}`), py: n(`${label}, previous year, ${MONEY}`) });
 const lines = (groups: typeof BALANCE_SHEET) => obj(Object.fromEntries(groups.flatMap((g) => g.lines).map((l) => [l.key, yearPair(l.label)])));
+/** Balance-sheet lines with a third column: first Ind AS statements also show the balance sheet at the date of transition. */
+const yearTriple = (label: string): Schema => obj({ cy: n(`${label}, current year, ${MONEY}`), py: n(`${label}, previous year, ${MONEY}`), py0: n(`${label}, at the date of transition to Ind AS (the third balance sheet column, start of the previous year) — only in a company's first Ind AS statements, else null, ${MONEY}`) });
+const bsLines = (groups: typeof BALANCE_SHEET) => obj(Object.fromEntries(groups.flatMap((g) => g.lines).map((l) => [l.key, yearTriple(l.label)])));
 
 export interface DocDef {
   label: string;
@@ -178,7 +181,7 @@ export const DOC_TYPES: Record<DocType, DocDef> = {
       nature: s('STANDALONE, or CONSOLIDATED when these are consolidated financial statements'),
       roundedTo: n('The smallest amount shown, in rupees (see guidance)'),
       grossTurnover: n(`Gross turnover including duties and taxes, if stated, ${MONEY}`),
-      balanceSheet: lines(BALANCE_SHEET),
+      balanceSheet: bsLines(BALANCE_SHEET),
       profitLoss: lines(PROFIT_LOSS),
     }),
   },

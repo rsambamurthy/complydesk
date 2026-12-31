@@ -132,5 +132,22 @@ ok(bsNote.defaults && JSON.stringify(bsNote.defaults).includes('EquityShareCapit
 const iaXml = await call(`/obligations/${xb.id}/xbrl.xml`, { raw: true });
 ok(iaXml.text.includes('Taxonomy/Ind/in-ci-ent-2017-03-31.xsd') && iaXml.text.includes('<ind-as:EquityShareCapital'), 'Ind AS XML: schema and equity share capital');
 writeFileSync(process.env.XBRL_OUT_INDAS ?? '/tmp/smoke-aoc4-xbrl-indas.xml', iaXml.text);
+
+// First-time Ind AS adoption (rule 16): the opening balance sheet, at the start of last year.
+const iaPack = await call(`/obligations/${xb.id}/form`);
+const pyVals = Object.fromEntries(iaPack.parts.flatMap((p: any) => p.fields).filter((f: any) => /^fs\.\w+\.py$/.test(f.key) && f.value !== null && f.value !== '').map((f: any) => [f.key, f.value]));
+ok(iaPack.parts.some((p: any) => p.fields.some((f: any) => f.key === 'fs.totalAssets.py0')), 'Ind AS form pack: opening balance sheet column');
+const openingVals = Object.fromEntries(Object.entries(pyVals).filter(([k]) => iaPack.parts.flatMap((p: any) => p.fields).some((f: any) => f.key === k.replace(/\.py$/, '.py0'))).map(([k, v]) => [k.replace(/\.py$/, '.py0'), String(v).replace(/,/g, '')]));
+await call(`/obligations/${xb.id}/form`, { method: 'PUT', body: { values: openingVals } });
+const fta = await call(`/obligations/${xb.id}/xbrl/notes/610900`);
+const ftaPart = fta.parts.find((p: any) => p.kind === 'fields');
+await call(`/obligations/${xb.id}/xbrl/notes/610900`, { method: 'PUT', body: { value: { [ftaPart.key]: { WhetherCompanyHasAdoptedIndAsFirstTime: { CY: 'true' }, EquityAsPerIndianGaap: { PY: '1500000' } } } } });
+const bs2 = await call(`/obligations/${xb.id}/xbrl/notes/110000`);
+ok(bs2.openingBalanceSheet === true, 'first-time adopter: the balance sheet note shows the opening column');
+const iaRep = await call(`/obligations/${xb.id}/xbrl`);
+ok(!iaRep.issues.some((i: any) => /rule 16|Indian GAAP/.test(i.text)), 'rule 16 met: opening figures for every balance sheet figure');
+const ftaXml = await call(`/obligations/${xb.id}/xbrl.xml`, { raw: true });
+ok(ftaXml.text.includes(`<xbrli:instant>${xb.fy - 1}-03-31</xbrli:instant>`) && ftaXml.text.includes('EquityAsPerIndianGaap'), 'Ind AS XML: opening balance sheet context and equity as per Indian GAAP');
+writeFileSync(process.env.XBRL_OUT_INDAS_FTA ?? '/tmp/smoke-aoc4-xbrl-indas-fta.xml', ftaXml.text);
 await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...now.client, flags: { ...now.client.flags, indAs: false } } });
 console.log('\nAOC-4 XBRL smoke passed');

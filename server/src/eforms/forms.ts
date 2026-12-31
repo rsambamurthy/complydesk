@@ -5,7 +5,7 @@
  */
 import type { FieldSpec, FormCtx, FormSpec, PartSpec, Person } from './build.js';
 import { agmLastDate, firstFy, fyLabel } from '../compliance/dates.js';
-import { BALANCE_SHEET, PROFIT_LOSS, ALL_LINES, fsKey, figuresFromFormData, netWorth, type StatementsKind } from '../financials/statements.js';
+import { BALANCE_SHEET, PROFIT_LOSS, ALL_LINES, fsKey, figuresFromFormData, netWorth, type Col, type StatementsKind } from '../financials/statements.js';
 
 const fmt = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }) : null);
 const num = (n: number | string | null | undefined) => (n === null || n === undefined || n === '' ? null : Number(n).toLocaleString('en-IN'));
@@ -125,13 +125,17 @@ const annualReturn = (form: 'MGT-7' | 'MGT-7A'): FormSpec => ({
 
 // ---- AOC-4 ------------------------------------------------------------------------------------------------------
 /** Part B: Schedule III lines, current and previous year (read from the signed statements, or typed). Lines left blank are "nil". */
-const statementParts = (kind: StatementsKind = 'standalone'): PartSpec[] => [...BALANCE_SHEET, ...PROFIT_LOSS].map((g) => ({
+const COL_LABEL: Record<Col, string> = { cy: 'current year', py: 'previous year', py0: 'opening balance sheet (date of transition to Ind AS)' };
+/** `opening`: Ind AS clients also get the balance sheet at the date of transition (first Ind AS statements only; rule 16). */
+const statementParts = (kind: StatementsKind = 'standalone', opening = false): PartSpec[] => [...BALANCE_SHEET, ...PROFIT_LOSS].map((g) => ({
   title: `Part B — ${kind === 'consolidated' ? 'consolidated ' : ''}${g.title.toLowerCase()} (₹, current year / previous year)`,
-  fields: g.lines.filter((l) => kind === 'consolidated' || !l.cfs).flatMap((l): FieldSpec[] => (['cy', 'py'] as const).map((y) => ({
-    key: fsKey(l.key, y, kind), label: `${l.label} — ${y === 'cy' ? 'current year' : 'previous year'}`, aliases: [l.label],
-    input: { scope: 'filing', type: 'number' }, optional: !l.total && !['shareCapital', 'reserves', 'revenue', 'pbt', 'pat'].includes(l.key), help: l.help,
+  fields: g.lines.filter((l) => kind === 'consolidated' || !l.cfs).flatMap((l): FieldSpec[] => ((opening && BALANCE_SHEET.includes(g) ? ['cy', 'py', 'py0'] : ['cy', 'py']) as Col[]).map((y) => ({
+    key: fsKey(l.key, y, kind), label: `${l.label} — ${COL_LABEL[y]}`, aliases: [l.label],
+    input: { scope: 'filing', type: 'number' }, optional: y === 'py0' || (!l.total && !['shareCapital', 'reserves', 'revenue', 'pbt', 'pat'].includes(l.key)),
+    help: y === 'py0' ? 'Only in the company’s first Ind AS financial statements.' : l.help,
   }))),
 }));
+const indAsCo = (c: FormCtx) => !!(c.client as any).flags?.indAs;
 /** Whether the client prepares consolidated financial statements (subsidiaries, associates or joint ventures — s.129(3)). */
 const groupCo = (c: FormCtx) => !!(c.client as any).flags?.consolidated;
 /** Net worth, turnover, profit: from the statement lines (older filings: the figures typed before lines existed). */
@@ -160,7 +164,7 @@ const aoc4: FormSpec = {
         { key: 'audPan', label: 'PAN of the auditor / firm', input: { scope: 'filing' } },
         { key: 'audMembership', label: 'Membership number of the signing partner', input: { scope: 'filing' } },
       ] },
-      ...statementParts(),
+      ...statementParts('standalone', indAsCo(c)),
     ];
   },
   attachments: (c) => {
@@ -229,7 +233,7 @@ const aoc4Xbrl: FormSpec = {
   note: 'Statutra prepares the XBRL instance documents (C&I taxonomy 2016 or Ind AS taxonomy 2017; standalone, and consolidated for a company with subsidiaries, associates or joint ventures) from the figures and records below — see “XBRL instance document” on this page. Validate them with MCA’s XBRL validation tool, then attach them to the form.',
   parts: (c) => [
     ...aoc4.parts(c),
-    ...(groupCo(c) ? statementParts('consolidated') : []),
+    ...(groupCo(c) ? statementParts('consolidated', indAsCo(c)) : []),
     ...XBRL_DETAILS,
     ...(groupCo(c) ? XBRL_CFS_DETAILS : []),
     { title: 'XBRL working paper', tables: [{
@@ -256,7 +260,7 @@ const aoc4Cfs: FormSpec = {
       { key: 'cfsSubsidiaries', label: 'Number of subsidiaries consolidated', input: { scope: 'filing', type: 'number' } },
       { key: 'cfsAssociates', label: 'Number of associates and joint ventures consolidated', input: { scope: 'filing', type: 'number', default: '0' } },
     ] },
-    ...statementParts('consolidated'),
+    ...statementParts('consolidated', indAsCo(c)),
   ],
   attachments: () => [
     { name: 'Consolidated financial statements (balance sheet, P&L, cash flow, notes)' },

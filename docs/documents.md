@@ -13,7 +13,7 @@ Nothing is written until Save, and saving goes through the same services and fie
 | Auditor consent / ADT-1 | client → *Read a document* | New current auditor (5-year term assumed if not stated, flagged) |
 | MCA challan / SRN | filing → *Uploaded on MCA* → *Read the SRN and date* | SRN and filed date (warns if the form or CIN doesn't match) |
 | DSC certificate (.cer) | client → Directors → *Read DSC files* | DSC expiry, matched to directors by name — read directly, no AI |
-| Signed financial statements (FIN_STATEMENTS) | AOC-4 / AOC-4 XBRL / AOC-4 CFS filing → *Read the financial statements* | Schedule III lines, current and previous year, into the filing's form data: standalone `fs.<line>.cy/py`, consolidated `cfs.<line>.cy/py` (the reviewer picks which; minority interest and share of associates only in consolidated); checks by code (below) |
+| Signed financial statements (FIN_STATEMENTS) | AOC-4 / AOC-4 XBRL / AOC-4 CFS filing → *Read the financial statements* | Schedule III lines, current and previous year, into the filing's form data: standalone `fs.<line>.cy/py`, consolidated `cfs.<line>.cy/py` (the reviewer picks which; minority interest and share of associates only in consolidated; first Ind AS statements also keep the balance sheet at the date of transition, `py0`); checks by code (below) |
 | MCA master data read by the extension | Chrome extension on the portal page | Stored as an MCA_MASTER read (`model = mca-portal`, no file, no AI, not counted in the daily limit); opened on the client page with `?mca=<id>` (`usePortalRead`) |
 
 The read document is kept on the client (Documents tab) or the filing. Files read but never used are deleted after 3 days.
