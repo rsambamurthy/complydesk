@@ -69,3 +69,27 @@ what its File → Open does: schema and calculation checks, then MCA's business 
 inside the jar). `stubs/` holds empty JAX-WS / SAAJ types the tool's online pre-scrutiny client needs to load on Java 11+;
 nothing online is called. The tool itself is MCA's: keep it outside the repo and never deploy it. This tool covers the
 costing taxonomies only (CAR 2012 / 2015 / 2019, compliance report 2012) — AOC-4 XBRL needs MCA's main validation tool.
+
+## MCA's tool rules inside Statutra
+The tool's own rule script (`customValidationsForCostAudit2019.txt`: 259 rule calls of 48 kinds), its mandatory line
+items per table (92) and its non-negative list are generated into `server/src/xbrl/cost2019.toolrules.generated.ts` by
+`scripts/cost-tool-rules.py` (reads the jar as data; never edit the output). `xbrl/costToolRules.ts` says what each kind
+means and evaluates it on the facts about to be written, so the CRA-4 form pack lists what MCA's tool would report:
+mandatory items by year, items required per row (by date, by "covered under cost audit", by sector), sums of break-ups
+and of product rows, values that must match across sections (sales / cost of sales / margin vs the abridged cost
+statements, margin vs profit reconciliation, PBT, distribution of earnings), tables required when an amount is above
+zero, SRN / PAN / CIN / digit formats, dates (signing ≥ board meeting, 18-month periods, durations), blocked GST /
+excise columns, cost auditors counted by membership number. A test fails if the tool's script has a kind that is
+neither evaluated nor `COVERED_ELSEWHERE`.
+
+The tables' required items are the tool's mandatory line items (`costConditional` in `xbrl/notes.ts`); a section's row
+counts only where something was entered in that section. When writing: rows with previous-year amounts get their text
+items (names) repeated into the previous year (`costPeriodCopies`), and company totals that are the sum of the rows are
+worked out when only the rows are given (`costDerivedTotals`). Each role's calculations apply to that section's
+dimensional facts (the product and service statements share items).
+
+**Checked against the tool**: `xbrl/costDemo.ts` is a complete report for the demo service company — Statutra reports
+nothing to fix and MCA's tool v3.2 reports **no errors**. `tests/fixtures/costMutations.ts` breaks it 18 ways; Statutra
+flags each (`tests/costToolRules.test.ts`) and so does MCA's tool (`scripts/mca-validator/compare-cost.ts` writes the
+files for `run.sh`). The demo's mock AI reading uses the complete report, so `smoke-cost.ts` ends with a CRA-4 that
+has nothing left to fix.

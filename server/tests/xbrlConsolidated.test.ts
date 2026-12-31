@@ -38,7 +38,7 @@ const sample = (n: Record<string, string>): XbrlData => ({
   details: { rounding: 'Actual', employees: 42, boardMeetingDate: '2026-08-20', cashFlowMethod: 'Indirect Method', booksElectronic: true, sustainabilityReport: false },
   figures: figures(), extra: { revProducts: { cy: 0, py: 0 }, revServices: { cy: 9000000, py: 8000000 } }, par: 10, notes: n, size: { opc: false, small: false },
   signatories: { directors: [{ name: 'Anita Rao', din: '01234567', designation: 'Managing Director', date: '2026-08-20' }], cs: null, cfo: null },
-  auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'AB1234567', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
+  auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'A12345678', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
 });
 const fact = (xml: string, el: string) => [...xml.matchAll(new RegExp(`<[\\w-]+:${el} contextRef="([^"]+)"[^>]*>([^<]*)<`, 'g'))].map((m) => ({ ctx: m[1], value: m[2] }));
 

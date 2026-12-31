@@ -48,7 +48,7 @@ export const FIXTURES: Record<DocType, Record<string, any>> = {
   },
   SRN_CHALLAN: {
     documentKind: 'MCA challan', matchesExpected: true, unclear: [],
-    data: { srn: 'AB1234567', form: 'DPT-3', filedOn: '2026-11-24', cin: KAVERI, companyName: 'Kaveri Software Private Limited', amount: 600, approved: false, approvedOn: null },
+    data: { srn: 'A12345678', form: 'DPT-3', filedOn: '2026-11-24', cin: KAVERI, companyName: 'Kaveri Software Private Limited', amount: 600, approved: false, approvedOn: null },
   },
   MGT7: {
     documentKind: 'Form MGT-7 annual return', matchesExpected: true, unclear: ['shareholders.2.shares'],

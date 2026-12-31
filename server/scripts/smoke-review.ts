@@ -64,6 +64,6 @@ ok(dd.moves.find((m: any) => m.action === 'return' && !m.blocked), 'returning fo
 await admin.call(`/obligations/${mgt7.id}/move`, { body: { action: 'review_ok', override: true, note: 'AGM date in draft is correct — records to be fixed; Ravi Kumar appointed 20 Nov' } });
 const h = (await admin.call(`/obligations/${mgt7.id}`)).history;
 ok(h.some((x: any) => x.action === 'override' && /Approved despite 2 issues to fix: AGM date/.test(x.note)), 'the reason is kept in the history');
-await exec.call(`/obligations/${mgt7.id}/move`, { body: { action: 'filed', srn: 'AB1234567', filedOn: '2026-11-25' } });
+await exec.call(`/obligations/${mgt7.id}/move`, { body: { action: 'filed', srn: 'A12345678', filedOn: '2026-11-25' } });
 ok(true, 'after the partner’s approval the executive can file — a V3 SRN (2 letters + 7 digits) is accepted');
 console.log('\nAll reviewer-check checks passed.');

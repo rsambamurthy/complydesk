@@ -19,13 +19,13 @@ const [kaveri] = await call('/clients?q=Kaveri');
 const d = await call(`/clients/${kaveri.id}`);
 const list0 = await call(`/obligations?clientId=${kaveri.id}&bucket=all`);
 ok(!list0.some((o: any) => o.form === 'CRA-2'), 'no cost audit filings before the flag');
-await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...d.client, flags: { ...d.client.flags, costRecords: true, costAudit: true, xbrl: true } } });
+await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...d.client, email: d.client.email || 'cs@kaveri.example', flags: { ...d.client.flags, costRecords: true, costAudit: true, xbrl: true } } });
 const list = await call(`/obligations?clientId=${kaveri.id}&bucket=all`);
 const cra2 = list.find((o: any) => o.form === 'CRA-2'); const cra4 = list.find((o: any) => o.form === 'CRA-4');
 ok(cra2 && cra2.dueDate.endsWith('-09-27'), `CRA-2 due ${cra2?.dueDate}`);
 ok(cra4 && cra4.dueDate.endsWith('-10-27'), `CRA-4 due ${cra4?.dueDate}`);
 
-await call(`/obligations/${cra2.id}/form`, { method: 'PUT', body: { values: { 'cost.firmName': 'Iyer & Associates, Cost Accountants', 'cost.membership': '45678', 'cost.partner': 'Ravi Iyer', 'cost.products': 'Software services — 9983', craBoardDate: `${cra2.fy}-07-20`, craRemuneration: '150000' } } });
+await call(`/obligations/${cra2.id}/form`, { method: 'PUT', body: { values: { 'cost.firmName': 'Iyer & Associates, Cost Accountants', 'cost.membership': '45678', 'cost.partner': 'Ravi Iyer', 'cost.frn': '000123', 'cost.products': 'Software services — 9983', craBoardDate: `${cra2.fy}-07-20`, craRemuneration: '150000' } } });
 const p4 = await call(`/obligations/${cra4.id}/form`);
 const field = (p: any, k: string) => p.parts.flatMap((x: any) => x.fields).find((f: any) => f.key === k);
 ok(field(p4, 'cost.firmName')?.value === 'Iyer & Associates, Cost Accountants', 'CRA-4 reuses the cost auditor from the client profile');
@@ -39,7 +39,7 @@ const xml = await (await fetch(`${BASE}/obligations/${xb.id}/xbrl.xml`, { header
 ok(/WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014[^>]*>true</.test(xml) && xml.includes('Software services'), 'AOC-4 XBRL: cost records and cost audit answered Yes, with the products');
 
 // CRA-4: the XBRL instance of the cost audit report (Costing Taxonomy 2019).
-await call(`/obligations/${cra4.id}/form`, { method: 'PUT', body: { values: { 'cost.pan': 'AAAFI1234K', 'cost.address': 'Chennai 600017', 'cost.email': 'ravi@iyer.example', craSrnCra2: 'AB1234567', craReportDate: `${cra4.fy + 1}-08-01`, craReceivedOn: `${cra4.fy + 1}-08-05`, craBoardApproval: `${cra4.fy + 1}-08-10`, craQualified: 'No', craRounding: 'Lakhs', craPlace: 'Chennai' } } });
+await call(`/obligations/${cra4.id}/form`, { method: 'PUT', body: { values: { 'cost.pan': 'AAAFI1234K', 'cost.address': 'Chennai 600017', 'cost.email': 'ravi@iyer.example', craSrnCra2: 'A12345678', craReportDate: `${cra4.fy + 1}-08-12`, craReceivedOn: `${cra4.fy + 1}-08-14`, craBoardApproval: `${cra4.fy + 1}-08-10`, craQualified: 'No', craRounding: 'Lakhs', craPlace: 'Chennai' } } });
 const r4 = await call(`/obligations/${cra4.id}/xbrl`);
 ok(/Costing Taxonomy 2019/.test(r4.taxonomy) && r4.coverage.some((c: any) => c.key === '100320' && c.status !== 'done'), `CRA-4 instance: Costing Taxonomy 2019, products still to fill (${r4.fixes} to fix)`);
 const n4 = await call(`/obligations/${cra4.id}/xbrl/notes`);
@@ -54,6 +54,8 @@ ok(r4b.coverage.find((c: any) => c.key === '100341')?.status !== undefined && !r
 const x4 = await (await fetch(`${BASE}/obligations/${cra4.id}/xbrl.xml`, { headers: { cookie, 'X-Requested-With': 'fetch' } })).text();
 ok(x4.includes('Taxonomy/CAR/in-cost-aud-2018-04-01.xsd') && x4.includes('Iyer &amp; Associates') && x4.includes('Software services'), 'CRA-4 XML: schema, cost auditor, the service');
 (await import('node:fs')).writeFileSync(process.env.CRA4_OUT ?? '/tmp/smoke-cra4.xml', x4);
+const r4c = await call(`/obligations/${cra4.id}/xbrl`);
+ok(r4c.fixes === 0, `CRA-4 after reading the complete cost audit report: nothing left to fix (MCA's tool v3.2 also reports no errors for this file)${r4c.fixes ? ` — ${r4c.issues.filter((i: any) => i.level === 'fix').map((i: any) => i.text).join(' | ')}` : ''}`);
 await call(`/obligations/${xb.id}/xbrl?doc=consolidated`, { expect: 400 });
 await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...d.client } });
 console.log('\nCost audit smoke passed');

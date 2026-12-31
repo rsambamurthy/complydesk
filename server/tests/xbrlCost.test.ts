@@ -3,12 +3,14 @@ import { aoc4Instance, type XbrlData } from '../src/xbrl/aoc4.js';
 import { costDefaults, costAuditorCategory, type CostDefaultsIn } from '../src/xbrl/costDefaults.js';
 import { notes, factKey } from '../src/xbrl/notes.js';
 import { pack, withPack } from '../src/xbrl/pack.js';
+import { writeFileSync } from 'node:fs';
+import { costDemoNotes } from '../src/xbrl/costDemo.js';
 
 const co = <T>(fn: () => T) => withPack('cost2019', fn);
 const input = (): CostDefaultsIn => ({
   fy: 2025, firstYear: false, indAs: false,
   company: { cin: 'U72900TN2015PTC101234', name: 'Kaveri Software Private Limited', registeredOffice: '12, Anna Salai, Chennai 600002', corporateOffice: null, email: 'cs@kaveri.example' },
-  filing: { rounding: 'Lakhs', boardDate: '2026-08-10', qualified: false, reportDate: '2026-08-01', place: 'Chennai', cra2Srn: 'ab1234567' },
+  filing: { rounding: 'Lakhs', boardDate: '2026-08-10', qualified: false, reportDate: '2026-08-12', place: 'Chennai', cra2Srn: 'a12345678' },
   auditor: { category: 'Firm of cost accountants', firmName: 'Iyer & Associates', frn: '000123', partner: 'Ravi Iyer', membership: 'M-45678', pan: 'aaafi1234k', address: 'Chennai', email: 'ravi@iyer.example', products: 'Software services — 9983' },
 });
 const product = (n: number, sector: string, name: string, revenue: number) => {
@@ -48,7 +50,7 @@ describe('CRA-4 — Costing Taxonomy 2019', () => {
     expect(d[factKey('DateOfStartOfFirstPreviousFinancialYear', 'CY')]).toBe('2024-04-01');
     expect(d[factKey('MembershipNumberOfMemberSigningReport', 'CY', row)]).toBe('45678');
     expect(d[factKey('CategoryOfCostAuditor', 'CY', row)]).toBe('Firm');
-    expect(d[factKey('SRNNumberOfFormCRA2', 'CY', row)]).toBe('AB1234567');
+    expect(d[factKey('SRNNumberOfFormCRA2', 'CY', row)]).toBe('A12345678');
     expect(costAuditorCategory('Cost accountant in practice (sole proprietor)')).toBe('Sole Proprietor');
     expect(costAuditorCategory('LLP of cost accountants')).toBe('LLP');
   }));
@@ -68,5 +70,10 @@ describe('CRA-4 — Costing Taxonomy 2019', () => {
     const out = aoc4Instance(data(costDefaults(input())));
     expect(out.issues.some((i) => i.level === 'fix' && i.section.startsWith('[100320]'))).toBe(true);
     expect(out.coverage.some((c) => c.key === '100100' && c.status === 'todo')).toBe(true);
+  }));
+  it('a complete cost audit report has nothing left to fix (and is the file checked with MCA’s tool)', () => co(() => {
+    const out = aoc4Instance(data({ ...costDefaults(input()), ...costDemoNotes() }));
+    writeFileSync(process.env.CRA4_COMPLETE_OUT ?? '/tmp/cra4-complete.xml', out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix').map((i) => `${i.section}: ${i.text}`)).toEqual([]);
   }));
 });

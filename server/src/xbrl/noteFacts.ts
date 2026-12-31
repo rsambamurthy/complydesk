@@ -5,6 +5,7 @@
  * mandatory amounts left blank, and the checks — required notes and line items, totals that must agree with the balance
  * sheet, previous-year figures, non-negative amounts, countries, numbered rows in order. Tested in tests/xbrlNotes.test.ts.
  */
+import { costDerivedTotals } from './costToolRules.js';
 import { pack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
 import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
@@ -150,7 +151,16 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
   // 6. Calculation consistency within every row, previous year for amounts, signs, countries.
   const noteRoles = [...new Set(notes().map((n) => elrRole(n.role)).filter(Boolean))] as string[];
-  issues.push(...checkCalculations(out, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }).filter((i) => !i.text.includes('needs at least one')));
+  if (pack().id === 'cost2019') {
+    for (const f of costDerivedTotals(out)) add(f);
+    // Costing Taxonomy: the same items sit in the product and the service statements, so each role's calculations
+    // apply to that section's facts only; and, as MCA's tool does, a total left out of a product row isn't flagged.
+    for (const r of noteRoles) {
+      const sec = sectionForElr(r);
+      issues.push(...checkCalculations(out.filter((f) => f.section === sec || !f.dims?.length), [r], 1, ['CY', 'PY'], { dims: true, section: () => sec })
+        .filter((i) => !i.text.includes('needs at least one') && !(i.text.includes('is missing but its parts') && i.text.includes(' for '))));
+    }
+  } else issues.push(...checkCalculations(out, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }).filter((i) => !i.text.includes('needs at least one')));
   if (!input.firstYear) for (const f of out) {
     const c = concept(f.concept);
     if (c?.type !== 'monetary' || f.dims?.length || f.period !== 'CY' || f.section.includes('[201900]') || cubesOf(f.concept).length) continue;
@@ -275,6 +285,9 @@ function tableRules(part: TablePart, section: string, out: Fact[], has: Has, key
   const rowSigs = new Map<string, Dim[]>();
   for (const f of out) {
     if (f.derived || !part.items.some((i) => i.el === f.concept) || !f.dims?.length) continue;
+    // Costing Taxonomy: a row is this section's only when something was entered in this section (the product axis is
+    // shared by every section; MCA's tool checks a section's line items only where the section has the row).
+    if (pack().id === 'cost2019' && f.section !== section) continue;
     const rowDims = f.dims.filter((d) => axisSet.has(d.axis));
     if (rowDims.length !== part.axes.length) continue;                       // a parent / total row, derived
     if (part.layers && !f.dims.some((d) => d.axis === part.layers!.axis)) continue;

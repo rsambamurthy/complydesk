@@ -70,8 +70,8 @@ ok(list.filter((o: any) => o.form === 'Board meeting' && o.fy === 2026).length =
 const ev = await call(`/clients/${c.id}/events`, { body: { ruleCode: 'DIR12', eventDate: '2026-11-15', label: 'Appointment of Meera Nair', personId: d.id } });
 ok(ev.dueDate === '2026-12-15', 'DIR-12 due 30 days after appointment');
 await call(`/clients/${c.id}/events`, { body: { ruleCode: 'DIR12', eventDate: '2026-11-15', label: 'Appointment of Meera Nair', personId: d.id }, expect: 409 });
-await call(`/obligations/${ev.id}`, { method: 'PATCH', body: { status: 'FILED', filedOn: '2026-11-20', srn: 'AB1234567' } });
-ok((await call(`/obligations?clientId=${c.id}&bucket=done`)).some((o: any) => o.id === ev.id && o.srn === 'AB1234567'), 'DIR-12 marked filed with SRN');
+await call(`/obligations/${ev.id}`, { method: 'PATCH', body: { status: 'FILED', filedOn: '2026-11-20', srn: 'A12345678' } });
+ok((await call(`/obligations?clientId=${c.id}&bucket=done`)).some((o: any) => o.id === ev.id && o.srn === 'A12345678'), 'DIR-12 marked filed with SRN');
 
 // Rule override: change DPT-3 date, then revert.
 await call('/admin/rules/AOC4', { method: 'PUT', body: { form: 'AOC-4', law: 'Sec 137', applies: { types: ['PRIVATE'] }, title: 'Financial statements', active: true, notes: null, effectiveFrom: null, effectiveTo: null, due: { kind: 'AFTER_ANCHOR', anchor: 'AGM', days: 45, fallback: 'AGM_LAST_DATE' }, lateFee: { kind: 'PER_DAY', amount: 100 } } });

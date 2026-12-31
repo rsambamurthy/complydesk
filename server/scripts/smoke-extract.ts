@@ -81,7 +81,7 @@ ok(m.auditors.filter((a: any) => a.current).length === 1 && m.auditors.find((a: 
 // 5. Challan on a filing (executive)
 const dpt = (await exec.call(`/obligations?clientId=${kaveri.id}&bucket=all`)).find((o: any) => o.form === 'DPT-3');
 const r6 = await exec.call('/extract', { body: form({ docType: 'SRN_CHALLAN', obligationId: dpt.id }, pdf, 'DPT-3 challan.pdf') });
-ok(r6.values.srn === 'AB1234567' && r6.warnings.length === 0, 'challan read: SRN, date, matches DPT-3');
+ok(r6.values.srn === 'A12345678' && r6.warnings.length === 0, 'challan read: SRN, date, matches DPT-3');
 await exec.call(`/extract/${r6.id}/attach`, { body: { obligationId: dpt.id } });
 ok((await exec.call(`/files?entity=obligation&entityId=${dpt.id}`)).some((f: any) => f.fileName === 'DPT-3 challan.pdf'), 'challan kept on the filing');
 await exec.call('/extract', { body: form({ docType: 'PASSPORT' }), expect: 400 });

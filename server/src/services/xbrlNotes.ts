@@ -4,6 +4,7 @@
  * AI (proposed values a person reviews, then applies). Values live in obligations.xbrl_notes (keys as xbrl/notes.ts);
  * a blank value clears what the records would give.
  */
+import { costDemoNotes } from '../xbrl/costDemo.js';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db, schema, HttpError, logger } from '../lib/core.js';
@@ -143,15 +144,16 @@ async function applyNoteValuesIn(tenantId: string, obligationId: string, keys: R
   return { applied };
 }
 
-/** Demo / test answers for EXTRACT_DRIVER=mock, CRA-4: the cost auditor's report and one service. */
+/** Demo / test answers for EXTRACT_DRIVER=mock, CRA-4: the complete demo cost audit report (xbrl/costDemo.ts) as read facts. */
 function notesFixtureCost(): ReadFact[] {
-  const row = (el: string, value: string | number, n = 1): ReadFact => ({ note: '100320', element: el, period: 'CY', value, dims: [{ axis: 'IdentificationOfManufacturedProductOrServiceAxis', row: n }] });
-  return [
-    { note: '100100', element: 'CostAuditorsObservationsOrSuggestionsExplanatory', period: 'CY', value: 'The company should reconcile cost and financial records every quarter.', dims: [{ axis: 'GeneralDetailsOfCostAuditorAxis', row: 1 }] },
-    row('SelectSectorForClassifyingManufacturedProductOrService', 'Service'), row('WhetherPreviousYearFiguresAreReported', 'true'),
-    row('NameOfManufacturedProductOrService', 'Software services'), row('ServiceCode', '998314'), row('UnitOfMeasurementForManufacturedProductOrService', 'Man hours'),
-    row('NetOperationalRevenueOfManufacturedProductOrService', 90000000), row('WhetherManufacturedProductOrServiceCoveredUnderCostAudit', 'true'),
-  ];
+  const out: ReadFact[] = [];
+  for (const [key, value] of Object.entries(costDemoNotes())) {
+    const f = parseKey(key);
+    const note = f && notes().find((n) => belongsTo(n, key));
+    if (!f || !note) continue;
+    out.push({ note: note.role, element: f.el, period: f.p === 'PY0' ? 'PY_OPENING' : f.p, value, dims: f.dims.length ? f.dims.map((d) => (d.typed ? { axis: d.axis, row: Number(d.typed) } : { axis: d.axis, member: d.member ?? null })) : undefined });
+  }
+  return out;
 }
 
 /** Demo / test answers for EXTRACT_DRIVER=mock, Ind AS: an accounting-policy note and a few balance sheet lines. */

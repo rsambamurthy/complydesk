@@ -42,7 +42,7 @@ const values: Record<string, string> = {
   'xbrl.employees': '42', 'xbrl.boardMeetingDate': `${xb.fy + 1}-08-20`, 'xbrl.rounding': 'Thousands',
   'xbrl.revServices.cy': '9000000', 'xbrl.revServices.py': '8000000', 'xbrl.epsBasic.cy': '4.5', 'xbrl.epsBasic.py': '4', 'xbrl.csr.cy': '0', 'xbrl.csr.py': '0',
   'xbrl.sharesPyOpening': '', 'xbrl.auditorSigner': 'Ramesh Kumar', 'xbrl.auditorMembership': '212345', 'xbrl.auditorPan': 'AAAFR1234K', 'xbrl.auditorAddress': 'Chennai 600002',
-  'xbrl.auditReportDate': `${xb.fy + 1}-08-20`, 'xbrl.adt1Srn': 'AB1234567',
+  'xbrl.auditReportDate': `${xb.fy + 1}-08-20`, 'xbrl.adt1Srn': 'A12345678',
 };
 await call(`/obligations/${xb.id}/form`, { method: 'PUT', body: { values } });
 r = await call(`/obligations/${xb.id}/xbrl`);

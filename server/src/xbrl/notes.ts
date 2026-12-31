@@ -8,6 +8,7 @@
  * (#n = the n-th row of a typed axis). `decode` / `encode` turn those keys into the structured shape the screen edits.
  * Tested in tests/xbrlNotes.test.ts.
  */
+import { TOOL_MLI } from './cost2019.toolrules.generated.js';
 import { concept } from './instance.js';
 import { isConsolidated, pack, perPack, type PackId } from './pack.js';
 import { axisDefault, cube, isTyped, label, members, mandatoryIn, presentation, requiredItems, roleOffForNature, scopedRules, type Dim } from './taxonomy.js';
@@ -281,12 +282,21 @@ const OVERRIDES_COST: Record<string, (n: Note) => Note | null> = new Proxy({} as
     return undefined;
   },
 });
+/** Costing Taxonomy: the items each table requires on every row are the ones MCA's validation tool checks
+ * (its mandatory line items, cost2019.toolrules.generated.ts) — row-conditional ones, such as CTA codes for manufactured
+ * products, are checked per row by its rules (xbrl/costToolRules.ts). */
+function costConditional(n: Note | null): Note | null {
+  if (!n || pack().id !== 'cost2019') return n;
+  const elr = (pack().ROLES as Record<string, { elr?: string }>)[n.role]?.elr ?? '';
+  const mli = TOOL_MLI[elr] ?? {};
+  return { ...n, parts: n.parts.map((pt) => (pt.kind === 'table' ? { ...pt, required: (mli[pt.table] ?? []).filter((el) => pt.items.some((i) => i.el === el)) } : pt)) };
+}
 const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci2016: OVERRIDES_CI, indas2017: OVERRIDES_INDAS, cost2019: OVERRIDES_COST };
 
 /** All notes of the pack in use, in taxonomy order. */
 export const notes = perPack((p) => Object.keys(p.ROLES)
   .filter((r) => ROLE_FILTER[p.id](r) && !roleOffForNature(r))
-  .map((r) => { const n = autoNote(r); const o = OVERRIDES[p.id][r]; return forNature(o ? o(n) : n); })
+  .map((r) => { const n = autoNote(r); const o = OVERRIDES[p.id][r]; return forNature(costConditional(o ? o(n) : n)); })
   .filter((n): n is Note => !!n && n.parts.length > 0));
 export const noteByKey = (key: string) => notes().find((n) => n.key === key);
 

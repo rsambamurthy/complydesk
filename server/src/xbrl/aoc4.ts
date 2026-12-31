@@ -4,6 +4,7 @@
  * MCA business-rule checks, and what is and isn't covered yet. Element names come from the taxonomy (instance.ts
  * refuses anything else). Tested in tests/xbrl.test.ts.
  */
+import { costPeriodCopies, costToolChecks } from './costToolRules.js';
 import type { Figures, Year } from '../financials/statements.js';
 import { checkCalculations, writeInstance, type Fact, type Issue, type Period } from './instance.js';
 import { buildNoteFacts, type NoteStatus } from './noteFacts.js';
@@ -80,7 +81,10 @@ export function buildAoc4Xbrl(d: XbrlData) {
   // part defaulted into the note values (xbrl/costDefaults.ts).
   if (pack().id === 'cost2019') {
     const n = buildNoteFacts({ values: d.notes, base: [], firstYear: d.firstYear, secondYear: d.secondYear, opc: d.size.opc, small: d.size.small });
-    return { facts: n.facts, base: [] as Fact[], issues: n.issues, statuses: n.statuses };
+    // MCA's validation-tool rules for the Costing Taxonomy, on the facts about to be written (xbrl/costToolRules.ts).
+    const facts = [...n.facts, ...costPeriodCopies(n.facts)];
+    const tool = costToolChecks({ facts, existing: n.issues, firstYear: d.firstYear });
+    return { facts, base: [] as Fact[], issues: [...n.issues, ...tool], statuses: n.statuses };
   }
   const facts: Fact[] = [];
   const issues: Issue[] = [];

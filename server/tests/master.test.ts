@@ -59,7 +59,7 @@ describe('MCA master data: company page', () => {
     expect(p).toEqual({ cin: 'U72900TN2015PTC123456', name: 'SUNRISE TECH PRIVATE LIMITED', paidUpCapital: '5,00,000', status: 'Active' });
   });
   it('is not a master data page without a CIN', () => {
-    expect(readMasterData({ lines: ['Application History', 'SRN AB1234567 Approved'], tables: [] })).toBeNull();
+    expect(readMasterData({ lines: ['Application History', 'SRN A12345678 Approved'], tables: [] })).toBeNull();
   });
 });
 

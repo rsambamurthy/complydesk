@@ -28,7 +28,7 @@ const sample = (): XbrlData => ({
     directors: [{ name: 'Anita Rao', din: '01234567', designation: 'Managing Director', date: '2026-08-20' }, { name: 'Suresh Kumar Iyer', din: '07654321', designation: 'Director', date: '2026-08-20' }],
     cs: { name: 'Priya Shah', pan: 'ABCPS1234F', date: '2026-08-20' }, cfo: null,
   },
-  auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'AB1234567', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
+  auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'A12345678', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
 });
 
 describe('taxonomy checks', () => {
@@ -42,7 +42,7 @@ describe('taxonomy checks', () => {
     expect(checkFact({ section: 's', concept: 'ShareCapital', period: 'CY', value: 'x' })).toMatch(/number/);
     expect(checkFact({ section: 's', concept: 'LevelOfRoundingUsedInFinancialStatements', period: 'CY', value: 'Hundreds' })).toMatch(/one of/);
     expect(checkFact({ section: 's', concept: 'SRNOfFormADT1', period: 'CY', value: 'AB12', dims: [{ axis: 'AuditorsAxis', typed: '1' }] })).toMatch(/format/);
-    expect(checkFact({ section: 's', concept: 'SRNOfFormADT1', period: 'CY', value: 'AB1234567', dims: [{ axis: 'AuditorsAxis', typed: '1' }] })).toBeNull();
+    expect(checkFact({ section: 's', concept: 'SRNOfFormADT1', period: 'CY', value: 'A12345678', dims: [{ axis: 'AuditorsAxis', typed: '1' }] })).toBeNull();
     expect(checkFact({ section: 's', concept: 'NumberOfSharesAuthorised', period: 'CY', value: 1, dims: [{ axis: 'ClassesOfShareCapitalAxis', member: 'ShareCapitalMember' }] })).toMatch(/default/);
     expect(checkFact({ section: 's', concept: 'Revenue', period: 'PY0', value: 1 })).toMatch(/duration/);
   });

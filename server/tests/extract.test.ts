@@ -50,7 +50,7 @@ describe('normalise', () => {
   });
   it('challan: SRN shape and form match', () => {
     const ok = normalise('SRN_CHALLAN', FIXTURES.SRN_CHALLAN, { clientCin: 'U72900TN2015PTC101234', obligationForm: 'DPT-3' });
-    expect(ok.values).toMatchObject({ srn: 'AB1234567', filedOn: '2026-11-24', amount: '600' });
+    expect(ok.values).toMatchObject({ srn: 'A12345678', filedOn: '2026-11-24', amount: '600' });
     expect(ok.warnings).toEqual([]);
     expect(normalise('SRN_CHALLAN', FIXTURES.SRN_CHALLAN, { obligationForm: 'AOC-4' }).warnings[0]).toMatch(/not AOC-4/);
     const bad = structuredClone(FIXTURES.SRN_CHALLAN); bad.data.srn = 'AB12';

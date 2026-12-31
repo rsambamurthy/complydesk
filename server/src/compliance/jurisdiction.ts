@@ -4,7 +4,7 @@ import { fyLabel, fyOf } from './dates.js';
 
 export const INDIA = defineJurisdiction({
   code: 'IN', name: 'India', currency: 'INR', locale: 'en-IN', timeZone: 'Asia/Kolkata', registry: 'MCA',
-  filingRef: { label: 'SRN', pattern: /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{9}$/, hint: 'An SRN has 9 letters and digits, e.g. AB1234567' },
+  filingRef: { label: 'SRN', pattern: /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{9}$/, hint: 'An SRN has 9 letters and digits, e.g. A12345678' },
   yearOf: fyOf, yearLabel: fyLabel,
 });
 

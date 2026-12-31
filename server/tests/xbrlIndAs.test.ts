@@ -40,7 +40,7 @@ const sample = (n: Record<string, string>): XbrlData => ({
   details: { rounding: 'Actual', employees: 42, boardMeetingDate: '2026-08-20', cashFlowMethod: 'Indirect Method', booksElectronic: false, sustainabilityReport: false },
   figures: figures(), extra: {}, par: 10, notes: n, size: { opc: false, small: false },
   signatories: { directors: [{ name: 'Anita Rao', din: '01234567', designation: 'Managing Director', date: '2026-08-20' }], cs: null, cfo: null },
-  auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'AB1234567', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
+  auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'A12345678', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
 });
 
 describe('taxonomy packs', () => {
