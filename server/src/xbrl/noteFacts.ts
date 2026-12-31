@@ -9,7 +9,8 @@ import { costDerivedTotals } from './costToolRules.js';
 import { isConsolidated, pack, perPack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
 import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
-import { calcKey, checkDims, hasPlainHome, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
+import { TABLE_RULES } from './aoc4.toolrules.generated.js';
+import { calcKey, checkDims, cube, hasPlainHome, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
 
 const NUMERIC = new Set(['monetary', 'shares', 'perShare', 'decimal', 'percent', 'pure', 'integer']);
 
@@ -146,6 +147,17 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   }
 
   // 5. Totals that must agree with the statements.
+  // Ind AS (MCA's tool): income tax on continuing operations whenever tax expense isn't zero — the whole tax expense
+  // when nothing is discontinued; the statement of Ind AS compliance for both years (the same statement).
+  if (pack().id === 'indas2017') for (const p of years) {
+    const tax = num('TaxExpense', p);
+    const sec = notes().find((n) => n.parts.some((pt) => pt.items.some((i) => i.el === 'IncomeTaxExpenseContinuingOperations')));
+    if (tax !== null && tax !== 0 && num('IncomeTaxExpenseContinuingOperations', p) === null && sec && num('IncomeTaxExpenseDiscontinuedOperations', p) === null)
+      add({ section: titleOf(sec), concept: 'IncomeTaxExpenseContinuingOperations', period: p, value: tax, derived: true });
+    const st = has.get(keyOf('StatementOfIndAsComplianceExplanatory', 'CY'));
+    if (p === 'PY' && st && !has.has(keyOf('StatementOfIndAsComplianceExplanatory', 'PY'))) add({ ...st, period: 'PY', derived: true });
+  }
+
   // A last pass of totals: parts that came from a later note (e.g. equity share capital at the opening date, from the
   // share capital note) give earlier notes' totals for that date too.
   // Not a first-time adopter: no opening balance sheet, so no totals at the opening date there.
@@ -220,6 +232,10 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
     }
   }
 
+  // MCA's tool: tables that must be given — for each date a statement line is > 0 / ≠ 0, when a question is answered
+  // Yes, or for the current year (rules generated from the tool: aoc4.toolrules.generated.ts).
+  issues.push(...toolTableChecks([...base, ...out], years, num, keyOf, has));
+
   // MCA's tool: a consolidated document gives its subsidiaries (C&I: details of subsidiaries table).
   if (isConsolidated() && pack().id === 'ci2016' && !out.some((f) => f.concept === 'NameOfSubsidiaryConsolidated'))
     issues.push({ level: 'fix', section: 'Notes', concept: 'NameOfSubsidiaryConsolidated', text: 'Consolidated financial statements: give the subsidiaries consolidated (name, country, ownership and voting power).' });
@@ -254,6 +270,36 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
 const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const isCyOnly = (role: string) => pack().cyOnly.includes(role);
+
+/** MCA's "Item(s) for … table should be present" rules, on the facts about to be written. */
+function toolTableChecks(facts: Fact[], years: Period[], num: Num, keyOf: KeyOf, has: Has): Issue[] {
+  const out: Issue[] = [];
+  const rules = TABLE_RULES[pack().id] ?? [];
+  const tableName = (t: string) => t.replace(/Table$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  for (const r of rules) {
+    if (r.standalone && isConsolidated()) continue;
+    const c = cube(r.table);
+    // Only tables of this document (the consolidated statements' tables aren't in a standalone one, and so on).
+    const home = notes().find((n) => n.parts.some((pt) => pt.kind === 'table' && pt.table === r.table));
+    if (!c || !home) continue;
+    const items = new Set(c.items);
+    const given = (p: Period) => facts.some((f) => f.period === p && items.has(f.concept) && (!c.axes.length || f.dims?.some((d) => c.axes.some((a) => a.axis === d.axis))));
+    const periods: Period[] = r.when === 'current' || r.currentOnly ? ['CY'] : years;
+    for (const p of periods) {
+      let why = '';
+      if (r.when === 'value') {
+        const hit = (r.items ?? []).find((el) => { const v = num(el, p); return v !== null && (r.op === 'gz' ? v > 0 : v !== 0); });
+        if (!hit) continue;
+        why = `${hit} is ${r.op === 'gz' ? 'more than' : 'not'} zero`;
+      } else if (r.when === 'yes') {
+        if (!(r.flags ?? []).length || !(r.flags ?? []).every((fl) => has.get(keyOf(fl, p))?.value === true)) continue;
+        why = `the answer is Yes`;
+      } else why = 'MCA asks for it every year';
+        if (!given(p)) out.push({ level: 'fix', section: titleOf(home), concept: r.table, text: `Give the ${tableName(r.table)} table (${p === 'CY' ? 'current' : 'previous'} year): ${why}.` });
+    }
+  }
+  return out;
+}
 const axisLabel = (axis: string) => (pack().LABELS[axis] ?? axis).replace(/ \[Axis\]$/, '').toLowerCase();
 const memberLabel = (m: string) => (pack().LABELS[m] ?? m).replace(/ \[Member\]$/, '').toLowerCase();
 

@@ -106,14 +106,18 @@ function tablePart(role: string, table: string, opts: { cyOnly?: boolean; mandat
   const c = cubesForRole(role).find((x) => x.table === table && x.axes.length) ?? cube(table)!;
   const axes: RowAxis[] = [];
   let layers: TablePart['layers'];
+  // Gross carrying amount − accumulated depreciation / amortisation = carrying amount, wherever a table has that axis.
+  const layerAxis = opts.layerAxis ?? c.axes.find((a) => /^CarryingAmountAccumulated\w*AndGrossCarryingAmountAxis$/.test(a.axis))?.axis;
   for (const a of c.axes) {
-    if (a.axis === opts.layerAxis) {
-      const ms = members(table, a.axis);
-      const top = ms.find((m) => m.depth === 0)!;
+    const lm = a.axis === layerAxis ? members(table, a.axis) : [];
+    const ltop = lm.find((m) => m.depth === 0);
+    if (a.axis === layerAxis && ltop && lm.some((m) => m.parent === ltop.member)) {
+      const ms = lm;
+      const top = ltop;
       const kids = ms.filter((m) => m.parent === top.member);
       layers = {
         axis: a.axis, members: kids.map((m) => ({ member: m.member, label: label(m.member) })),
-        computed: { member: top.member, label: label(top.member), weights: Object.fromEntries(kids.map((m, i) => [m.member, i === 0 ? 1 : -1])) },
+        computed: { member: top.member, label: label(top.member), weights: Object.fromEntries(kids.map((m) => [m.member, /Accumulated/.test(m.member) ? -1 : 1])) },
       };
       continue;
     }

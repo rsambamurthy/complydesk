@@ -106,7 +106,8 @@ export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1,
       }
       if (!present.length) {
         // A total whose parts are given in another role (e.g. cash flows from operations, indirect vs direct) has them.
-        const elsewhere = Object.values(pack().CALC).some((a) => a.some(([pp, ch]) => pp === parent && val.has(ch)));
+        // (Ind AS: the continuing / discontinued operations split is asked for on its own — MCA's tool.)
+        const elsewhere = !(pack().id === 'indas2017' && /Discontinu/.test(role)) && Object.values(pack().CALC).some((a) => a.some(([pp, ch]) => pp === parent && val.has(ch)));
         if (pv !== 0 && !sig && !elsewhere) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` });
         continue;
       }

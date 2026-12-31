@@ -176,9 +176,54 @@ function typedFull(): Record<string, string> {
   both('AdjustmentsForIncreaseDecreaseInTradePayablesCurrent', 75000, 75000); both('AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities', 50000, 55000);
   both('IncomeTaxesPaidRefundClassifiedAsOperatingActivities', 25000, 50000); both('IncomeTaxesPaidRefund', 25000, 50000);
   both('PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities', 100000, 90000);
-  both('ProceedsFromIssuingShares', 100000, 0); both('RepaymentsOfBorrowingsClassifiedAsFinancingActivities', 100000, 100000);
+  both('ProceedsFromIssuingSharesClassifiedAsFinancingActivities', 100000, 0); both('RepaymentsOfBorrowingsClassifiedAsFinancingActivities', 100000, 100000);
   both('DividendsPaidClassifiedAsFinancingActivities', 100000, 0); both('InterestPaidClassifiedAsFinancingActivities', 50000, 60000);
   both('CashAndCashEquivalentsCashFlowStatement', 700000, 600000); put('CashAndCashEquivalentsCashFlowStatement', 'PY0', 500000);
+  // Cash flows: all from continuing operations.
+  both('CashFlowsFromUsedInOperatingActivitiesContinuingOperations', 350000, 350000); both('CashFlowsFromUsedInInvestingActivitiesContinuingOperations', -100000, -90000);
+  both('CashFlowsFromUsedInFinancingActivitiesContinuingOperations', -150000, -160000);
+  // Income taxes: current tax only.
+  both('CurrentTaxExpenseIncome', 75000, 70000);
+  // Changes in equity: retained earnings 8,75,000 → +2,00,000 → 10,75,000 → +2,25,000 − 1,00,000 dividend → 12,00,000.
+  const re = [{ axis: 'ComponentsOfEquityAxis', member: 'OtherRetainedEarningMember' }];
+  put('OtherEquityBalances', 'PY0', 875000, re); both('OtherEquityBalances', 1200000, 1075000, re);
+  both('ProfitLossForPeriod', 225000, 200000, re); both('ChangesInComprehensiveIncomeComponents', 0, 0, re); both('FinalEquityDividendAppropriation', 100000, 0, re);
+  // Borrowings: a secured rupee term loan from a bank.
+  const tl = [{ axis: 'ClassificationBasedOnCurrentNoncurrentAxis', member: 'NoncurrentMember' }, { axis: 'ClassificationOfBorrowingsAxis', member: 'RupeeTermLoansFromBanksMember' }, { axis: 'SubclassificationOfBorrowingsAxis', member: 'SecuredBorrowingsMember' }];
+  both('Borrowings', 300000, 400000, tl); both('NatureOfSecurity', 'Hypothecation of computers', 'Hypothecation of computers', tl);
+  // Property, plant and equipment: owned computers. Gross 10,00,000 → 10,90,000 → 11,90,000; depreciation 1,00,000 → 2,40,000 → 3,90,000.
+  const pc = { axis: 'ClassesOfPropertyPlantAndEquipmentAxis', member: 'ComputerEquipmentsMember' }; const owned = { axis: 'SubClassesOfPropertyPlantAndEquipmentAxis', member: 'OwnedAssetsMember' };
+  const gross = [pc, owned, { axis: 'CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis', member: 'GrossCarryingAmountMember' }];
+  const acc = [pc, owned, { axis: 'CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis', member: 'AccumulatedDepreciationAndImpairmentMember' }];
+  put('PropertyPlantAndEquipment', 'PY0', 1000000, gross); both('AdditionsOtherThanThroughBusinessCombinationsPropertyPlantAndEquipment', 100000, 90000, gross); both('PropertyPlantAndEquipment', 1190000, 1090000, gross);
+  put('PropertyPlantAndEquipment', 'PY0', 100000, acc); both('DepreciationPropertyPlantAndEquipment', 150000, 140000, acc); both('DepreciationRecognisedInProfitOrLoss', 150000, 140000, acc); both('PropertyPlantAndEquipment', 390000, 240000, acc);
+  for (const el of ['MeasurementBasesPropertyPlantAndEquipment', 'DepreciationMethodPropertyPlantAndEquipment']) both(el, el.startsWith('Measurement') ? 'Cost' : 'Written down value', el.startsWith('Measurement') ? 'Cost' : 'Written down value', [pc, owned]);
+  both('UsefulLivesOrDepreciationRatesPropertyPlantAndEquipment', '3 years', '3 years', [pc, owned]); both('WhetherPropertyPlantAndEquipmentAreStatedAtRevaluedAmount', false, false, [pc, owned]);
+  // Earnings per share (one class of equity shares).
+  const eq = [{ axis: 'ClassesOfEquityShareCapitalAxis', member: 'EquityShares1Member' }];
+  both('BasicEarningsLossPerShareFromContinuingOperations', 4.5, 5, eq); both('DilutedEarningsLossPerShareFromContinuingOperations', 4.5, 5, eq);
+  // Financial assets (receivables and cash, at amortised cost) and liabilities (borrowings and payables).
+  const cat = { axis: 'CategoriesOfFinancialAssetsAxis', member: 'FinancialAssetsAtAmortisedCostCategoryMember' };
+  both('FinancialAssets', 1100000, 950000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'TradeReceivablesMember' }, cat]);
+  both('FinancialAssets', 700000, 600000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClassMember' }, cat]);
+  both('DescriptionOfOtherFinancialAssetsAtAmortisedCostClass', 'Cash and cash equivalents', 'Cash and cash equivalents', [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClassMember' }, cat]);
+  both('FinancialLiabilities', 900000, 925000, [{ axis: 'ClassesOfFinancialLiabilitiesAxis', member: 'FinancialLiabilitiesAtAmortisedCostMember' }, { axis: 'CategoriesOfFinancialLiabilitiesAxis', member: 'FinancialLiabilitiesAtAmortisedCostCategoryMember' }]);
+  // Trade receivables: current, unsecured, considered good.
+  const tr = [{ axis: 'ClassificationBasedOnCurrentNoncurrentAxis', member: 'CurrentMember' }, { axis: 'ClassificationOfAssetsBasedOnSecurityAxis', member: 'UnsecuredConsideredGoodMember' }];
+  for (const [el, cy, py] of [['TradeReceivablesGross', 1100000, 950000], ['AllowanceForBadAndDoubtfulDebts', 0, 0], ['TradeReceivables', 1100000, 950000], ['TradeReceivablesDueByDirectors', 0, 0], ['TradeReceivablesDueByOtherOfficers', 0, 0], ['TradeReceivablesDueByFirmsInWhichAnyDirectorIsPartner', 0, 0]] as const) both(el, cy, py, tr);
+  // Advances: current, unsecured — advances to suppliers.
+  both('Advances', 400000, 300000, [{ axis: 'ClassificationBasedOnCurrentNoncurrentAxis', member: 'CurrentMember' }, { axis: 'ClassificationOfAdvancesAxis', member: 'AdvancesGivenSuppliersMember' }, { axis: 'ClassificationOfAssetsBasedOnSecurityAxis', member: 'UnsecuredConsideredGoodMember' }]);
+  // Provisions: current tax.
+  both('ProvisionForOtherTax', 150000, 100000, [{ axis: 'ClassificationBasedOnCurrentNoncurrentAxis', member: 'CurrentMember' }]);
+  // Other current liabilities, others: accrued expenses.
+  const ocl = [{ axis: 'OtherCurrentLiabilitiesOthersAxis', typed: '1' }];
+  both('DescriptionOfOtherCurrentLiabilitiesOthers', 'Accrued expenses', 'Accrued expenses', ocl); both('OtherCurrentLiabilitiesOthers', 250000, 200000, ocl);
+  // Principal business activity and principal service.
+  const ba = [{ axis: 'PrincipalBusinessActivitiesOfCompanyAxis', member: 'ProductOrService1Member' }];
+  put('NameOfMainProductOrService', 'CY', 'IT consulting', ba); put('DescriptionOfMainProductOrService', 'CY', 'Software consulting services', ba); put('NICCodeOfProductOrService', 'CY', '62020', ba); put('PercentageToTotalTurnoverOfCompany', 'CY', 1, ba);
+  const ps = [{ axis: 'TypesOfPrincipalProductOrServicesAxis', typed: '1' }];
+  put('ProductOrServiceCategoryITC4DigitCode', 'CY', '9983', ps); put('DescriptionOfProductOrServiceCategory', 'CY', 'Software services', ps); put('TurnoverOfProductOrServiceCategory', 'CY', 9000000, ps);
+  put('HighestTurnoverContributingProductOrServiceITC8DigitCode', 'CY', '99831310', ps); put('DescriptionOfProductOrService', 'CY', 'IT consulting', ps); put('TurnoverOfHighestContributingProductOrService', 'CY', 9000000, ps);
   // KMP: date of birth and qualification.
   const kmp = [{ axis: 'KeyManagerialPersonnelsAndDirectorsAxis', typed: '1' }];
   put('DateOfBirthOfKeyManagerialPersonnelOrDirector', 'CY', '1975-04-02', kmp); put('QualificationOfKeyManagerialPersonnelOrDirector', 'CY', 'Graduate', kmp);
