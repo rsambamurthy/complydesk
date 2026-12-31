@@ -79,6 +79,47 @@ ok(x.status === 200 && x.type.startsWith('application/xml') && /AOC-4_XBRL/.test
 ok(x.text.includes(`<xbrli:identifier scheme="http://www.mca.gov.in/CIN">${kaveri.cin}</xbrli:identifier>`) && x.text.includes('in-gaap:RevenueFromSaleOfServices'), 'the client’s CIN and figures are in it');
 writeFileSync(process.env.XBRL_OUT ?? '/tmp/smoke-aoc4-xbrl.xml', x.text);
 
+// Consolidated: a second instance document on the same AOC-4 XBRL filing (attachment 2), for a group company.
+await call(`/obligations/${xb.id}/xbrl?doc=consolidated`, { expect: 400 });
+const g0 = await call(`/clients/${kaveri.id}`);
+await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...g0.client, flags: { ...g0.client.flags, consolidated: true } } });
+const packG = await call(`/obligations/${xb.id}/form`);
+ok(packG.obligation.consolidated && packG.parts.some((p: any) => /consolidated/.test(p.title) && p.fields.some((f: any) => f.key === 'cfs.minorityInterest.cy')), 'form pack: consolidated statements and splits for a group company');
+const fdc = new FormData(); fdc.append('docType', 'FIN_STATEMENTS'); fdc.append('obligationId', xb.id);
+fdc.append('file', new Blob([Buffer.from('%PDF-1.4 consolidated statements')], { type: 'application/pdf' }), 'Kaveri CFS.pdf');
+const readC = await call('/extract', { body: fdc, expect: 201 });
+const gf = { ...readC.values.figures, otherExpenses: { cy: 3600000, py: 3080000 } };
+await call(`/extract/${readC.id}/apply`, { body: { obligationId: xb.id, figures: gf, statements: 'consolidated' } });
+const afterC = await call(`/obligations/${xb.id}/form`);
+const val = (k: string) => afterC.parts.flatMap((p: any) => p.fields).find((f: any) => f.key === k)?.value;
+ok(val('cfs.shareCapital.cy') && val('fs.shareCapital.cy'), 'consolidated figures saved beside the standalone ones');
+await call(`/obligations/${xb.id}/form`, { method: 'PUT', body: { values: { 'xbrl.cfs.revServices.cy': '9000000', 'xbrl.cfs.revServices.py': '8000000', 'cfs.minorityInterest.cy': '0', 'cfs.minorityInterest.py': '0' } } });
+const rc = await call(`/obligations/${xb.id}/xbrl?doc=consolidated`);
+ok(rc.nature === 'consolidated' && rc.coverage.some((c: any) => c.section.includes('[202600]')) && !rc.coverage.some((c: any) => /Signatories/.test(c.section)), 'consolidated document: consolidated FS note, no signatories');
+const nc = await call(`/obligations/${xb.id}/xbrl/notes?doc=consolidated`);
+ok(nc.notes.some((n: any) => n.key === '202600') && !nc.notes.some((n: any) => n.key === '400400'), 'consolidated notes: no directors’ report');
+const cn = await call(`/obligations/${xb.id}/xbrl/notes/202600?doc=consolidated`);
+const cnField = cn.parts.find((p: any) => p.kind === 'fields');
+const cnItem = cnField.items.find((i: any) => i.type === 'textBlock' || /Explanatory|TextBlock/.test(i.el));
+await call(`/obligations/${xb.id}/xbrl/notes/202600?doc=consolidated`, { method: 'PUT', body: { value: { [cnField.key]: { [cnItem.el]: { CY: 'The consolidated statements include Kaveri Labs Private Limited (60%).' } } } } });
+await call(`/obligations/${xb.id}/xbrl/notes/202600`, { expect: 404 });
+const cx = await call(`/obligations/${xb.id}/xbrl.xml?doc=consolidated`, { raw: true });
+ok(cx.text.includes('>Consolidated<') && cx.text.includes(':MinorityInterest') && cx.text.includes('Kaveri Labs'), 'consolidated XML: nature, minority interest, the consolidated note');
+writeFileSync(process.env.XBRL_OUT_CFS ?? '/tmp/smoke-aoc4-xbrl-cfs.xml', cx.text);
+const sx = await call(`/obligations/${xb.id}/xbrl.xml`, { raw: true });
+ok(sx.text.includes('>Standalone<') && !sx.text.includes('Kaveri Labs'), 'standalone XML unchanged');
+
+// A group company not filing in XBRL: AOC-4 CFS on the calendar.
+const others = (await call('/clients')).filter((c: any) => c.id !== kaveri.id && c.companyType === 'PRIVATE');
+const other = others[0];
+const od = await call(`/clients/${other.id}`);
+await call(`/clients/${other.id}`, { method: 'PATCH', body: { ...od.client, flags: { ...od.client.flags, xbrl: false, consolidated: true } } });
+const cfsOb = (await call(`/obligations?clientId=${other.id}&bucket=all`)).find((o: any) => o.form === 'AOC-4 CFS');
+ok(cfsOb, `AOC-4 CFS for a group company not in XBRL (${other.name})`);
+const cfsPack = await call(`/obligations/${cfsOb.id}/form`);
+ok(cfsPack.parts.some((p: any) => p.fields.some((f: any) => f.key === 'cfs.pat.cy')) && !cfsPack.parts.some((p: any) => p.fields.some((f: any) => f.key === 'fs.pat.cy')), 'AOC-4 CFS form pack: consolidated statements only');
+await call(`/clients/${other.id}`, { method: 'PATCH', body: { ...od.client } });
+
 // Ind AS: the client's flag switches the filing to the Ind AS taxonomy 2017 — statements become notes.
 const now = await call(`/clients/${kaveri.id}`);
 await call(`/clients/${kaveri.id}`, { method: 'PATCH', body: { ...now.client, flags: { ...now.client.flags, xbrl: true, indAs: true } } });

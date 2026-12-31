@@ -21,6 +21,7 @@ export const FLAGS = {
   msmeDues: 'Owes MSME suppliers for more than 45 days (MSME-1)',
   depositsOrLoans: 'Has outstanding loans / money received (DPT-3)',
   xbrl: 'Files financial statements in XBRL (AOC-4 XBRL)',
+  consolidated: 'Has subsidiaries, associates or joint ventures (consolidated financial statements, s.129(3))',
   indAs: 'XBRL: follows Ind AS (Schedule III Division II) — AOC-4 XBRL in the Ind AS taxonomy',
   // Tax dates (tracked, not filed) — compliance/taxCatalogue.ts
   gstRegistered: 'GST: registered — track GST return dates',

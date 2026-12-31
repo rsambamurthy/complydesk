@@ -7,7 +7,8 @@
 import type { Figures, Year } from '../financials/statements.js';
 import { checkCalculations, writeInstance, type Fact, type Issue, type Period } from './instance.js';
 import { buildNoteFacts, type NoteStatus } from './noteFacts.js';
-import { pack, type PackId } from './pack.js';
+import { isConsolidated, pack, type PackId } from './pack.js';
+import { scopedRules } from './taxonomy.js';
 
 /** Our Schedule III lines (financials/statements.ts) → taxonomy elements. Totals we compute are not listed here. */
 export const LINE_ELEMENT: Record<string, string> = {
@@ -77,6 +78,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
   const years: Year[] = d.firstYear ? ['cy'] : ['cy', 'py'];
   const add = (section: string, concept: string, period: Period, value: Fact['value'] | null | undefined, dims?: Fact['dims']) => {
     if (value === null || value === undefined || value === '') return;
+    if (isConsolidated() && section === SECTIONS[pack().id].general && !(scopedRules().consolidatedGeneral ?? []).includes(concept)) return;
     facts.push({ section, concept, period, value, dims });
   };
   const F = d.figures;
@@ -86,6 +88,9 @@ export function buildAoc4Xbrl(d: XbrlData) {
   // Ind AS (taxonomy 2017): the statements are notes, and the record-based parts sit under their own 7xxxxx roles.
   const indAs = pack().id === 'indas2017';
   const sec = SECTIONS[pack().id];
+  // Consolidated document (AOC-4 XBRL attachment 2): general information only from MCA's short list (generic rule 13),
+  // no signatories (rule 11), minority interest mandatory.
+  const cons = isConsolidated();
   // ---- General information (current year; reporting period dates for both years — business rule 12 / Ind AS rule 11)
   const G = sec.general;
   const c = d.company;
@@ -108,14 +113,14 @@ export function buildAoc4Xbrl(d: XbrlData) {
     add(G, 'DateOfStartOfReportingPeriod', PER[y], `${s}-04-01`);
     add(G, 'DateOfEndOfReportingPeriod', PER[y], `${s + 1}-03-31`);
   }
-  add(G, 'NatureOfReportStandaloneConsolidated', 'CY', 'Standalone');
+  add(G, 'NatureOfReportStandaloneConsolidated', 'CY', cons ? 'Consolidated' : 'Standalone');
   add(G, 'ContentOfReport', 'CY', 'Financial Statements');
   add(G, 'DescriptionOfPresentationCurrency', 'CY', 'INR');
   add(G, 'LevelOfRoundingUsedInFinancialStatements', 'CY', d.details.rounding);
   add(G, 'TypeOfCashFlowStatement', 'CY', d.details.cashFlowMethod);
   add(G, 'WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm', 'CY', d.details.booksElectronic);
-  if (!indAs && d.details.employees === null) issues.push({ level: 'fix', section: G, text: 'Number of employees at the end of the year is mandatory.' });
-  if (!d.details.boardMeetingDate) issues.push({ level: 'fix', section: G, text: 'Date of the board meeting that approved the accounts is missing.' });
+  if (!cons && !indAs && d.details.employees === null) issues.push({ level: 'fix', section: G, text: 'Number of employees at the end of the year is mandatory.' });
+  if (!cons && !d.details.boardMeetingDate) issues.push({ level: 'fix', section: G, text: 'Date of the board meeting that approved the accounts is missing.' });
 
   if (!indAs) {
   // ---- [100100] Balance sheet and [100200] P&L
@@ -127,7 +132,9 @@ export function buildAoc4Xbrl(d: XbrlData) {
     const bs = (k: string) => put(BS, LINE_ELEMENT[k], fig(k, y));
     ['shareCapital', 'reserves', 'shareWarrants'].forEach(bs);
     put(BS, 'ShareholdersFunds', sum(['shareCapital', 'reserves', 'shareWarrants'], y));
-    ['shareAppMoney', 'ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions'].forEach(bs);
+    bs('shareAppMoney');
+    if (cons) { const mi = fig('minorityInterest', y); if (mi === null) zeroFilled.add('MinorityInterest'); add(BS, 'MinorityInterest', p, mi ?? 0); }
+    ['ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions'].forEach(bs);
     put(BS, 'NoncurrentLiabilities', sum(['ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions'], y));
     ['stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'].forEach(bs);
     put(BS, 'CurrentLiabilities', sum(['stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'], y));
@@ -170,6 +177,12 @@ export function buildAoc4Xbrl(d: XbrlData) {
     put(PL, 'TaxExpense', tax);
     put(PL, 'ProfitLossForPeriodFromContinuingOperations', (fig('pbt', y) ?? 0) - tax);
     add(PL, 'ProfitLossForPeriodBeforeMinorityInterest', p, (fig('pbt', y) ?? 0) - tax);
+    if (cons) {
+      // The taxonomy adds both to profit before minority interest: minority's share goes in as a negative amount.
+      const mp = fig('minorityProfit', y); if (mp === null) zeroFilled.add('ProfitLossOfMinorityInterest');
+      add(PL, 'ProfitLossOfMinorityInterest', p, -(mp ?? 0));
+      add(PL, 'ShareOfProfitLossOfAssociates', p, fig('associatesShare', y));
+    }
     put(PL, 'ProfitLossForPeriod', fig('pat', y));
     const eb = v(d.extra.epsBasic, y); const ed = v(d.extra.epsDiluted, y);
     add(PL, 'BasicEarningPerEquityShare', p, eb); add(PL, 'DilutedEarningsPerEquityShare', p, ed ?? eb);
@@ -187,8 +200,8 @@ export function buildAoc4Xbrl(d: XbrlData) {
 
   // ---- Signatories (current year only)
   const SG = sec.signatories;
-  const ds = d.signatories.directors.filter((x) => x.name);
-  if (!ds.length) issues.push({ level: 'fix', section: SG, text: 'At least one director signing the financial statements is needed.' });
+  const ds = cons ? [] : d.signatories.directors.filter((x) => x.name);
+  if (!cons && !ds.length) issues.push({ level: 'fix', section: SG, text: 'At least one director signing the financial statements is needed.' });
   ds.forEach((x, i) => {
     const dims = [{ axis: 'DirectorsSigningFinancialStatementsAxis', typed: String(i + 1) }];
     const n = nameParts(x.name);
@@ -199,7 +212,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
     if (!x.din || !x.date) issues.push({ level: 'fix', section: SG, text: `${x.name}: DIN and date of signing are needed.` });
   });
   for (const [who, el] of [[d.signatories.cs, 'CompanySecretary'], [d.signatories.cfo, 'ChiefFinancialOfficer']] as const) {
-    if (!who) continue;
+    if (!who || cons) continue;
     add(SG, `NameOf${el}`, 'CY', who.name); add(SG, `PermanentAccountNumberOf${el}`, 'CY', who.pan ?? null); add(SG, `DateOfSigningOfFinancialStatementsBy${el}`, 'CY', who.date ?? null);
   }
 
@@ -230,7 +243,9 @@ function coverageOf(statuses: NoteStatus[], issues: Issue[]): Coverage[] {
   const head: Coverage[] = [
     { section: sec.general, status: fixesIn(sec.general) ? 'partial' : 'done', note: 'Company, document and reporting period details' },
     ...(pack().id === 'ci2016' ? [{ section: '[100100] Balance sheet · [100200] Statement of profit and loss', status: fixesIn('[100100] Balance sheet') + fixesIn('[100200] Statement of profit and loss') ? 'partial' : 'done', note: 'From the financial statements read on this filing' } as Coverage] : []),
-    { section: `${sec.signatories} · ${sec.auditor}`, status: fixesIn(sec.signatories) + fixesIn(sec.auditor) ? 'partial' : 'done', note: 'From Directors & KMP and the auditor on record' },
+    isConsolidated()
+      ? { section: sec.auditor, status: fixesIn(sec.auditor) ? 'partial' : 'done', note: 'The auditor on record (no signatories in a consolidated document)' }
+      : { section: `${sec.signatories} · ${sec.auditor}`, status: fixesIn(sec.signatories) + fixesIn(sec.auditor) ? 'partial' : 'done', note: 'From Directors & KMP and the auditor on record' },
   ];
   const notes = statuses.filter((s) => s.status !== 'na' && (s.status === 'required' || s.facts > 0)).map((s): Coverage => {
     const fixes = issues.filter((i) => i.level === 'fix' && i.section.endsWith(` ${s.title}`) && i.section.startsWith(`[${s.key}]`)).length;

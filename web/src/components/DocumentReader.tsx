@@ -296,13 +296,14 @@ function AuditorReview({ read, existing, onDone, onCancel }: { read: Read; exist
 }
 
 /** The Schedule III lines (as the server checks them), current and previous year, editable; the checks re-run as you type. */
-interface StatementLines { groups: { title: string; lines: { key: string; label: string; total?: boolean; signed?: boolean }[] }[] }
+interface StatementLines { groups: { title: string; lines: { key: string; label: string; total?: boolean; signed?: boolean; cfs?: boolean }[] }[] }
 function StatementsReview({ read, obligationId, onDone, onCancel }: { read: Read; obligationId: string; onDone: (o: any) => void; onCancel: () => void }) {
   const v = read.values;
   const layout = useLoad<StatementLines>('/extract/statement-lines').data;
   const [fig, setFig] = useState<Record<string, { cy: string; py: string }>>(() => Object.fromEntries(Object.entries(v.figures as Record<string, { cy: number | null; py: number | null }>).map(([k, x]) => [k, { cy: x.cy === null ? '' : x.cy.toLocaleString('en-IN'), py: x.py === null ? '' : x.py.toLocaleString('en-IN') }])));
   const [issues, setIssues] = useState<{ level: 'fix' | 'look'; text: string; keys: string[] }[]>(v.issues);
   const [xbrl, setXbrl] = useState<boolean>(!!v.xbrl?.required);
+  const [kind, setKind] = useState<'standalone' | 'consolidated'>(v.nature === 'consolidated' ? 'consolidated' : 'standalone');
   const s = useSave(onDone);
   const recheck = async (next: typeof fig) => { try { setIssues((await api<{ issues: typeof issues }>('/extract/statement-check', { body: { figures: next, roundedTo: v.roundedTo, obligationId } })).issues); } catch { /* keep the last result */ } };
   const set = (k: string, y: 'cy' | 'py', val: string) => setFig((f) => ({ ...f, [k]: { ...f[k], [y]: val } }));
@@ -314,7 +315,11 @@ function StatementsReview({ read, obligationId, onDone, onCancel }: { read: Read
       <p className="small" style={{ margin: 0 }}>{v.fy ? `${fyLabel(v.fy)} · ` : ''}{v.standard === 'IND_AS' ? 'Ind AS' : 'Schedule III Division I'} · amounts in rupees{v.roundedTo > 1 ? ` (statements rounded to ₹${num(v.roundedTo)})` : ''}</p>
       {issues.length > 0 && <div className="stack" style={{ gap: 6 }}>{issues.map((i) => <Alert key={i.text} kind={i.level === 'fix' ? 'error' : 'warning'}>{i.text}</Alert>)}</div>}
       {!issues.length && <Alert kind="success">The statements add up: totals, balance sheet and profit all agree.</Alert>}
-      {!layout ? <Spinner /> : layout.groups.map((g) => (
+      <div className="field" style={{ maxWidth: 320 }}><label htmlFor="fs-kind">These are</label>
+        <select id="fs-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <option value="standalone">Standalone financial statements</option><option value="consolidated">Consolidated financial statements</option>
+        </select></div>
+      {!layout ? <Spinner /> : layout.groups.map((g) => ({ ...g, lines: g.lines.filter((l) => kind === 'consolidated' || !l.cfs) })).map((g) => (
         <div key={g.title}>
           <h4 style={{ margin: '6px 0 4px' }}>{g.title}</h4>
           <div className="table-wrap"><table className="table compact">
@@ -332,7 +337,7 @@ function StatementsReview({ read, obligationId, onDone, onCancel }: { read: Read
       {v.xbrl && <label className="check-row" style={{ marginTop: 6 }}><input type="checkbox" checked={xbrl} onChange={(e) => setXbrl(e.target.checked)} />
         <span>The company files in XBRL (AOC-4 XBRL){v.xbrl.required ? <span className="muted small block">Required: {v.xbrl.reasons.join('; ')}.</span> : <span className="muted small block">Not required by the figures — tick only if listed / a listed company’s subsidiary, Ind AS, or filed in XBRL before.</span>}</span></label>}
       <Actions busy={s.busy} error={s.error} label={fixes ? `Save anyway (${fixes} to fix)` : 'Save to the filing'} onCancel={onCancel}
-        onSave={() => s.save(() => api(`/extract/${read.id}/apply`, { body: { obligationId, figures: fig, filesXbrl: xbrl } }))} />
+        onSave={() => s.save(() => api(`/extract/${read.id}/apply`, { body: { obligationId, figures: fig, filesXbrl: xbrl, statements: kind } }))} />
     </>
   );
 }

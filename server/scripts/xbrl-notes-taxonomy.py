@@ -341,6 +341,7 @@ if update:
 spec = book.sheet_by_name('Specific rules for elements')
 mandatory, nonneg = {}, set()
 COND = re.compile(r"""mandatory[^.]*?\bif\s+(?:["“'‘]?yes["”'’]?\s+is\s+selected\s+(?:in\s+)?(?:field\s+|element\s+)?["“'‘]([^"”'’]+)["”'’]|["“'‘]?([A-Z][A-Za-z]+)["”'’]?\s+is\s+(?:selected\s+as\s+)?["“'‘]?yes)""", re.I)
+standalone_only, standalone_roles, consolidated_mandatory = [], [], {}
 conditional_raw = []          # (role, element, gateway text) for "mandatory if Yes is selected in …"
 code = None
 MAND = re.compile(r'^(this|it) (is|shall be) (a )?mandatory (field|element|item)|^this (item|field|element) (is|will be) mandatory|^this is a mandatory field|^mandatory line item', re.I)
@@ -353,7 +354,7 @@ def spec_rows():
         for i in range(spec.nrows):
             r = spec.row_values(i)
             if r[0] == 'Definition':
-                yield str(r[1]), ''
+                yield str(r[1]), next((str(c) for c in r[2:] if str(c).strip()), '')
             elif r[0] == 'prefix':
                 col = next((j for j, c in enumerate(r) if 'Business Rule' in str(c)), 5)
             elif r[0] and r[1] and col is not None and r[0] != 'LinkRole':
@@ -372,12 +373,20 @@ for name, rule in spec_rows():
     m = re.match(r'\[(\w+)\]', name)
     if m:
         code = m.group(1)
+        if re.search(r'mandatory only for stand ?alone', rule, re.I):
+            standalone_roles.append(code)
         continue
     if not rule or not code:
         continue
     # V1.3 (Oct 2019): "Mandatory if DateOfStartOfReportingPeriod is more than 01/04/2018" — always true for filings now.
     rule = re.sub(r'^Mandatory if\s*["“]?DateOfStartOfReportingPeriod["”]?\s*is more than 01/04/2018\.?', 'This is a mandatory field.', rule, flags=re.I)
     first = re.split(r'(?<=[.])\s', rule)[0]
+    # Scoped to one kind of instance document: kept apart so each document applies its own.
+    if re.search(r'mandatory[^.]*in case of consolidated', first, re.I):
+        consolidated_mandatory.setdefault(code, []).append(name)
+        continue
+    if re.search(r'stand ?alone (instance|intance)', first, re.I):
+        standalone_only.append(name)
     # Statutra writes the standalone document for the current year: those conditions always hold.
     first = re.sub(r'\s*(only\s+)?(in case|for)\s+(of\s+)?(the\s+)?(current financial year|stand ?alone (instance document|intance document)?)(\s+only)?(\s+and\s+stand ?alone instance document( only)?)?', '', first, flags=re.I)
     first = re.sub(r'\s*(This is a mandatory field|This item is mandatory)\s+in case of current financial year', r'\1', first, flags=re.I)
@@ -508,8 +517,30 @@ for code, el, gw in conditional_raw:
     gate = gw if gw in labels else _by_label.get(key) or next((k for lbl, k in _by_label.items() if key and lbl.startswith(key) and k.startswith('Whether')), None)
     if gate and gate != el and el in labels:
         conditional.setdefault(code, []).append([el, gate])
+# ---- Generic rules on the two kinds of instance document (standalone / consolidated)
+def _norm(t):
+    return re.sub(r'[^a-z]', '', re.sub(r'^\s*\[\w+\]\s*', '', str(t)).lower())
+_by_title = {}
+for _c, _r in roles.items():
+    _by_title.setdefault(_norm(_r['title']), _c)
+not_in_consolidated, not_in_standalone, consolidated_general = [], [], []
+_gen = sheet('Generic rules')
+for _i in range(_gen.nrows):
+    _t = ' '.join(str(c) for c in _gen.row_values(_i) if str(c).strip())
+    _lines = [l.strip() for l in _t.split('\n') if l.strip()]
+    if re.search(r'extended links? shall not be applicable in case of consolidated instance', _t, re.I):
+        not_in_consolidated += [c for l in _lines[1:] if (c := _by_title.get(_norm(l)))]
+    elif re.search(r'ELR shall not be applicable in case of stand ?alone instance', _t, re.I):
+        not_in_standalone += [c for l in _lines[1:] if (c := _by_title.get(_norm(l)))]
+    elif re.search(r'DisclosureOfGeneralInformationAboutCompany shall not be applicable in case of consolidated', _t, re.I):
+        consolidated_general += [l for l in _lines[1:] if l in labels]
+    elif re.search(r'not be applicable in case of (the )?consolidated', _t, re.I):
+        print('generic rule on consolidated documents not read:', _t[:120], file=sys.stderr)
+scoped = {'standaloneOnly': sorted(set(standalone_only)), 'standaloneRoles': standalone_roles,
+          'consolidatedMandatory': consolidated_mandatory, 'notInConsolidated': list(dict.fromkeys(not_in_consolidated)),
+          'notInStandalone': list(dict.fromkeys(not_in_standalone)), 'consolidatedGeneral': consolidated_general}
 rules = {'mandatory': mandatory, 'nonNegative': sorted(nonneg), 'tableItems': table_items, 'exemptParent': exempt_parent,
-         'exemptChild': exempt_child, 'calcExempt': calc_exempt, 'countries': countries, 'conditional': conditional}
+         'exemptChild': exempt_child, 'calcExempt': calc_exempt, 'countries': countries, 'conditional': conditional, **scoped}
 
 with open(out, 'w') as f:
     f.write(('/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s Ind AS taxonomy V1.2 (2017-03-31) and business rules V1.2. Do not edit. */\n/* eslint-disable */\n') if PACK == 'indas2017' else '/* Generated by server/scripts/xbrl-notes-taxonomy.py from MCA\'s C&I taxonomy 2016 workbook' + (' with the v1.3 additions' if update else '') + ' and business rules' + (f' {rules_version.group(0)}' if rules_version else '') + (' + published V1.3 rule changes' if update and (not rules_version or float(rules_version.group(1)) < 1.3) else '') + '. Do not edit. */\n/* eslint-disable */\n')
@@ -517,7 +548,7 @@ with open(out, 'w') as f:
                          ('PRES', pres, 'Record<string, [string, number, string][]>'),
                          ('CUBES', cubes, 'Record<string, { table: string; axes: { axis: string; domain: string | null; parent: Record<string, string | null> }[]; items: string[]; notAll: Record<string, string[]> }[]>'),
                          ('NOT_ALL', not_all, 'Record<string, Record<string, string[]>>'),
-                         ('RULES', rules, '{ mandatory: Record<string, string[]>; nonNegative: string[]; tableItems: Record<string, { all?: boolean; except?: string[]; items?: string[] }>; exemptParent: string[][]; exemptChild: string[][]; calcExempt: string[]; countries: string[]; conditional?: Record<string, string[][]> }')):
+                         ('RULES', rules, '{ mandatory: Record<string, string[]>; nonNegative: string[]; tableItems: Record<string, { all?: boolean; except?: string[]; items?: string[] }>; exemptParent: string[][]; exemptChild: string[][]; calcExempt: string[]; countries: string[]; conditional?: Record<string, string[][]>; standaloneOnly?: string[]; standaloneRoles?: string[]; consolidatedMandatory?: Record<string, string[]>; notInConsolidated?: string[]; notInStandalone?: string[]; consolidatedGeneral?: string[] }')):
         f.write(f'export const {name}: {t} = {json.dumps(val, separators=(",", ":"), ensure_ascii=False)};\n')
 print(f'{len(roles)} roles, {len(labels)} labels, {sum(len(v) for v in cubes.values())} tables, {len(not_all)} notAll, '
       f'{sum(len(v) for v in mandatory.values())} mandatory, {sum(len(v) for v in conditional.values())} conditional (of {len(conditional_raw)}), {len(nonneg)} non-negative, {len(table_items)} table rules'

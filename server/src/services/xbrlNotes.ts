@@ -15,7 +15,7 @@ import { belongsTo, decode, encode, notes, noteByKey, parseKey, type NoteValue }
 import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
 import { assertDailyLimit } from './extract.js';
 import { inPack, notesSources, xbrlData } from './xbrl.js';
-import { pack } from '../xbrl/pack.js';
+import { isConsolidated, nature, pack } from '../xbrl/pack.js';
 
 const { obligations: o, extractions: x, attachments } = schema;
 
@@ -35,7 +35,7 @@ async function listNotesIn(staff: StaffCtx, obligationId: string) {
   const { out, data } = await built(staff.tenant.id, obligationId);
   const saved = Object.keys(data.notes).length;
   return {
-    aiEnabled: !!aiModeFor(staff.tenant), taxonomy: pack().title,
+    aiEnabled: !!aiModeFor(staff.tenant), taxonomy: pack().title, nature: nature(),
     notes: out.statuses.map((s) => {
       const note = noteByKey(s.key)!;
       const is = issuesFor(out.issues, note.role);
@@ -76,7 +76,7 @@ async function saveNoteIn(tenantId: string, obligationId: string, key: string, v
   for (const [k, v] of Object.entries(src.saved)) if (!belongsTo(note, k)) next[k] = v;
   for (const [k, v] of Object.entries(keys)) if (src.defaults[k] !== v) next[k] = v;          // same as the records: not stored
   for (const k of Object.keys(src.defaults)) if (belongsTo(note, k) && !(k in keys)) next[k] = '';  // cleared on purpose
-  await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
+  await db.update(o).set({ [isConsolidated() ? 'xbrlNotesCfs' : 'xbrlNotes']: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
   return getNoteIn(tenantId, obligationId, key);
 }
 
@@ -124,7 +124,7 @@ async function applyNoteValuesIn(tenantId: string, obligationId: string, keys: R
     if (!(k in enc.keys)) continue;
     next[k] = enc.keys[k]; applied++;
   }
-  await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
+  await db.update(o).set({ [isConsolidated() ? 'xbrlNotesCfs' : 'xbrlNotes']: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
   return { applied };
 }
 

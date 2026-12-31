@@ -33,9 +33,16 @@ const NUMERIC = new Set(['monetary', 'shares', 'perShare', 'decimal', 'percent',
 const STATUS = { required: ['Required', 'warning'], optional: ['If applicable', 'neutral'], na: ['Not applicable', 'neutral'] } as const;
 const MANY = 12;
 
-export function XbrlNotes({ obligationId, onSaved }: { obligationId: string; onSaved: () => void }) {
+type Doc = 'standalone' | 'consolidated';
+/** A notes URL for the document being worked on (standalone by default; `?doc=consolidated` for attachment 2). */
+const notesUrl = (obligationId: string, doc: Doc, rest = '', query = '') => {
+  const q = [query, doc === 'consolidated' ? 'doc=consolidated' : ''].filter(Boolean).join('&');
+  return `/obligations/${obligationId}/xbrl/notes${rest}${q ? `?${q}` : ''}`;
+};
+
+export function XbrlNotes({ obligationId, onSaved, doc = 'standalone' }: { obligationId: string; onSaved: () => void; doc?: Doc }) {
   const [v, setV] = useState(0);
-  const { data, error } = useLoad<{ aiEnabled: boolean; taxonomy?: string; notes: NoteRow[]; values: number }>(`/obligations/${obligationId}/xbrl/notes?v=${v}`);
+  const { data, error } = useLoad<{ aiEnabled: boolean; taxonomy?: string; notes: NoteRow[]; values: number }>(notesUrl(obligationId, doc, '', `v=${v}`));
   const [open, setOpen] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -48,7 +55,7 @@ export function XbrlNotes({ obligationId, onSaved }: { obligationId: string; onS
   return (
     <section className="card pad" style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0 }} className="grow">Notes to accounts (XBRL)</h3>
+        <h3 style={{ margin: 0 }} className="grow">{doc === 'consolidated' ? 'Consolidated notes to accounts (XBRL)' : 'Notes to accounts (XBRL)'}</h3>
         <span className="small muted">{required.length} required · {todo ? `${todo} still to complete` : 'all complete'}</span>
         {data.aiEnabled && <Button small variant="secondary" onClick={() => setReading(true)}>Read the notes with AI</Button>}
       </div>
@@ -65,14 +72,14 @@ export function XbrlNotes({ obligationId, onSaved }: { obligationId: string; onS
         ))}</tbody>
       </table></div>
       <p className="small" style={{ margin: '8px 0 0' }}><a href="#" onClick={(e) => { e.preventDefault(); setShowAll((s) => !s); }}>{showAll ? 'Show only the notes that matter here' : `Show all ${data.notes.length} notes`}</a></p>
-      {open && <NoteModal obligationId={obligationId} noteKey={open} onClose={() => setOpen(null)} onSaved={changed} />}
-      {reading && <ReadNotesModal obligationId={obligationId} onClose={() => setReading(false)} onApplied={changed} />}
+      {open && <NoteModal obligationId={obligationId} doc={doc} noteKey={open} onClose={() => setOpen(null)} onSaved={changed} />}
+      {reading && <ReadNotesModal obligationId={obligationId} doc={doc} onClose={() => setReading(false)} onApplied={changed} />}
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-function NoteModal({ obligationId, noteKey, onClose, onSaved }: { obligationId: string; noteKey: string; onClose: () => void; onSaved: () => void }) {
+function NoteModal({ obligationId, doc, noteKey, onClose, onSaved }: { obligationId: string; doc: Doc; noteKey: string; onClose: () => void; onSaved: () => void }) {
   const [d, setD] = useState<NoteDetail | null>(null);
   const [value, setValue] = useState<Value>({});
   const [err, setErr] = useState<string | null>(null);
@@ -80,11 +87,11 @@ function NoteModal({ obligationId, noteKey, onClose, onSaved }: { obligationId: 
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const load = (x: NoteDetail) => { setD(x); setValue(x.value ?? {}); setDirty(false); };
-  useEffect(() => { api<NoteDetail>(`/obligations/${obligationId}/xbrl/notes/${noteKey}`).then(load, (e) => setErr(e.message)); }, [obligationId, noteKey]);
+  useEffect(() => { api<NoteDetail>(notesUrl(obligationId, doc, `/${noteKey}`)).then(load, (e) => setErr(e.message)); }, [obligationId, noteKey, doc]);
   const setPart = (key: string, pv: Value[string]) => { setValue((v) => ({ ...v, [key]: pv })); setDirty(true); };
   const save = async () => {
     setBusy(true); setErr(null); setFieldErrs({});
-    try { load(await api<NoteDetail>(`/obligations/${obligationId}/xbrl/notes/${noteKey}`, { method: 'PUT', body: { value } })); onSaved(); }
+    try { load(await api<NoteDetail>(notesUrl(obligationId, doc, `/${noteKey}`), { method: 'PUT', body: { value } })); onSaved(); }
     catch (e) { setErr((e as Error).message); if (e instanceof ApiError && e.details) setFieldErrs(e.details); }
     finally { setBusy(false); }
   };
@@ -246,7 +253,7 @@ function Input({ item, value, fromRecords, onChange }: { item: Item; value: stri
 // ---------------------------------------------------------------------------------------------------------------------
 interface ReadResult { readId: string; keys: Record<string, string>; notes: { key: string; title: string; count: number; changes: number }[]; kept: number; left: string[]; leftCount: number }
 
-function ReadNotesModal({ obligationId, onClose, onApplied }: { obligationId: string; onClose: () => void; onApplied: () => void }) {
+function ReadNotesModal({ obligationId, doc, onClose, onApplied }: { obligationId: string; doc: Doc; onClose: () => void; onApplied: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [r, setR] = useState<ReadResult | null>(null);
@@ -256,14 +263,14 @@ function ReadNotesModal({ obligationId, onClose, onApplied }: { obligationId: st
     setBusy(true); setErr(null);
     try {
       const fd = new FormData(); fd.append('file', files[0]);
-      const out = await api<ReadResult>(`/obligations/${obligationId}/xbrl/notes/read`, { body: fd });
+      const out = await api<ReadResult>(notesUrl(obligationId, doc, '/read'), { body: fd });
       setR(out); setPick(new Set(out.notes.map((n) => n.key)));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const apply = async () => {
     if (!r) return;
     setBusy(true); setErr(null);
-    try { const out = await api<{ applied: number }>(`/obligations/${obligationId}/xbrl/notes/apply`, { body: { keys: r.keys, only: [...pick] } }); setDone(out.applied); onApplied(); }
+    try { const out = await api<{ applied: number }>(notesUrl(obligationId, doc, '/apply'), { body: { keys: r.keys, only: [...pick] } }); setDone(out.applied); onApplied(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (

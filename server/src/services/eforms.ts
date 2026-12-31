@@ -63,7 +63,7 @@ export const hasPack = (ruleCode: string) => !!specFor(ruleCode);
 
 export async function formPack(tenantId: string, obligationId: string) {
   const { ob, spec, ctx, clientId } = await contextFor(tenantId, obligationId);
-  return { obligation: { id: ob.id, form: ob.form, fy: ob.fy, fyLabel: fyLabel(ob.fy), dueDate: ob.dueDate, periodLabel: ob.periodLabel, clientId, clientName: ctx.client.name }, ...buildForm(spec, ctx) };
+  return { obligation: { id: ob.id, form: ob.form, fy: ob.fy, fyLabel: fyLabel(ob.fy), dueDate: ob.dueDate, periodLabel: ob.periodLabel, clientId, clientName: ctx.client.name, consolidated: !!(ctx.client as any).flags?.consolidated }, ...buildForm(spec, ctx) };
 }
 
 /** Saves typed values: client-scope keys into the client's profile (reused next year), filing-scope into the filing. */

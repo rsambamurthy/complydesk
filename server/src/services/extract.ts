@@ -17,10 +17,10 @@ import { getClient, createClient, updateClient, peopleSvc, shareholdersSvc, audi
 import { syncClient, rulesFor } from '../compliance/sync.js';
 import { addEvent } from './obligations.js';
 import { saveInputs } from './eforms.js';
-import { ALL_LINES, fsKey } from '../financials/statements.js';
+import { fsKey, linesOf, type StatementsKind } from '../financials/statements.js';
 
 /** Filings that carry financial statements. */
-export const AOC4_CODES = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL'];
+export const AOC4_CODES = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL', 'AOC4_CFS'];
 
 const { extractions: x, attachments, obligations, people, shareholders, auditors } = schema;
 export const dailyLimit = () => Number(process.env.EXTRACT_DAILY_LIMIT) || 200;
@@ -247,13 +247,19 @@ export async function applyRead(staff: StaffCtx, id: string, body: Record<string
       if (!obligationId) throw new HttpError(400, 'Open the AOC-4 filing, then read its financial statements');
       const [ob] = await db.select().from(obligations).where(and(eq(obligations.id, obligationId), eq(obligations.tenantId, tenantId)));
       if (!ob || !AOC4_CODES.includes(ob.ruleCode)) throw new HttpError(400, 'Financial statements go on an AOC-4 filing');
+      // Standalone or consolidated: as chosen; AOC-4 CFS carries only consolidated statements.
+      const kind: StatementsKind = ob.ruleCode === 'AOC4_CFS' || body.statements === 'consolidated' ? 'consolidated' : 'standalone';
+      if (kind === 'consolidated' && ob.ruleCode !== 'AOC4_CFS') {
+        const c = await getClient(tenantId, ob.clientId);
+        if (ob.ruleCode !== 'AOC4_XBRL' || !c.flags?.consolidated) throw new HttpError(400, 'Consolidated statements go on AOC-4 CFS, or on AOC-4 XBRL for a client marked as having subsidiaries, associates or joint ventures');
+      }
       const values: Record<string, string> = {};
-      for (const l of ALL_LINES) for (const y of ['cy', 'py'] as const) {
+      for (const l of linesOf(kind)) for (const y of ['cy', 'py'] as const) {
         const v = body.figures?.[l.key]?.[y];
-        if (v === null || v === undefined || v === '') { values[fsKey(l.key, y)] = ''; continue; }
+        if (v === null || v === undefined || v === '') { values[fsKey(l.key, y, kind)] = ''; continue; }
         const x = Number(String(v).replace(/,/g, ''));
         if (!Number.isFinite(x)) { errs[`fs.${l.key}`] = 'Enter a number'; continue; }
-        values[fsKey(l.key, y)] = String(Math.round(x));
+        values[fsKey(l.key, y, kind)] = String(Math.round(x));
       }
       fail(errs);
       await saveInputs(tenantId, ob.id, values);

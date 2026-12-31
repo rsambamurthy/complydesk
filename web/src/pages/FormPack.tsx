@@ -9,13 +9,14 @@ import { useLoad } from '../lib/hooks';
 import { fmtDate } from '../lib/format';
 import { useSession } from '../lib/session';
 import { Alert, Spinner } from '../components/ui';
+import { TabStrip } from '@integrata/ui';
 import { XbrlPanel } from '../components/XbrlPanel';
 import { XbrlNotes } from '../components/XbrlNotes';
 
 interface Field { key: string; label: string; value: string | null; source: 'records' | 'client' | 'filing'; missing: boolean; optional: boolean; help?: string; fixAt?: string; input?: { scope: string; type?: string; options?: string[] } }
 interface Table { key: string; title: string; columns: string[]; rows: (string | number | null)[][]; empty: string }
 interface Pack {
-  obligation: { id: string; form: string; fyLabel: string; dueDate: string; periodLabel: string | null; clientId: string; clientName: string };
+  obligation: { id: string; form: string; fyLabel: string; dueDate: string; periodLabel: string | null; clientId: string; clientName: string; consolidated?: boolean };
   form: string; title: string; note?: string;
   parts: { title: string; fields: Field[]; tables: Table[] }[];
   attachments: { name: string; why?: string }[];
@@ -39,6 +40,7 @@ export function FormPack() {
   const [err, setErr] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [version, setVersion] = useState(0);
+  const [doc, setDoc] = useState<'standalone' | 'consolidated'>('standalone');
   const { can } = useSession();
   useEffect(() => { if (data) setPack(data); }, [data]);
   if (error) return <div className="page"><Alert kind="error">{error}</Alert></div>;
@@ -75,8 +77,11 @@ export function FormPack() {
         </div>
         <p className="muted small" style={{ margin: '8px 0 0' }}>Open the form on the MCA V3 portal, enter the CIN (it pre-fills the registration details), then copy the values below in order. Values typed here are kept: client-profile ones are reused every year.{p.note && <> {p.note}</>}</p>
       </section>
-      {p.form === 'AOC-4 XBRL' && <XbrlPanel obligationId={ob.id} version={version} />}
-      {p.form === 'AOC-4 XBRL' && editable && <XbrlNotes obligationId={ob.id} onSaved={() => setVersion((x) => x + 1)} />}
+      {p.form === 'AOC-4 XBRL' && ob.consolidated && (
+        <TabStrip>{(['standalone', 'consolidated'] as const).map((d) => <button key={d} role="tab" className={doc === d ? 'active' : ''} aria-selected={doc === d} onClick={() => setDoc(d)}>{d === 'standalone' ? 'Standalone XBRL document' : 'Consolidated XBRL document'}</button>)}</TabStrip>
+      )}
+      {p.form === 'AOC-4 XBRL' && <XbrlPanel key={`p-${doc}`} obligationId={ob.id} version={version} doc={doc} />}
+      {p.form === 'AOC-4 XBRL' && editable && <XbrlNotes key={`n-${doc}`} obligationId={ob.id} doc={doc} onSaved={() => setVersion((x) => x + 1)} />}
 
       {p.parts.map((part) => (
         <section key={part.title} className="card" style={{ marginBottom: 14 }}>

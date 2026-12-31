@@ -5,7 +5,8 @@ Statutra writes the XBRL instance document for AOC-4 XBRL filings (standalone st
 - **Ind AS taxonomy 2017 (V1.2)** — companies following Ind AS (Schedule III Division II). Chosen by the client flag
   `indAs` ("XBRL: follows Ind AS", a detail of `xbrl`). See *Ind AS* below.
 
-Consolidated statements (AOC-4 CFS) are not covered yet.
+Each in two documents: **standalone**, and **consolidated** for a company with subsidiaries, associates or joint
+ventures (client flag `consolidated`) — attachment 2 of the same AOC-4 XBRL filing. See *Consolidated* below.
 
 ## Where the data comes from
 | Part of the document | Source |
@@ -50,6 +51,40 @@ capital in Ind AS).
 
 Conditional rules are read for both packs: "Mandatory if "yes" is selected in "<question>"" becomes
 `RULES.conditional[role] = [[element, gate], …]`; when the gate is Yes and the element is blank, the note gets a fix.
+
+## Consolidated document (attachment 2 of AOC-4 XBRL)
+MCA's AOC-4 XBRL instruction kit: field 8 "Whether consolidated financial statements required"; attachment 2 "XBRL
+document in respect of consolidated financial statements" (mandatory when the company has a subsidiary). Companies not
+filing in XBRL file **AOC-4 CFS** instead (calendar rule `AOC4_CFS`: flag `consolidated`, not `xbrl`; form pack with
+the consolidated statements only).
+- Which document is being written is the **nature** in the pack context (`pack.ts`: `withPack(id, fn, nature)`,
+  `nature()`, `isConsolidated()`, `withNature` for routes; `perPack` caches per pack and nature). Routes take
+  `?doc=consolidated` on `/xbrl`, `/xbrl.xml` and every `/xbrl/notes*` call; `inPack` refuses it unless the client is
+  flagged `consolidated`.
+- Data: consolidated statement lines in form data under `cfs.` (`financials/statements.ts` `fsKey(line, y, kind)`,
+  `figuresFromFormData(fd, kind)`; three lines only group statements have, `cfs: true`: `minorityInterest`,
+  `minorityProfit`, `associatesShare`; `pat` = profit attributable to the owners). Read with the same FIN_STATEMENTS
+  reader — the reviewer picks "Consolidated" (the reader proposes it from the title / group lines); AOC-4 CFS always
+  takes consolidated. Splits under `xbrl.cfs.*` (`XBRL_CFS_DETAILS`). Note values in `obligations.xbrl_notes_cfs`
+  (migration 0023), same keys as `xbrl_notes`.
+- MCA's generic rules, generated from both rule workbooks into `RULES` (`standaloneOnly`, `standaloneRoles`,
+  `consolidatedMandatory`, `notInConsolidated`, `notInStandalone`, `consolidatedGeneral`) and applied by
+  `taxonomy.ts` (`mandatoryIn`, `roleOffForNature`), `notes.ts` (`forNature`) and `aoc4.ts`:
+  - not in a consolidated document — C&I: subsidiary information, KMP, signatories, directors' report, amalgamation,
+    associates, joint ventures, secretarial audit, CSR; Ind AS: KMP, signatories, directors' report, secretarial audit,
+    CSR (C&I rule 11 / Ind AS rule 10);
+  - not in a standalone document — the consolidated FS note [202600] / [613400] (rule 14 / 13);
+  - general information in a consolidated document: only the 14 listed elements, same values as standalone (rule 13 / 12);
+  - mandatory only in a consolidated document: minority interest and its share of profit (C&I), non-controlling
+    interest (Ind AS); mandatory only in a standalone one: proposed dividend, money raised by public offer, cost
+    records, the employee benefits text block, whether a subsidiary company; Ind AS [611400] (separate FS).
+- Statements: C&I `MinorityInterest` in the balance sheet, `ProfitLossOfMinorityInterest` (entered negative — the
+  taxonomy adds it) and `ShareOfProfitLossOfAssociates` in the P&L; Ind AS `NonControllingInterest`,
+  `ProfitOrLossAttributableToOwnersOfParent` / `…NonControllingInterests`, share of associates, and
+  `ProfitLossForPeriod` = owners + non-controlling interests.
+- Tests `server/tests/xbrlConsolidated.test.ts`; smoke (`smoke-xbrl.ts`) writes `/tmp/smoke-aoc4-xbrl-cfs.xml` and
+  checks AOC-4 CFS for a non-XBRL group company; e2e `e2e/xbrl-consolidated.spec.ts`. The Ind AS consolidated
+  instance passes `xbrl-schema-check.py` against MCA's validator copy.
 
 ## Ind AS (taxonomy 2017, V1.2)
 - Sources (data only; nothing from them is run): the ICAI package `Taxonomy_for_IND-AS_V1.2_31-03-2017.zip` (sha256

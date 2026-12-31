@@ -65,6 +65,13 @@ export const CATALOGUE: RuleDef[] = [
     notes: 'Listed companies and their Indian subsidiaries; paid-up capital ≥ ₹5 crore; turnover ≥ ₹100 crore; Ind AS companies; and any company that filed in XBRL before. The XBRL instance document is made with an XBRL tool and checked with MCA’s validation tool.',
   },
   {
+    code: 'AOC4_CFS', form: 'AOC-4 CFS', title: 'Consolidated financial statements', law: 'Sec 129(3), 137; Accounts Rules r.12', frequency: 'ANNUAL',
+    applies: { types: ['PRIVATE'], flags: ['consolidated'], notFlags: ['xbrl'] },
+    due: { kind: 'AFTER_ANCHOR', anchor: 'AGM', days: 30, fallback: 'AGM_LAST_DATE' },
+    lateFee: PER_DAY_100,
+    notes: 'Companies with subsidiaries, associates or joint ventures. Companies filing in XBRL attach the consolidated XBRL document to AOC-4 XBRL instead of filing AOC-4 CFS.',
+  },
+  {
     code: 'AOC4_OPC', form: 'AOC-4', title: 'Financial statements (OPC)', law: 'Sec 137 proviso', frequency: 'ANNUAL',
     applies: { types: ['OPC'] },
     due: { kind: 'FIXED', date: { month: 9, day: 27, yearOffset: 1 } },

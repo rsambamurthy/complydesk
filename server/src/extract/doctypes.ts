@@ -169,11 +169,13 @@ export const DOC_TYPES: Record<DocType, DocDef> = {
       'Convert every amount to whole rupees: watch the "₹ in lakhs / thousands / crores" heading. roundedTo is the smallest amount the statements show, in rupees (1 for rupees, 1000 for lakhs with two decimals, 100000 for crores with two decimals, 1000 for thousands).',
       'Put each item under the Schedule III line it belongs to; if the statements show a sub-total (e.g. "Shareholders’ funds") do not add it as a line. Use the totals exactly as printed for totalEqLiab, totalAssets, totalIncome, totalExpenses, pbt and pat — do not compute them.',
       'Amounts shown in brackets are negative. Write null for lines the statements do not have. If the statements are Ind AS (Division II), set standard to IND_AS and map to the nearest line.',
+      'Consolidated statements (the title says "Consolidated"): set nature to CONSOLIDATED and give minority / non-controlling interest (minorityInterest), the profit attributable to it (minorityProfit) and the share of profit of associates / joint ventures (associatesShare); pat is the profit attributable to the owners of the company. Standalone statements leave those three null.',
     ].join(' '),
     schema: obj({
       cin: s('CIN, if shown'),
       fy: n('Start year of the financial year, e.g. 2025 for the year ended 31 March 2026'),
       standard: s('AS for Schedule III Division I (Accounting Standards), IND_AS for Division II'),
+      nature: s('STANDALONE, or CONSOLIDATED when these are consolidated financial statements'),
       roundedTo: n('The smallest amount shown, in rupees (see guidance)'),
       grossTurnover: n(`Gross turnover including duties and taxes, if stated, ${MONEY}`),
       balanceSheet: lines(BALANCE_SHEET),

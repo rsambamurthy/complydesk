@@ -12,8 +12,9 @@ interface Report {
 }
 const STATUS = { done: ['Included', 'badge-approved'], partial: ['Partly', 'badge-under_review'], todo: ['Not yet', 'badge-auto'] } as const;
 
-export function XbrlPanel({ obligationId, version }: { obligationId: string; version: number }) {
-  const { data: r, error } = useLoad<Report>(`/obligations/${obligationId}/xbrl?v=${version}`);
+export function XbrlPanel({ obligationId, version, doc = 'standalone' }: { obligationId: string; version: number; doc?: 'standalone' | 'consolidated' }) {
+  const q = doc === 'consolidated' ? '&doc=consolidated' : '';
+  const { data: r, error } = useLoad<Report>(`/obligations/${obligationId}/xbrl?v=${version}${q}`);
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!r) return <Spinner />;
   const fixes = r.issues.filter((i) => i.level === 'fix'); const looks = r.issues.filter((i) => i.level === 'look' && !i.section.startsWith('['));
@@ -22,12 +23,14 @@ export function XbrlPanel({ obligationId, version }: { obligationId: string; ver
   return (
     <section className="card pad" style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0 }} className="grow">XBRL instance document</h3>
+        <h3 style={{ margin: 0 }} className="grow">{doc === 'consolidated' ? 'Consolidated XBRL instance document' : 'XBRL instance document'}</h3>
         <span className="small muted">{r.facts} facts · {r.taxonomy ?? 'C&I taxonomy 2016'}</span>
-        <a className={`btn btn-sm ${fixes.length ? 'btn-secondary' : 'btn-primary'}`} href={`/api/obligations/${obligationId}/xbrl.xml`}>Download XML{fixes.length ? ` (${fixes.length} to fix)` : ''}</a>
+        <a className={`btn btn-sm ${fixes.length ? 'btn-secondary' : 'btn-primary'}`} href={`/api/obligations/${obligationId}/xbrl.xml${doc === 'consolidated' ? '?doc=consolidated' : ''}`}>Download XML{fixes.length ? ` (${fixes.length} to fix)` : ''}</a>
       </div>
       <p className="muted small" style={{ margin: '6px 0 10px' }}>
-        Prepared from the financial statements read on this filing, the notes to accounts and XBRL details below, and the client's records. Check it with MCA's XBRL validation tool (it also makes the human-readable PDF) before attaching it to the form. Save values below to refresh.
+        {doc === 'consolidated'
+          ? <>Prepared from the consolidated financial statements read on this filing (choose “Consolidated” when you read them), the consolidated notes and XBRL details below, and the client's records. It goes on AOC-4 XBRL as attachment 2. MCA leaves signatories, the directors' report, KMP, CSR and the secretarial audit out of a consolidated document.</>
+          : <>Prepared from the financial statements read on this filing, the notes to accounts and XBRL details below, and the client's records.</>} Check it with MCA's XBRL validation tool (it also makes the human-readable PDF) before attaching it to the form. Save values below to refresh.
       </p>
       {noteFixes.length > 0 && <Alert kind="warning">{noteFixes.length} thing{noteFixes.length === 1 ? '' : 's'} to complete in the notes to accounts — open each note below.</Alert>}
       {mainFixes.length > 0 && <Alert kind="error"><strong>Needed before filing</strong><ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{mainFixes.map((i) => <li key={i.text}>{i.text} <span className="muted small">{i.section}</span></li>)}</ul></Alert>}

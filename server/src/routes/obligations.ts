@@ -4,6 +4,7 @@ import { reviewFor, checkDraft } from '../services/review.js';
 import multer from 'multer';
 import { xbrlReport, xbrlXml } from '../services/xbrl.js';
 import { listNotes, getNote, saveNote, readNotesDocument, applyNoteValues } from '../services/xbrlNotes.js';
+import { withNature, type Nature } from '../xbrl/pack.js';
 import { formPack, saveInputs, formWorkbook, hasPack } from '../services/eforms.js';
 import { db, schema, h, audit } from '../lib/core.js';
 import { requirePerm, clientScope, assertClientVisible } from '../auth/session.js';
@@ -91,19 +92,21 @@ obligationsRouter.put('/:id/form', requirePerm('compliance.work'), h(async (req,
   await audit(req, 'filing.form', 'obligation', ob.id, req.body?.values);
   res.json(out);
 }));
-// AOC-4 XBRL: the instance document (C&I taxonomy 2016) — checks and coverage, and the XML download.
+// AOC-4 XBRL: the instance documents — checks and coverage, and the XML download. `?doc=consolidated` for the
+// consolidated document (attachment 2); standalone otherwise. The taxonomy follows the client (services/xbrl.ts inPack).
+const docOf = (req: any): Nature => (req.query.doc === 'consolidated' ? 'consolidated' : 'standalone');
 obligationsRouter.get('/:id/xbrl', h(async (req, res) => {
   reviewer(req);
   const ob = await getObligation(tid(req), req.params.id);
   assertClientVisible(req, ob.clientId);
-  res.json(await xbrlReport(tid(req), ob.id));
+  res.json(await withNature(docOf(req), () => xbrlReport(tid(req), ob.id)));
 }));
 obligationsRouter.get('/:id/xbrl.xml', h(async (req, res) => {
   reviewer(req);
   const ob = await getObligation(tid(req), req.params.id);
   assertClientVisible(req, ob.clientId);
-  const { xml, fileName } = await xbrlXml(tid(req), ob.id);
-  await audit(req, 'filing.xbrl', 'obligation', ob.id, { fileName });
+  const { xml, fileName } = await withNature(docOf(req), () => xbrlXml(tid(req), ob.id));
+  await audit(req, 'filing.xbrl', 'obligation', ob.id, { fileName, doc: docOf(req) });
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
   res.send(xml);
@@ -119,31 +122,31 @@ const notesObligation = async (req: any) => {
 const notesWriter = (req: any) => { if (req.staff!.user.clientIds.length) throw new HttpError(403, 'You can’t do this'); };
 obligationsRouter.get('/:id/xbrl/notes', h(async (req, res) => {
   const ob = await notesObligation(req);
-  res.json(await listNotes(req.staff!, ob.id));
+  res.json(await withNature(docOf(req), () => listNotes(req.staff!, ob.id)));
 }));
 obligationsRouter.get('/:id/xbrl/notes/:key', h(async (req, res) => {
   const ob = await notesObligation(req);
-  res.json(await getNote(tid(req), ob.id, req.params.key));
+  res.json(await withNature(docOf(req), () => getNote(tid(req), ob.id, req.params.key)));
 }));
 obligationsRouter.put('/:id/xbrl/notes/:key', requirePerm('compliance.work'), h(async (req, res) => {
   const ob = await notesObligation(req); notesWriter(req);
   const { value } = parse(z.object({ value: z.record(z.string(), z.any()) }), req.body);
-  const out = await saveNote(tid(req), ob.id, req.params.key, value as any);
-  await audit(req, 'filing.xbrl_note', 'obligation', ob.id, { note: req.params.key });
+  const out = await withNature(docOf(req), () => saveNote(tid(req), ob.id, req.params.key, value as any));
+  await audit(req, 'filing.xbrl_note', 'obligation', ob.id, { note: req.params.key, doc: docOf(req) });
   res.json(out);
 }));
 obligationsRouter.post('/:id/xbrl/notes/read', requirePerm('compliance.work'), notesUpload.single('file'), h(async (req, res) => {
   const ob = await notesObligation(req); notesWriter(req);
   if (!req.file) throw new HttpError(400, 'Choose the notes to accounts (PDF or image)');
-  const out = await readNotesDocument(req.staff!, ob.id, req.file);
+  const out = await withNature(docOf(req), () => readNotesDocument(req.staff!, ob.id, req.file!));
   await audit(req, 'filing.xbrl_notes_read', 'obligation', ob.id, { readId: out.readId, kept: out.kept });
   res.json(out);
 }));
 obligationsRouter.post('/:id/xbrl/notes/apply', requirePerm('compliance.work'), h(async (req, res) => {
   const ob = await notesObligation(req); notesWriter(req);
   const { keys, only } = parse(z.object({ keys: z.record(z.string().max(400), z.string().max(100_000)), only: z.array(z.string().max(20)).max(60).optional() }), req.body);
-  const out = await applyNoteValues(tid(req), ob.id, keys, only);
-  await audit(req, 'filing.xbrl_notes_apply', 'obligation', ob.id, { applied: out.applied, only });
+  const out = await withNature(docOf(req), () => applyNoteValues(tid(req), ob.id, keys, only));
+  await audit(req, 'filing.xbrl_notes_apply', 'obligation', ob.id, { applied: out.applied, only, doc: docOf(req) });
   res.json(out);
 }));
 obligationsRouter.get('/:id/form.xlsx', h(async (req, res) => {

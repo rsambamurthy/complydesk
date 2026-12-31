@@ -162,6 +162,13 @@
       "when": 1798535211052,
       "tag": "0022_mca_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798695090106,
+      "tag": "0023_xbrl_consolidated",
+      "breakpoints": true
     }
   ]
 }

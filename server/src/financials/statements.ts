@@ -2,10 +2,12 @@
  * Financial statements for AOC-4 — pure. The line items of Schedule III (Division I) as data, the arithmetic checks a
  * person would do before filing (totals add up, the balance sheet balances, profit follows from income and expenses),
  * and whether the company must file in XBRL. AI reads the statements (extract/doctypes.ts FIN_STATEMENTS); code checks.
+ * Consolidated statements (s.129(3)) use the same lines plus three only they have (`cfs: true`: minority interest,
+ * its share of profit, share of associates' profit), stored under the `cfs.` prefix in form data.
  * Tested in tests/statements.test.ts.
  */
 export type Year = 'cy' | 'py';
-export interface LineDef { key: string; label: string; total?: boolean; /** May be negative (e.g. change in inventories, reserves). */ signed?: boolean; help?: string }
+export interface LineDef { key: string; label: string; total?: boolean; /** May be negative (e.g. change in inventories, reserves). */ signed?: boolean; help?: string; /** Only in consolidated statements. */ cfs?: boolean }
 
 export const BALANCE_SHEET: { title: string; lines: LineDef[] }[] = [
   { title: 'Equity and liabilities', lines: [
@@ -13,6 +15,7 @@ export const BALANCE_SHEET: { title: string; lines: LineDef[] }[] = [
     { key: 'reserves', label: 'Reserves and surplus', signed: true, help: 'Negative when accumulated losses exceed reserves.' },
     { key: 'shareWarrants', label: 'Money received against share warrants' },
     { key: 'shareAppMoney', label: 'Share application money pending allotment' },
+    { key: 'minorityInterest', label: 'Minority (non-controlling) interest', cfs: true },
     { key: 'ltBorrowings', label: 'Long-term borrowings' },
     { key: 'deferredTaxLiab', label: 'Deferred tax liabilities (net)' },
     { key: 'otherLtLiab', label: 'Other long-term liabilities' },
@@ -58,6 +61,8 @@ export const PROFIT_LOSS: { title: string; lines: LineDef[] }[] = [
     { key: 'pbt', label: 'Profit / (loss) before tax', signed: true },
     { key: 'currentTax', label: 'Current tax', signed: true },
     { key: 'deferredTax', label: 'Deferred tax', signed: true },
+    { key: 'minorityProfit', label: 'Profit / (loss) attributable to minority interest', signed: true, cfs: true },
+    { key: 'associatesShare', label: 'Share of profit / (loss) of associates and joint ventures', signed: true, cfs: true },
     { key: 'pat', label: 'Profit / (loss) for the year', signed: true },
   ] },
 ];
@@ -68,7 +73,7 @@ export const LINE = Object.fromEntries(ALL_LINES.map((l) => [l.key, l])) as Reco
 export type Figures = Record<string, { cy: number | null; py: number | null }>;
 export interface Issue { level: 'fix' | 'look'; text: string; keys: string[] }
 
-const EQ_LIAB = ['shareCapital', 'reserves', 'shareWarrants', 'shareAppMoney', 'ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions', 'stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'];
+const EQ_LIAB = ['shareCapital', 'reserves', 'shareWarrants', 'shareAppMoney', 'minorityInterest', 'ltBorrowings', 'deferredTaxLiab', 'otherLtLiab', 'ltProvisions', 'stBorrowings', 'tradePayables', 'otherCurLiab', 'stProvisions'];
 const ASSETS = ['ppe', 'intangibles', 'cwip', 'intangiblesDev', 'ncInvestments', 'deferredTaxAsset', 'ltLoans', 'otherNcAssets', 'curInvestments', 'inventories', 'tradeReceivables', 'cash', 'stLoans', 'otherCurAssets'];
 const EXPENSES = ['materials', 'purchases', 'inventoryChange', 'employee', 'finance', 'depreciation', 'otherExpenses'];
 
@@ -101,7 +106,10 @@ export function checkStatements(f: Figures, opts: { roundedTo?: number; paidUpOn
     const pbt = v('pbt', y);
     if (pbt !== null && ti !== null && te !== null && !near(ti - te - (v('exceptional', y) ?? 0), pbt, 3)) out.push({ level: 'fix', text: `Profit before tax, ${yl}: income − expenses − exceptional items = ${inr(ti - te - (v('exceptional', y) ?? 0))}, the statement says ${inr(pbt)}.`, keys: ['pbt'] });
     const pat = v('pat', y);
-    if (pat !== null && pbt !== null && !near(pbt - (v('currentTax', y) ?? 0) - (v('deferredTax', y) ?? 0), pat, 3)) out.push({ level: 'fix', text: `Profit for the year, ${yl}: profit before tax − taxes = ${inr(pbt - (v('currentTax', y) ?? 0) - (v('deferredTax', y) ?? 0))}, the statement says ${inr(pat)}.`, keys: ['pat'] });
+    // Consolidated: profit for the year is the group's share — after minority interest, with associates' share added.
+    const group = (v('minorityProfit', y) ?? 0) !== 0 || (v('associatesShare', y) ?? 0) !== 0;
+    const expPat = pbt === null ? 0 : pbt - (v('currentTax', y) ?? 0) - (v('deferredTax', y) ?? 0) - (v('minorityProfit', y) ?? 0) + (v('associatesShare', y) ?? 0);
+    if (pat !== null && pbt !== null && !near(expPat, pat, group ? 5 : 3)) out.push({ level: 'fix', text: `Profit for the year, ${yl}: profit before tax − taxes${group ? ' − minority interest + share of associates' : ''} = ${inr(expPat)}, the statement says ${inr(pat)}.`, keys: ['pat'] });
     for (const l of ALL_LINES) { const x = v(l.key, y); if (x !== null && x < 0 && !l.signed) out.push({ level: 'look', text: `${l.label} is negative (${yl}) — check the sign.`, keys: [l.key] }); }
   }
   const sc = v('shareCapital', 'cy');
@@ -133,8 +141,13 @@ export function xbrlRequired(x: { paidUp?: number | null; turnover?: number | nu
 }
 
 /** Form-data keys used on AOC-4 filings: "fs.shareCapital.cy". */
-export const fsKey = (line: string, y: Year) => `fs.${line}.${y}`;
-export function figuresFromFormData(formData: Record<string, string | undefined>): Figures {
+export type StatementsKind = 'standalone' | 'consolidated';
+/** Form-data prefix of each set of statements: "fs.pat.cy" (standalone), "cfs.pat.cy" (consolidated). */
+export const FS_PREFIX: Record<StatementsKind, string> = { standalone: 'fs', consolidated: 'cfs' };
+export const fsKey = (line: string, y: Year, kind: StatementsKind = 'standalone') => `${FS_PREFIX[kind]}.${line}.${y}`;
+/** The lines of one set of statements (the consolidated-only lines are left out of standalone ones). */
+export const linesOf = (kind: StatementsKind) => ALL_LINES.filter((l) => kind === 'consolidated' || !l.cfs);
+export function figuresFromFormData(formData: Record<string, string | undefined>, kind: StatementsKind = 'standalone'): Figures {
   const num = (s: string | undefined) => (s === undefined || s === '' ? null : Number(String(s).replace(/,/g, '')));
-  return Object.fromEntries(ALL_LINES.map((l) => [l.key, { cy: num(formData[fsKey(l.key, 'cy')]), py: num(formData[fsKey(l.key, 'py')]) }]));
+  return Object.fromEntries(ALL_LINES.map((l) => [l.key, { cy: num(formData[fsKey(l.key, 'cy', kind)]), py: num(formData[fsKey(l.key, 'py', kind)]) }]));
 }

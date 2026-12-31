@@ -7,7 +7,7 @@
  */
 import { factKey, type P } from './notes.js';
 import type { Dim } from './taxonomy.js';
-import { pack } from './pack.js';
+import { isConsolidated, pack } from './pack.js';
 
 export interface Member { name: string; pan?: string | null; shareClass: string; shares: number; faceValue: number; nationality?: string | null }
 export interface Officer { name: string; din?: string | null; pan?: string | null; dob?: string | null; designation: string; appointedOn?: string | null; ceasedOn?: string | null }
@@ -45,9 +45,17 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
   const indAs = pack().id === 'indas2017';
   const classAxis = indAs ? 'ClassesOfEquityShareCapitalAxis' : 'ClassesOfShareCapitalAxis';
   const capitalEl = indAs ? 'EquityShareCapital' : 'ShareCapital';
-  if (indAs && d.figures) for (const [line, el] of Object.entries(INDAS_LINE)) {
-    const f = d.figures[line];
-    for (const p of ['CY', 'PY'] as const) put(el, p, f?.[p === 'CY' ? 'cy' : 'py']);
+  if (indAs && d.figures) {
+    // Consolidated: profit for the year is the group's (owners' share + non-controlling interests'); `pat` is the owners'.
+    const lineMap = isConsolidated() ? { ...INDAS_LINE, ...INDAS_CFS_LINE } : INDAS_LINE;
+    for (const [line, el] of Object.entries(lineMap)) {
+      const f = d.figures[line];
+      for (const p of ['CY', 'PY'] as const) put(el, p, f?.[p === 'CY' ? 'cy' : 'py']);
+    }
+    if (isConsolidated()) for (const p of ['CY', 'PY'] as const) {
+      const y = p === 'CY' ? 'cy' : 'py'; const owners = d.figures.pat?.[y]; const nci = d.figures.minorityProfit?.[y];
+      if (owners !== null && owners !== undefined) put('ProfitLossForPeriod', p, owners + (nci ?? 0));
+    }
   }
 
   // ---- [200100] Share capital: one row per class (equity first), from the register of members at year end.
@@ -166,6 +174,12 @@ export const INDAS_LINE: Record<string, string> = {
   revenue: 'RevenueFromOperations', otherIncome: 'OtherIncome', totalIncome: 'Income', materials: 'CostOfMaterialsConsumed', purchases: 'PurchasesOfStockInTrade',
   inventoryChange: 'ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade', employee: 'EmployeeBenefitExpense', finance: 'FinanceCosts',
   depreciation: 'DepreciationDepletionAndAmortisationExpense', totalExpenses: 'Expenses', pbt: 'ProfitBeforeTax', currentTax: 'CurrentTax', deferredTax: 'DeferredTax', pat: 'ProfitLossForPeriod',
+};
+
+/** Ind AS consolidated statements: the group lines, and profit attributable to the owners in place of profit for the period. */
+export const INDAS_CFS_LINE: Record<string, string> = {
+  minorityInterest: 'NonControllingInterest', associatesShare: 'ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod',
+  minorityProfit: 'ProfitOrLossAttributableToNonControllingInterests', pat: 'ProfitOrLossAttributableToOwnersOfParent',
 };
 
 function groupClasses(members: Member[]) {

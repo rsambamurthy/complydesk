@@ -11,22 +11,30 @@ import { figuresFromFormData } from '../financials/statements.js';
 import { aoc4Instance, type Pair, type XbrlData } from '../xbrl/aoc4.js';
 import { noteDefaults } from '../xbrl/noteDefaults.js';
 import { packContext } from './eforms.js';
-import { PACKS, pack, withPack, type PackId } from '../xbrl/pack.js';
+import { PACKS, isConsolidated, nature, pack, withPack, type PackId } from '../xbrl/pack.js';
 
 const { obligations: o, clients: cl } = schema;
 
 /** The taxonomy a filing is written in: Ind AS 2017 when the client's "Ind AS" flag is on, otherwise C&I 2016. */
 export async function packFor(tenantId: string, obligationId: string): Promise<PackId> {
-  const [r] = await db.select({ flags: cl.flags }).from(o).innerJoin(cl, eq(cl.id, o.clientId)).where(and(eq(o.id, obligationId), eq(o.tenantId, tenantId))).limit(1);
-  return r?.flags?.indAs ? 'indas2017' : 'ci2016';
+  return (await filingFlags(tenantId, obligationId)).indAs ? 'indas2017' : 'ci2016';
 }
-/** Runs a filing's XBRL work in its taxonomy (xbrl/pack.ts). */
+async function filingFlags(tenantId: string, obligationId: string) {
+  const [r] = await db.select({ flags: cl.flags }).from(o).innerJoin(cl, eq(cl.id, o.clientId)).where(and(eq(o.id, obligationId), eq(o.tenantId, tenantId))).limit(1);
+  return (r?.flags ?? {}) as Record<string, boolean>;
+}
+/** Runs a filing's XBRL work in its taxonomy (xbrl/pack.ts), for the document asked for (`withNature`, standalone by
+ * default). A consolidated document only for a client marked as having subsidiaries, associates or joint ventures. */
 export async function inPack<T>(tenantId: string, obligationId: string, fn: () => Promise<T>): Promise<T> {
-  return withPack(await packFor(tenantId, obligationId), fn);
+  const flags = await filingFlags(tenantId, obligationId);
+  const n = nature();
+  if (n === 'consolidated' && !flags.consolidated) throw new HttpError(400, 'Mark the client as having subsidiaries, associates or joint ventures to prepare the consolidated XBRL document');
+  return withPack(flags.indAs ? 'indas2017' : 'ci2016', fn, n);
 }
 export const packTitle = (id: PackId) => PACKS[id].title;
 const num = (s: string | undefined | null) => (s === undefined || s === null || String(s).trim() === '' ? null : Number(String(s).replace(/,/g, '')));
-const pair = (fd: Record<string, string>, key: string): Pair => ({ cy: num(fd[`xbrl.${key}.cy`]), py: num(fd[`xbrl.${key}.py`]) });
+// The consolidated document's splits are kept under `xbrl.cfs.*` (eforms/forms.ts XBRL_CFS_DETAILS).
+const pair = (fd: Record<string, string>, key: string): Pair => { const k = isConsolidated() ? `cfs.${key}` : key; return { cy: num(fd[`xbrl.${k}.cy`]), py: num(fd[`xbrl.${k}.py`]) }; };
 const CR = 10_000_000;
 const DESIG: Record<string, string> = { MANAGING_DIRECTOR: 'Managing Director', WHOLE_TIME_DIRECTOR: 'Whole-time Director', NOMINEE_DIRECTOR: 'Nominee Director', INDEPENDENT_DIRECTOR: 'Independent Director' };
 
@@ -37,7 +45,7 @@ export async function notesSources(tenantId: string, obligationId: string) {
   const fd = (ob.formData ?? {}) as Record<string, string>;
   const c = ctx.client as any;
   const yearEnd = `${ob.fy + 1}-03-31`;
-  const figures = figuresFromFormData(fd);
+  const figures = figuresFromFormData(fd, nature());
   const inOffice = (p: { appointedOn: string | null; ceasedOn: string | null }) => (!p.appointedOn || p.appointedOn <= yearEnd) && (!p.ceasedOn || p.ceasedOn > yearEnd);
   const directors = ctx.people.filter(inOffice).filter((p) => p.designation.includes('DIRECTOR') && p.din);
   const boardDate = fd['xbrl.boardMeetingDate'] || null;
@@ -62,11 +70,11 @@ export async function notesSources(tenantId: string, obligationId: string) {
     sharesPy: num(fd['xbrl.sharesPy']), sharesPyOpening: num(fd['xbrl.sharesPyOpening']),
     officers: ctx.people.map((p) => ({ name: p.name, din: p.din, pan: p.pan, dob: (p as any).dob ?? null, designation: p.designation, appointedOn: p.appointedOn, ceasedOn: p.ceasedOn })),
     signers, boardMeetings, boardReportDate: boardDate,
-    pat: { cy: figures.pat?.cy ?? null, py: figures.pat?.py ?? null }, csr: num(fd['xbrl.csr.cy']),
+    pat: { cy: figures.pat?.cy ?? null, py: figures.pat?.py ?? null }, csr: isConsolidated() ? null : num(fd['xbrl.csr.cy']),
     paidUp, reserves: figures.reserves?.cy ?? null, borrowings: (figures.ltBorrowings?.cy ?? 0) + (figures.stBorrowings?.cy ?? 0), revenue: turnover, pbt: figures.pbt?.cy ?? null,
     figures,
   });
-  const saved = ((ob as any).xbrlNotes ?? {}) as Record<string, string>;
+  const saved = ((isConsolidated() ? (ob as any).xbrlNotesCfs : (ob as any).xbrlNotes) ?? {}) as Record<string, string>;
   const values: Record<string, string> = { ...defaults };
   for (const [k, v] of Object.entries(saved)) { if (v === '') delete values[k]; else values[k] = v; }
   return { ob, ctx, clientId, fd, figures, defaults, saved, values, firstYear, size: { opc, small }, par, signers };
@@ -103,14 +111,14 @@ export async function xbrlData(tenantId: string, obligationId: string): Promise<
       adt1Srn: (fd['xbrl.adt1Srn'] || adt1?.srn || '').toUpperCase() || null, reportDate: fd['xbrl.auditReportDate'] || null, bsSignDate: fd['xbrl.auditReportDate'] || null,
     } : null,
   };
-  return { data, clientId, fileName: `${c.cin}_AOC-4_XBRL_${fyLabel(ob.fy).replace(/\s/g, '')}.xml` };
+  return { data, clientId, fileName: `${c.cin}_AOC-4_XBRL_${isConsolidated() ? 'Consolidated_' : ''}${fyLabel(ob.fy).replace(/\s/g, '')}.xml` };
 }
 
 /** The checks and coverage (for the form pack page); the XML itself only on download. */
 export const xbrlReport = (tenantId: string, obligationId: string) => inPack(tenantId, obligationId, async () => {
   const { data, fileName, clientId } = await xbrlData(tenantId, obligationId);
   const out = aoc4Instance(data);
-  return { clientId, fileName, taxonomy: pack().title, facts: out.facts, fixes: out.fixes, issues: out.issues, coverage: out.coverage, bytes: Buffer.byteLength(out.xml) };
+  return { clientId, fileName, taxonomy: pack().title, nature: nature(), facts: out.facts, fixes: out.fixes, issues: out.issues, coverage: out.coverage, bytes: Buffer.byteLength(out.xml) };
 });
 export const xbrlXml = (tenantId: string, obligationId: string) => inPack(tenantId, obligationId, async () => {
   const { data, fileName, clientId } = await xbrlData(tenantId, obligationId);

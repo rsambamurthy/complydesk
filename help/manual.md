@@ -431,6 +431,8 @@ Tick **Files financial statements in XBRL** on a client (Edit details) and the c
 
 Statutra prepares the XBRL instance document in MCA's C&I taxonomy 2016 (companies following Accounting Standards) or, when you also tick **XBRL: follows Ind AS** on the client, in the Ind AS taxonomy 2017. For Ind AS companies the balance sheet, profit and loss and cash flow are notes too — they're filled from the statements read where the lines mean the same, and you add the rest (for example loans and other financial assets). Each Ind AS note starts with a yes/no question ("Whether there are any …"); any you leave unanswered is filed as No and flagged, so check them.
 
+If the company has subsidiaries, associates or joint ventures, tick **Has subsidiaries, associates or joint ventures** on the client. AOC-4 XBRL then carries a second document: switch to **Consolidated XBRL document** on the form pack, read the consolidated statements (choose **Consolidated financial statements** in the review), fill the consolidated splits and notes, and download its XML for attachment 2. MCA leaves signatories, the directors' report, KMP, CSR and the secretarial audit out of the consolidated document. A group company that doesn't file in XBRL gets **AOC-4 CFS** on the calendar instead.
+
 The steps:
 
 1. Read the financial statements on the AOC-4 XBRL filing (as for AOC-4).

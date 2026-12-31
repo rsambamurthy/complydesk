@@ -179,7 +179,10 @@ export function normalise(docType: DocType, raw: Any, ctx: Context = {}): Read {
       const xbrlForm = /xbrl/i.test(ctx.obligationForm ?? '');
       if (xbrl.required && !xbrlForm) warnings.push(`This company must file in XBRL (${xbrl.reasons.join('; ')}) — AOC-4 XBRL, not AOC-4. Mark the client as filing in XBRL when you save.`);
       if (standard === 'IND_AS') warnings.push('Ind AS statements (Division II): the lines below follow Division I — check how items were placed.');
-      return { values: { cin, fy, standard, roundedTo, figures, issues, xbrl }, check, warnings };
+      // Consolidated (s.129(3)): told by the reader, or by the lines only group statements have.
+      const nature = /consol/i.test(String(d.nature ?? '')) || ['minorityInterest', 'minorityProfit', 'associatesShare'].some((k) => (figures[k]?.cy ?? 0) !== 0) ? 'consolidated' : 'standalone';
+      if (nature === 'consolidated') warnings.push('These are consolidated financial statements — they go on the filing as the consolidated statements.');
+      return { values: { cin, fy, standard, roundedTo, figures, issues, xbrl, nature }, check, warnings };
     }
     case 'DRAFT_FORM': {
       const dirs = (Array.isArray(d.directors) ? d.directors : []).filter((x: Any) => clean(x?.name) || clean(x?.din))

@@ -9,8 +9,8 @@
  * Tested in tests/xbrlNotes.test.ts.
  */
 import { concept } from './instance.js';
-import { pack, perPack, type PackId } from './pack.js';
-import { axisDefault, cube, isTyped, label, members, mandatoryIn, presentation, requiredItems, type Dim } from './taxonomy.js';
+import { isConsolidated, pack, perPack, type PackId } from './pack.js';
+import { axisDefault, cube, isTyped, label, members, mandatoryIn, presentation, requiredItems, roleOffForNature, scopedRules, type Dim } from './taxonomy.js';
 
 export type P = 'CY' | 'PY' | 'PY0';
 export type Status = 'required' | 'optional' | 'na';
@@ -199,7 +199,12 @@ const OVERRIDES_CI: Record<string, (n: Note) => Note | null> = {
   }),
   '201200': (n) => ({ ...n, status: () => 'required' }),
   '201600': (n) => ({ ...n, status: () => 'required', needs: [{ table: 'DisclosureOfRelationshipAndTransactionsBetweenRelatedPartiesTable', label: 'Related parties and transactions', when: (c) => /^(yes|true)$/i.test(c.answer('WhetherThereAreAnyRelatedPartyTransactionsDuringYear') ?? '') }] }),
-  '202600': () => null, // consolidated statements: not part of a standalone document (generic business rule 14)
+  // Consolidated document only (generic rule 14 keeps it out of a standalone one): the entities consolidated.
+  '202600': (n) => ({
+    ...n, title: 'Consolidated financial statements', status: () => 'required',
+    why: 'Entities consolidated, with their share of net assets and profit (Schedule III, Part III).',
+    needs: [{ table: 'DisclosureOfDetailsOfSubsidiariesTable', label: 'Subsidiaries consolidated', when: (c) => /^(yes|true)$/i.test(c.answer('WhetherConsolidatedFinancialStatementsIsApplicableOnCompany') ?? '') }],
+  }),
   '300100': (n) => ({ ...n, status: () => 'required' }),
   '300600': (n) => ({ ...n, title: 'Additional information: profit and loss', status: () => 'required' }),
   '300700': (n) => ({ ...n, title: 'Directors and KMP: remuneration', status: () => 'required', why: 'At least 1 (OPC), 2 (private) or 3 (public) directors / KMP.', prefilled: 'Directors and KMP in office during the year come from Directors & KMP.' }),
@@ -226,8 +231,17 @@ const range = (stem: string, n: number) => Array.from({ length: n }, (_, i) => `
  * (aoc4.ts), so only cash flow, notes and disclosures. Ind AS: everything is a note, statements included. */
 const ROLE_FILTER: Record<PackId, (r: string) => boolean> = {
   ci2016: (r) => /^(1003|1004|2|3|4)/.test(r) && r !== '990000' && r !== '100100' && r !== '100200',
-  indas2017: (r) => /^\d{6}$/.test(r) && r !== '613400',           // 613400 = consolidated financial statements
+  indas2017: (r) => /^\d{6}$/.test(r),
 };
+/** General information roles: in a consolidated document only MCA's short list of elements is reported. */
+const GENERAL: Record<PackId, string> = { ci2016: '400100', indas2017: '700300' };
+function forNature(n: Note | null): Note | null {
+  if (!n || !isConsolidated() || n.role !== GENERAL[pack().id]) return n;
+  const keep = new Set(scopedRules().consolidatedGeneral ?? []);
+  const parts = n.parts.filter((p): p is FieldsPart => p.kind === 'fields').map((p) => ({ ...p, items: p.items.filter((i) => i.heading || keep.has(i.el)) }))
+    .filter((p) => p.items.some((i) => !i.heading));
+  return { ...n, parts, needs: [], status: () => 'optional', why: 'A consolidated document repeats only the company and report details (generic business rule 13).' };
+}
 /** Ind AS: one cash flow statement, by the method chosen in general information; titles tidied. */
 const OVERRIDES_INDAS: Record<string, (n: Note) => Note | null> = {
   '310000': (n) => ({ ...n, title: 'Cash flow statement (direct method)', status: (c) => (c.answer('TypeOfCashFlowStatement') === 'Direct Method' ? 'required' : 'na'), why: 'Only the method chosen in general information is filed.' }),
@@ -239,8 +253,8 @@ const OVERRIDES: Record<PackId, Record<string, (n: Note) => Note | null>> = { ci
 
 /** All notes of the pack in use, in taxonomy order. */
 export const notes = perPack((p) => Object.keys(p.ROLES)
-  .filter(ROLE_FILTER[p.id])
-  .map((r) => { const n = autoNote(r); const o = OVERRIDES[p.id][r]; return o ? o(n) : n; })
+  .filter((r) => ROLE_FILTER[p.id](r) && !roleOffForNature(r))
+  .map((r) => { const n = autoNote(r); const o = OVERRIDES[p.id][r]; return forNature(o ? o(n) : n); })
   .filter((n): n is Note => !!n && n.parts.length > 0));
 export const noteByKey = (key: string) => notes().find((n) => n.key === key);
 

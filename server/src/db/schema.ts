@@ -338,6 +338,8 @@ export const obligations = pgTable('obligations', {
   formData: jsonb('form_data').$type<Record<string, string>>().notNull().default({}),
   /** AOC-4 XBRL notes typed or read for this filing: one value per fact, keyed as xbrl/notes.ts (Element@CY|Axis=Member). */
   xbrlNotes: jsonb('xbrl_notes').$type<Record<string, string>>().notNull().default({}),
+  /** The consolidated XBRL document's note values (same keys as xbrl_notes). */
+  xbrlNotesCfs: jsonb('xbrl_notes_cfs').$type<Record<string, string>>().notNull().default({}),
   /** Engine no longer produces it (e.g. a flag changed) and it was never started. */
   stale: boolean('stale').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

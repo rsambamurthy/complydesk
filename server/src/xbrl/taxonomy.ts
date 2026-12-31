@@ -5,7 +5,7 @@
  */
 import type { CUBES } from './ci2016.notes.generated.js';
 import { concept } from './instance.js';
-import { pack, perPack } from './pack.js';
+import { isConsolidated, pack, perPack } from './pack.js';
 
 export type Cube = (typeof CUBES)[string][number];
 /** The pack's roles (code → title, extended link id). */
@@ -93,7 +93,23 @@ function fits(c: Cube, el: string, dims: Dim[]): string | null {
 }
 
 /** Elements MCA marks "mandatory" (unconditionally) in a role; and those that must not be negative. */
-export const mandatoryIn = (role: string) => pack().RULES.mandatory[baseRole(role)] ?? [];
+export const mandatoryIn = (role: string): string[] => {
+  const R = pack().RULES as Scoped; const base = baseRole(role);
+  const all = pack().RULES.mandatory[base] ?? [];
+  if (!isConsolidated()) return all;
+  // Consolidated document: standalone-only items and roles drop out, consolidated-only items come in.
+  if (R.standaloneRoles?.includes(base)) return R.consolidatedMandatory?.[base] ?? [];
+  const off = new Set(R.standaloneOnly ?? []);
+  return [...all.filter((el) => !off.has(el)), ...(R.consolidatedMandatory?.[base] ?? [])];
+};
+interface Scoped { standaloneOnly?: string[]; standaloneRoles?: string[]; consolidatedMandatory?: Record<string, string[]>; notInConsolidated?: string[]; notInStandalone?: string[]; consolidatedGeneral?: string[] }
+/** MCA's generic rules on the two kinds of instance document. */
+export const scopedRules = (): Scoped => pack().RULES as Scoped;
+/** A role (note) that doesn't apply to the document being written (generic rules 11 / 14 C&I, 10 / 13 Ind AS). */
+export const roleOffForNature = (role: string) => {
+  const R = scopedRules(); const base = baseRole(role);
+  return isConsolidated() ? !!R.notInConsolidated?.includes(base) : !!R.notInStandalone?.includes(base);
+};
 /** "Mandatory if Yes is selected in <gate>": [element, gate] pairs for a role. */
 export const conditionalIn = (role: string): [string, string][] => ((pack().RULES as any).conditional?.[baseRole(role)] ?? []) as [string, string][];
 const sets = perPack((p) => ({
