@@ -58,3 +58,14 @@ and `cost.products` (`noteDefaults.ts`, `cost`).
   doesn't carry them; the Ind AS validator copy does). MCA's validation tool for costing (V3.2) not run yet.
 
 Smoke `server/scripts/smoke-cost.ts`; engine test in `server/tests/engine.test.ts`.
+
+## Checking with MCA's validation tool (dev / QA)
+MCA's **XBRL Validation Tool for Costing Taxonomy, version 3.2** (`XBRL.exe`, a Java program in a JSmooth wrapper) runs
+here without its window: `server/scripts/mca-validator/run.sh <XBRL.exe or its zip> <taxonomy package dir> CAR2019 <instance.xml>…`.
+`extract.py` takes the jar out of the exe and lays out the taxonomy files the tool expects, checked against the SHA-512
+hashes the tool carries (Statutra's Costing Taxonomy 2019 V1.1 package matches all 22 files byte for byte; the standard
+XBRL schemas come from the Ind AS package). `RunValidator.java` runs the tool's own start-up with CAR2019 chosen and then
+what its File → Open does: schema and calculation checks, then MCA's business rules (`customValidationsForCostAudit2019.txt`
+inside the jar). `stubs/` holds empty JAX-WS / SAAJ types the tool's online pre-scrutiny client needs to load on Java 11+;
+nothing online is called. The tool itself is MCA's: keep it outside the repo and never deploy it. This tool covers the
+costing taxonomies only (CAR 2012 / 2015 / 2019, compliance report 2012) — AOC-4 XBRL needs MCA's main validation tool.
