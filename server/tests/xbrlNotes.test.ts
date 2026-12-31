@@ -134,6 +134,13 @@ function typedCfs(): Record<string, string> {
   put('DescriptionOfNatureOfRelationshipWithSubsidiaryWhereParentHasDirectlyOrIndirectlyLessThanHalfOfVotingPower', 'Not applicable', sub);
   put('EffectOnFinancialPositionOnAcquisitionOrDisposal', 0, sub); put('EffectOnResultsForReportingPeriodOnAcquisitionOrDisposal', 0, sub); put('EffectOnResultsForCorrespondingPreviousPeriodOnAcquisitionOrDisposal', 0, sub);
   put('EndOfReportingPeriodOfFinancialStatementsOfSubsidiaryWhenDifferentFromParent', '2026-03-31', sub);
+  // Entities consolidated: the parent holds all of the group's net assets (17,00,000) and profit (2,25,000).
+  for (const [n, name, type, assets, profit] of [['1', 'Kaveri Software Private Limited', 'Parent', 1700000, 225000], ['2', 'Kaveri Cloud Services Private Limited', 'Indian Subsidiary', 0, 0]] as const) {
+    const e = [{ axis: 'EntitiesConsolidatedAxis', typed: n }];
+    put('NameOfEntityConsolidated', name, e); put('TypeOfEntityConsolidated', type, e);
+    put('AmountOfNetAssetsOfEntityConsolidated', assets, e); put('NetAssetsOfEntityAsPercentageOfConsolidatedNetAssets', assets ? 1 : 0, e);
+    put('AmountOfShareInProfitOrLossOfEntityConsolidated', profit, e); put('ShareInProfitOrLossOfEntityAsPercentageOfConsolidatedProfitOrLoss', profit ? 1 : 0, e);
+  }
   return k;
 }
 const fullCfs = () => withPack('ci2016', () => { const s = sample({ ...noteDefaults(defaultsIn()), ...typedCfs() }); s.figures.minorityInterest = { cy: 0, py: 0 }; s.figures.minorityProfit = { cy: 0, py: 0 }; return s; }, 'consolidated');

@@ -217,6 +217,9 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
   // MCA's tool: a consolidated document gives its subsidiaries (C&I: details of subsidiaries table).
   if (isConsolidated() && pack().id === 'ci2016' && !out.some((f) => f.concept === 'NameOfSubsidiaryConsolidated'))
     issues.push({ level: 'fix', section: 'Notes', concept: 'NameOfSubsidiaryConsolidated', text: 'Consolidated financial statements: give the subsidiaries consolidated (name, country, ownership and voting power).' });
+  // … and, when consolidated statements apply, every entity in them (parent, subsidiaries …: net assets and profit share).
+  if (isConsolidated() && pack().id === 'ci2016' && has.get(keyOf('WhetherConsolidatedFinancialStatementsIsApplicableOnCompany', 'CY'))?.value === true && !out.some((f) => f.concept === 'NameOfEntityConsolidated'))
+    issues.push({ level: 'fix', section: 'Notes', concept: 'NameOfEntityConsolidated', text: 'Consolidated financial statements: give the entities consolidated — the parent and each subsidiary, with net assets and share in profit (as in Form AOC-1).' });
   // MCA's tool: "Yes" to shareholders holding more than 5% needs the shareholders for that year.
   for (const p of years) {
     const yes = has.get(keyOf('WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany', p))?.value === true;
