@@ -92,8 +92,10 @@ describe('consolidated XBRL document', () => {
   it('C&I: consolidated nature, short general information, no signatories, minority interest, profit chain adds up', () => cfs('ci2016', () => {
     const out = aoc4Instance(sample(noteDefaults(defaultsIn())));
     expect(fact(out.xml, 'NatureOfReportStandaloneConsolidated')[0].value).toBe('Consolidated');
-    for (const el of ['RegistrationDate', 'CategoryOrSubcategoryOfCompany', 'NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear', 'DateOfBoardMeetingWhenFinalAccountsWereApproved', 'FirstNameOfDirector'])
+    for (const el of ['RegistrationDate', 'CategoryOrSubcategoryOfCompany', 'DateOfBoardMeetingWhenFinalAccountsWereApproved', 'FirstNameOfDirector'])
       expect(fact(out.xml, el)).toEqual([]);
+    // MCA's tool v5.1 asks for employees in the consolidated document too.
+    expect(fact(out.xml, 'NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear').map((f) => f.value)).toEqual(['42']);
     expect(fact(out.xml, 'NameOfAuditFirm').length).toBe(1);
     expect(fact(out.xml, 'MinorityInterest').map((f) => f.value).sort()).toEqual(['180000', '200000']);
     expect(fact(out.xml, 'ProfitLossOfMinorityInterest').map((f) => f.value).sort()).toEqual(['-15000', '-20000']);

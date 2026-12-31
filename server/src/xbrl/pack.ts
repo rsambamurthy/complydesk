@@ -27,7 +27,7 @@ export interface Pack {
   title: string;
   schemaRef: string;
   ns: Record<string, string>;
-  CONCEPTS: typeof CI.CONCEPTS; TYPES: typeof CI.TYPES; AXIS_DEFAULTS: typeof CI.AXIS_DEFAULTS; CALC: typeof CI.CALC;
+  CONCEPTS: typeof CI.CONCEPTS; TYPES: typeof CI.TYPES; AXIS_DEFAULTS: typeof CI.AXIS_DEFAULTS; NO_DEFAULT_AXES: typeof CI.NO_DEFAULT_AXES; CALC: typeof CI.CALC;
   ROLES: typeof CIN.ROLES; LABELS: typeof CIN.LABELS; PRES: typeof CIN.PRES; CUBES: typeof CIN.CUBES; NOT_ALL: typeof CIN.NOT_ALL; RULES: typeof CIN.RULES;
   /** Roles reported for the current year only (no previous-year figures). */
   cyOnly: string[];

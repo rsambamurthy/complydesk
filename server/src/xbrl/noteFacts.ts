@@ -6,7 +6,7 @@
  * sheet, previous-year figures, non-negative amounts, countries, numbered rows in order. Tested in tests/xbrlNotes.test.ts.
  */
 import { costDerivedTotals } from './costToolRules.js';
-import { pack } from './pack.js';
+import { pack, perPack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
 import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
 import { calcKey, checkDims, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
@@ -84,13 +84,22 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
       for (const el of new Set([...mandatoryIn(note.role), ...(note.mandatory ?? [])])) {
         const c = concept(el);
         if (!c || c.abstract || cubesOf(el).length || !inNote(note, el, [])) continue;
-        const periods: Period[] = NUMERIC.has(c.type) && !isCyOnly(note.role) ? [...years, ...(openingGiven(note) && isTransitionItem(note, el) ? ['PY0' as Period] : [])] : ['CY'];
+        // MCA's tool v5.1 asks for the previous year of every mandatory amount and yes/no answer outside the
+        // current-year-only roles (e.g. "Whether company is subsidiary company" for both years); text: current year.
+        const both = NUMERIC.has(c.type) || c.type === 'boolean';
+        const periods: Period[] = both && !isCyOnly(note.role) ? [...years, ...(NUMERIC.has(c.type) && openingGiven(note) && isTransitionItem(note, el) ? ['PY0' as Period] : [])] : ['CY'];
         for (const p of periods) {
           if (has.has(keyOf(el, p))) continue;
-          if (NUMERIC.has(c.type)) { add({ section, concept: el, period: p, value: 0, derived: true }); zero.push(el); }
+          if (NUMERIC.has(c.type)) {
+            // A total left blank whose parts are reported (in any role) is their sum, not 0.
+            const parts = calcSum(el, p, num);
+            if (parts !== null) add({ section, concept: el, period: p, value: parts, derived: true });
+            else { add({ section, concept: el, period: p, value: 0, derived: true }); zero.push(el); }
+          }
           // Ind AS asks "Whether there are any …" for every note: unanswered is reported as No, and flagged.
-          else if (p === 'CY' && gateNo && c.type === 'boolean' && el.startsWith('Whether')) { add({ section, concept: el, period: p, value: false, derived: true }); no.push(el); }
+          else if (gateNo && c.type === 'boolean' && el.startsWith('Whether')) { add({ section, concept: el, period: p, value: false, derived: true }); if (p === 'CY') no.push(el); }
           else if (p === 'CY') issues.push({ level: 'fix', section, concept: el, text: `${labelOf(note, el)} is required.` });
+          else if (has.has(keyOf(el, 'CY'))) issues.push({ level: 'fix', section, concept: el, text: `${labelOf(note, el)} (previous year) is required.` });
         }
       }
       if (no.length) issues.push({ level: 'look', section, text: `${no.length === 1 ? `“${labelOf(note, no[0])}”` : `${no.length} yes/no questions`} not answered — reported as No.` });
@@ -160,7 +169,21 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
       issues.push(...checkCalculations(out.filter((f) => f.section === sec || !f.dims?.length), [r], 1, ['CY', 'PY'], { dims: true, section: () => sec })
         .filter((i) => !i.text.includes('needs at least one') && !(i.text.includes('is missing but its parts') && i.text.includes(' for '))));
     }
-  } else issues.push(...checkCalculations(out, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }).filter((i) => !i.text.includes('needs at least one')));
+  } else {
+    // AOC-4 (as MCA's tool v5.1 does): the notes' calculations take the statement figures too — a statement line whose
+    // note gives a break-up must agree with it, and a non-zero line needs at least one of its parts (statement lines
+    // only; a dimensional row without parts isn't flagged).
+    const notesAndStatements = [...base.filter((f) => !has.has(keyOf(f.concept, f.period, f.dims)) || has.get(keyOf(f.concept, f.period, f.dims)) === f), ...out];
+    issues.push(...checkCalculations(notesAndStatements, noteRoles, 1, ['CY', 'PY', 'PY0'], { dims: true, section: (r) => sectionForElr(r) }));
+  }
+  // MCA's tool: a shareholder (more than 5%) resident in India needs a CIN or a PAN.
+  for (const f of out) {
+    if (f.concept !== 'CountryOfIncorporationOrResidenceOfShareholder' || String(f.value).toUpperCase() !== 'INDIA') continue;
+    const ids = ['CINOfShareholder', 'PANOfShareholder', 'PermanentAccountNumberOfShareholder'];
+    if (ids.some((el) => has.get(keyOf(el, f.period, f.dims))?.value)) continue;
+    const name = has.get(keyOf('NameOfShareholder', f.period, f.dims))?.value ?? 'A shareholder';
+    issues.push({ level: 'fix', section: f.section, concept: 'PANOfShareholder', text: `${name}: PAN (or CIN, for a company) is needed — the shareholder is in India.` });
+  }
   if (!input.firstYear) for (const f of out) {
     const c = concept(f.concept);
     if (c?.type !== 'monetary' || f.dims?.length || f.period !== 'CY' || f.section.includes('[201900]') || cubesOf(f.concept).length) continue;
@@ -175,6 +198,29 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
 
 const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const isCyOnly = (role: string) => pack().cyOnly.includes(role);
+
+/** Calculation arcs of every role, by parent and by child (cached per pack). */
+const calcIndex = perPack((pk) => {
+  const kids = new Map<string, [string, number][][]>();
+  const parents = new Map<string, { parent: string; siblings: string[] }[]>();
+  for (const arcs of Object.values(pk.CALC)) {
+    const byParent = new Map<string, [string, number][]>();
+    for (const [p, c, w] of arcs) byParent.set(p, [...(byParent.get(p) ?? []), [c, w]]);
+    for (const [p, cs] of byParent) {
+      kids.set(p, [...(kids.get(p) ?? []), cs]);
+      for (const [c] of cs) parents.set(c, [...(parents.get(c) ?? []), { parent: p, siblings: cs.map(([x]) => x) }]);
+    }
+  }
+  return { kids, parents };
+});
+/** The sum of `el`'s parts in the first role where any part is reported (statement level), or null. */
+function calcSum(el: string, p: Period, num: Num): number | null {
+  for (const cs of calcIndex().kids.get(el) ?? []) {
+    const vals = cs.map(([c, w]) => { const v = num(c, p); return v === null ? null : v * w; }).filter((v): v is number => v !== null);
+    if (vals.length && vals.some((v) => v !== 0)) return round(vals.reduce((a, b) => a + b, 0));
+  }
+  return null;
+}
 /** The calculation role checked with a note. C&I's balance sheet and P&L are checked with the statements (aoc4.ts). */
 const elrRole = (role: string) => (pack().id === 'ci2016' && ['BalanceSheet', 'StatementOfProfitAndLoss'].includes(elrOf(role)) ? null : calcKey(role));
 const sectionForElr = (calcRole: string) => { const n = notes().find((x) => elrRole(x.role) === calcRole); return n ? titleOf(n) : calcRole; };

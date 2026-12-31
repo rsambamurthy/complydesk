@@ -103,7 +103,12 @@ export function checkCalculations(facts: Fact[], roles: string[], tolerance = 1,
         if (present.some(([ch]) => val.get(ch) !== 0)) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p})${where} is missing but its parts are reported` });
         continue;
       }
-      if (!present.length) { if (pv !== 0 && !sig) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` }); continue; }
+      if (!present.length) {
+        // A total whose parts are given in another role (e.g. cash flows from operations, indirect vs direct) has them.
+        const elsewhere = Object.values(pack().CALC).some((a) => a.some(([pp, ch]) => pp === parent && val.has(ch)));
+        if (pv !== 0 && !sig && !elsewhere) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p}) needs at least one of its parts (e.g. ${children[0][0]})` });
+        continue;
+      }
       const sum = present.reduce((s, [ch, w]) => s + w * val.get(ch)!, 0);
       if (Math.abs(sum - pv) > tolerance) out.push({ level: 'fix', section, concept: parent, text: `${parent} (${p})${where} is ${pv}; its parts add up to ${Math.round(sum * 100) / 100}` });
     }

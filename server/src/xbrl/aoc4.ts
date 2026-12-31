@@ -116,8 +116,11 @@ export function buildAoc4Xbrl(d: XbrlData) {
   add(G, 'CategoryOrSubcategoryOfCompany', 'CY', c.category);
   add(G, 'WhetherCompanyIsListedCompany', 'CY', c.listed);
   if (!indAs) {
-    add(G, 'NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear', 'CY', d.details.employees);
-    add(G, 'WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear', 'CY', d.details.sustainabilityReport);
+    // C&I 2016 as revised (2024): mandatory in the consolidated document too — MCA's tool asks for both whenever the
+    // period starts after 1 April 2018, so they bypass the consolidated short list.
+    const ge = (el: string, v: Fact['value'] | null | undefined) => { if (v !== null && v !== undefined) facts.push({ section: G, concept: el, period: 'CY', value: v }); };
+    ge('NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear', d.details.employees);
+    ge('WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear', d.details.sustainabilityReport ?? false);
   }
   add(G, 'DateOfBoardMeetingWhenFinalAccountsWereApproved', 'CY', d.details.boardMeetingDate);
   for (const y of years) {
@@ -132,7 +135,7 @@ export function buildAoc4Xbrl(d: XbrlData) {
   add(G, 'LevelOfRoundingUsedInFinancialStatements', 'CY', d.details.rounding);
   add(G, 'TypeOfCashFlowStatement', 'CY', d.details.cashFlowMethod);
   add(G, 'WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm', 'CY', d.details.booksElectronic);
-  if (!cons && !indAs && d.details.employees === null) issues.push({ level: 'fix', section: G, text: 'Number of employees at the end of the year is mandatory.' });
+  if (!indAs && d.details.employees === null) issues.push({ level: 'fix', section: G, text: 'Number of employees at the end of the year is mandatory.' });
   if (!cons && !d.details.boardMeetingDate) issues.push({ level: 'fix', section: G, text: 'Date of the board meeting that approved the accounts is missing.' });
 
   if (!indAs) {
@@ -237,7 +240,9 @@ export function buildAoc4Xbrl(d: XbrlData) {
     add(AU, 'FirmsRegistrationNumberOfAuditFirm', 'CY', a.frn, dims); add(AU, 'MembershipNumberOfAuditor', 'CY', a.membershipNo, dims); add(AU, 'AddressOfAuditors', 'CY', a.address, dims);
     add(AU, 'PermanentAccountNumberOfAuditorOrAuditorsFirm', 'CY', a.pan, dims); add(AU, 'SRNOfFormADT1', 'CY', a.adt1Srn, dims);
     add(AU, 'DateOfSigningAuditReportByAuditors', 'CY', a.reportDate, dims); add(AU, 'DateOfSigningOfBalanceSheetByAuditors', 'CY', a.bsSignDate ?? a.reportDate, dims);
-    const missing = Object.entries({ 'name of the auditor signing': a.signingName, 'membership number': a.membershipNo, address: a.address, PAN: a.pan, 'SRN of ADT-1': a.adt1Srn, 'date of the audit report': a.reportDate }).filter(([, x]) => !x).map(([k]) => k);
+    // MCA's tool: firm registration number when the auditor is a firm (and the firm's name).
+    const firm = a.category === 'Auditors firm' ? { 'firm registration number (FRN)': a.frn, 'name of the audit firm': a.firmName } : {};
+    const missing = Object.entries({ ...firm, 'name of the auditor signing': a.signingName, 'membership number': a.membershipNo, address: a.address, PAN: a.pan, 'SRN of ADT-1': a.adt1Srn, 'date of the audit report': a.reportDate }).filter(([, x]) => !x).map(([k]) => k);
     if (missing.length) issues.push({ level: 'fix', section: AU, text: `Auditor: ${missing.join(', ')} missing.` });
   } else issues.push({ level: 'fix', section: AU, text: 'No current auditor on record.' });
 

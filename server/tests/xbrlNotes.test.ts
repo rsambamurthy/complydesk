@@ -23,7 +23,7 @@ const figures = (): Figures => {
 };
 const defaultsIn = (): DefaultsIn => ({
   fy: 2025, firstYear: false, opc: false, small: true, privateCo: true,
-  members: [{ name: 'Anita Rao', pan: 'ABCPR1234K', shareClass: 'EQUITY', shares: 30000, faceValue: 10 }, { name: 'Suresh Kumar Iyer', shareClass: 'EQUITY', shares: 20000, faceValue: 10 }],
+  members: [{ name: 'Anita Rao', pan: 'ABCPR1234K', shareClass: 'EQUITY', shares: 30000, faceValue: 10 }, { name: 'Suresh Kumar Iyer', pan: 'ABCPI4321L', shareClass: 'EQUITY', shares: 20000, faceValue: 10 }],
   authorisedCapital: 1000000, sharesPy: 40000, sharesPyOpening: 40000,
   officers: [
     { name: 'Anita Rao', din: '01234567', pan: 'ABCPR1234K', dob: '1975-04-02', designation: 'MANAGING_DIRECTOR' },
@@ -72,6 +72,31 @@ function typed(): Record<string, string> {
   const ba = [{ axis: 'PrincipalBusinessActivitiesOfCompanyAxis', member: 'ProductOrService1Member' }];
   put('NameOfMainProductOrService', 'CY', 'IT consulting', ba); put('DescriptionOfMainProductOrService', 'CY', 'Software consulting services', ba);
   put('NICCodeOfProductOrService', 'CY', '62020', ba); put('PercentageToTotalTurnoverOfCompany', 'CY', 1, ba);
+  // Break-ups MCA's tool asks for under every statement line (a total needs at least one of its parts, and parts add up).
+  const both = (el: string, cy: number, py: number, dims: { axis: string; member?: string; typed?: string }[] = []) => { put(el, 'CY', cy, dims); put(el, 'PY', py, dims); };
+  both('OtherPayablesCurrent', 250000, 200000); both('AccruedExpensesPayable', 250000, 200000); // other current liabilities
+  both('BalanceWithBanks', 650000, 560000); both('OtherBalancesWithBanks', 650000, 560000); both('CashOnHand', 50000, 40000);
+  both('TradeReceivablesGross', 1100000, 950000); both('AllowanceForBadAndDoubtfulDebts', 0, 0);
+  both('UnbilledRevenue', 400000, 300000);                            // other current assets
+  both('RevenueFromSaleOfServicesGross', 9000000, 8000000); both('RevenueInformationTechnologyConsultancy', 9000000, 8000000); both('DomesticRevenueServices', 9000000, 8000000); both('ExportRevenueServices', 0, 0);
+  both('InterestOnFixedDepositsCurrentInvestments', 100000, 50000);   // other income: interest on deposits
+  both('SalariesAndWages', 3800000, 3500000); both('RemunerationToDirectors', 1200000, 1000000); both('SalaryToDirectors', 1200000, 1000000);
+  both('InterestExpenseLongTermLoansBanks', 50000, 60000);
+  both('InformationTechnologyExpenses', 3045000, 2600000); both('Rent', 480000, 420000);            // with rent 4,80,000 / 4,20,000 and the auditor
+  both('PaymentForAuditServices', 75000, 60000);
+  both('CurrentTaxPertainingToCurrentYear', 75000, 70000);
+  // Cash flow statement (indirect): CY net +1,00,000 (6,00,000 → 7,00,000); PY net +1,00,000 (5,00,000 → 6,00,000).
+  both('AdjustmentsForFinanceCosts', 50000, 60000); both('AdjustmentsForDepreciationAndAmortisationExpense', 150000, 140000);
+  both('AdjustmentsForDecreaseIncreaseInTradeReceivables', -150000, -150000); both('AdjustmentsForDecreaseIncreaseInOtherCurrentAssets', -100000, -50000);
+  both('AdjustmentsForIncreaseDecreaseInTradePayables', 75000, 75000); both('AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities', 50000, 55000);
+  both('IncomeTaxesPaidRefundClassifiedAsOperatingActivities', 25000, 50000); both('IncomeTaxesPaidRefund', 25000, 50000);
+  both('PurchaseOfTangibleAssetsClassifiedAsInvestingActivities', 100000, 90000);
+  both('ProceedsFromIssuingShares', 100000, 0); both('RepaymentsOfBorrowingsClassifiedAsFinancingActivities', 100000, 100000);
+  both('DividendsPaidClassifiedAsFinancingActivities', 100000, 0); both('InterestPaidClassifiedAsFinancingActivities', 50000, 60000);
+  both('CashAndCashEquivalentsCashFlowStatement', 700000, 600000); put('CashAndCashEquivalentsCashFlowStatement', 'PY0', 500000); put('CashAndCashEquivalents', 'PY0', 500000); put('CashAndBankBalances', 'PY0', 500000);
+  // Yes / no answers for the previous year too.
+  for (const el of ['WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa', 'WhetherThereAreAnyRelatedPartyTransactionsDuringYear', 'WhetherCompanyIsSubsidiaryCompany', 'WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014', 'WhetherMoneyRaisedFromPublicOfferingDuringYear']) put(el, 'PY', false);
+  put('WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany', 'PY', true);
   // Directors' report: every mandatory text, briefly.
   for (const el of noteByKey('400400')!.parts.flatMap((p) => p.items).filter((i) => i.mandatory && (i.type === 'text' || i.type === 'string')).map((i) => i.el)) put(el, 'CY', 'Nil');
   return k;

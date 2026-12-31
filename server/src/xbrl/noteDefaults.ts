@@ -183,7 +183,7 @@ export const INDAS_LINE: Record<string, string> = {
   otherCurAssets: 'OtherCurrentAssets', totalAssets: 'Assets',
   revenue: 'RevenueFromOperations', otherIncome: 'OtherIncome', totalIncome: 'Income', materials: 'CostOfMaterialsConsumed', purchases: 'PurchasesOfStockInTrade',
   inventoryChange: 'ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade', employee: 'EmployeeBenefitExpense', finance: 'FinanceCosts',
-  depreciation: 'DepreciationDepletionAndAmortisationExpense', totalExpenses: 'Expenses', pbt: 'ProfitBeforeTax', currentTax: 'CurrentTax', deferredTax: 'DeferredTax', pat: 'ProfitLossForPeriod',
+  depreciation: 'DepreciationDepletionAndAmortisationExpense', otherExpenses: 'OtherExpenses', totalExpenses: 'Expenses', pbt: 'ProfitBeforeTax', currentTax: 'CurrentTax', deferredTax: 'DeferredTax', pat: 'ProfitLossForPeriod',
 };
 
 /** Ind AS consolidated statements: the group lines, and profit attributable to the owners in place of profit for the period. */
