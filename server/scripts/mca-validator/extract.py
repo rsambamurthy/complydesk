@@ -7,7 +7,9 @@ src, pkg, out, code = sys.argv[1:5]
 data = open(src, 'rb').read()
 if data[:2] == b'PK' and not src.lower().endswith('.exe'):
     z = zipfile.ZipFile(io.BytesIO(data))
-    data = z.read(next(n for n in z.namelist() if n.lower().endswith('.exe')))
+    # The tool's own exe, not the java.exe / javaw.exe of a bundled runtime.
+    exes = [i for i in z.infolist() if i.filename.lower().endswith('.exe') and '/jre/' not in '/' + i.filename.lower()]
+    data = z.read(max(exes, key=lambda i: i.file_size))
 # The last end-of-central-directory record whose directory points back inside the file is the embedded jar.
 best = None
 for m in re.finditer(b'PK\x05\x06', data):
