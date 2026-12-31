@@ -241,3 +241,22 @@ describe('a complete Ind AS company', () => {
     expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
   }));
 });
+
+// The same company's consolidated document: a wholly owned subsidiary with nothing of its own yet.
+function typedFullCfs(): Record<string, string> {
+  const k = ia(() => typedFull());
+  return k;
+}
+export const fullIndAsCfs = () => withPack('indas2017', () => {
+  const f = figuresFull(); f.minorityInterest = { cy: 0, py: 0 }; f.minorityProfit = { cy: 0, py: 0 };
+  const s = sample({ ...noteDefaults({ ...defaultsFull(), figures: f }), ...typedFullCfs() });
+  return { ...s, figures: f };
+}, 'consolidated');
+
+describe('a complete Ind AS group (consolidated document)', () => {
+  it('passes every rule checked here', () => withPack('indas2017', () => {
+    const out = aoc4Instance(fullIndAsCfs());
+    if (process.env.XBRL_OUT_IA_CFS) writeFileSync(process.env.XBRL_OUT_IA_CFS, out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
+  }, 'consolidated'));
+});
