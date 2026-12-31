@@ -33,6 +33,15 @@ describe('private company, not small', () => {
     expect(byCode(after, 'AOC4')[0]).toMatchObject({ dueDate: '2026-10-15', provisional: false });
     expect(byCode(after, 'MGT7')[0]).toMatchObject({ dueDate: '2026-11-14', provisional: false });
   });
+  it('cost audit: CRA-2 by 27 September of the year, CRA-4 by 27 October after it; AOC-4 CFS for a group company not in XBRL', () => {
+    expect(byCode(run({}), 'CRA2')).toHaveLength(0);
+    const l = run({ client: { ...pvt, flags: { costRecords: true, costAudit: true } } });
+    expect(byCode(l, 'CRA2')[0].dueDate).toBe('2025-09-27');
+    expect(byCode(l, 'CRA4')[0].dueDate).toBe('2026-10-27');
+    expect(byCode(run({ client: { ...pvt, flags: { costRecords: true } } }), 'CRA4')).toHaveLength(0);
+    expect(byCode(run({ client: { ...pvt, flags: { consolidated: true } } }), 'AOC4_CFS')).toHaveLength(1);
+    expect(byCode(run({ client: { ...pvt, flags: { consolidated: true, xbrl: true } } }), 'AOC4_CFS')).toHaveLength(0);
+  });
   it('flags switch on DPT-3 and MSME-1', () => {
     const l = run({ client: { ...pvt, flags: { depositsOrLoans: true, msmeDues: true } } });
     expect(byCode(l, 'DPT3')[0].dueDate).toBe('2026-06-30');

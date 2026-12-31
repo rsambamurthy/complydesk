@@ -23,6 +23,8 @@ export const FLAGS = {
   xbrl: 'Files financial statements in XBRL (AOC-4 XBRL)',
   consolidated: 'Has subsidiaries, associates or joint ventures (consolidated financial statements, s.129(3))',
   indAs: 'XBRL: follows Ind AS (Schedule III Division II) — AOC-4 XBRL in the Ind AS taxonomy',
+  costRecords: 'Maintains cost records (CRA-1, Cost Records and Audit Rules r.3)',
+  costAudit: 'Cost audit applies (r.4) — cost auditor appointment (CRA-2) and cost audit report (CRA-4)',
   // Tax dates (tracked, not filed) — compliance/taxCatalogue.ts
   gstRegistered: 'GST: registered — track GST return dates',
   gstMonthly: 'GST: files GSTR-1 and GSTR-3B monthly (turnover above ₹5 crore or not in QRMP)',
@@ -42,7 +44,7 @@ export const OPT_IN_FLAGS: (keyof typeof FLAGS)[] = ['gstRegistered', 'incomeTax
 /** A flag shown on the client form only when its parent is ticked (e.g. GST details only for GST-registered companies). */
 export const FLAG_PARENT: Partial<Record<keyof typeof FLAGS, keyof typeof FLAGS>> = {
   gstMonthly: 'gstRegistered', gstComposition: 'gstRegistered', gstAnnual: 'gstRegistered', gst9c: 'gstRegistered',
-  indAs: 'xbrl', taxAudit: 'incomeTax', transferPricing: 'incomeTax', tdsSalary: 'tdsDeductor', tdsNonResident: 'tdsDeductor',
+  indAs: 'xbrl', costAudit: 'costRecords', taxAudit: 'incomeTax', transferPricing: 'incomeTax', tdsSalary: 'tdsDeductor', tdsNonResident: 'tdsDeductor',
 };
 
 /** Client fields without the cross-field check (for partial updates: zod 4 can't make a refined object partial). */

@@ -13,6 +13,8 @@ export interface Member { name: string; pan?: string | null; shareClass: string;
 export interface Officer { name: string; din?: string | null; pan?: string | null; dob?: string | null; designation: string; appointedOn?: string | null; ceasedOn?: string | null }
 export interface DefaultsIn {
   fy: number; firstYear: boolean; opc: boolean; small: boolean; privateCo: boolean;
+  /** Cost records / cost audit (client flags) and the products covered (client profile `cost.products`). */
+  cost?: { records: boolean; audit: boolean; products: string | null };
   members: Member[];                         // register of members at year end
   authorisedCapital: number | null;
   sharesPy: number | null; sharesPyOpening: number | null;   // equity shares paid up at the end / start of the previous year, when they changed
@@ -159,6 +161,13 @@ export function noteDefaults(d: DefaultsIn): Record<string, string> {
   const caroExempt = d.opc || d.small || (d.privateCo && (d.paidUp ?? 0) + (d.reserves ?? 0) <= CR && (d.borrowings ?? 0) <= CR && (d.revenue ?? 0) <= 10 * CR);
   put('WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany', 'CY', !caroExempt);
   if (d.privateCo || d.opc) { put('WhetherSecretarialAuditReportIsApplicableOnCompany', 'CY', false); put('WhetherMoneyRaisedFromPublicOfferingDuringYear', 'CY', false); }
+  // Cost records and cost audit (Companies (Cost Records and Audit) Rules, 2014): from the client's flags.
+  if (d.cost) {
+    put('WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014', 'CY', d.cost.records);
+    put('WhetherAuditOfCostRecordsOfCompanyHasBeenMandatedUnderRulesSpecifiedInSN1', 'CY', d.cost.audit);
+    if (d.cost.records && d.cost.products) put('IfYesCentralExciseTariffActHeadingInWhichProductOrServiceIsCoveredUnderCostRecords', 'CY', d.cost.products);
+    if (d.cost.audit && d.cost.products) put('IfYesCentralExciseTariffActHeadingInWhichProductOrServiceIsCoveredUnderCostAudit', 'CY', d.cost.products);
+  }
   if ((d.csr ?? 0) > 0) { put('WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany', 'CY', true); put('AmountCSRSpentForFinancialYear', 'CY', d.csr); }
   else if ((d.pbt ?? 0) < 5 * CR && (d.revenue ?? 0) < 1000 * CR && (d.paidUp ?? 0) + (d.reserves ?? 0) < 500 * CR) put('WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany', 'CY', false);
   return out;

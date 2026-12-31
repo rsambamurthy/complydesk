@@ -67,6 +67,7 @@ export async function notesSources(tenantId: string, obligationId: string) {
   const boardMeetings = ctx.meetings.length ? ctx.meetings.filter((m) => m.type === 'BOARD').length : null;
   const defaults = noteDefaults({
     fy: ob.fy, firstYear, opc, small, privateCo: c.companyType !== 'PUBLIC',
+    cost: { records: !!c.flags?.costRecords || !!c.flags?.costAudit, audit: !!c.flags?.costAudit, products: ((ctx.profile ?? {}) as Record<string, string>)['cost.products'] || null },
     members, authorisedCapital: c.authorisedCapital ? Number(c.authorisedCapital) : null,
     sharesPy: num(fd['xbrl.sharesPy']), sharesPyOpening: num(fd['xbrl.sharesPyOpening']),
     officers: ctx.people.map((p) => ({ name: p.name, din: p.din, pan: p.pan, dob: (p as any).dob ?? null, designation: p.designation, appointedOn: p.appointedOn, ceasedOn: p.ceasedOn })),

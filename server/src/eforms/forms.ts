@@ -269,6 +269,63 @@ const aoc4Cfs: FormSpec = {
   ],
 };
 
+// ---- Cost audit: CRA-2 / CRA-4 ------------------------------------------------------------------------------------
+/** The cost auditor, kept on the client profile (reused every year); the year's appointment on the filing. */
+const costAuditor = (): FieldSpec[] => [
+  { key: 'cost.category', label: 'Category of cost auditor', input: { scope: 'client', type: 'select', options: ['Cost accountant in practice (individual)', 'Firm of cost accountants'], default: 'Firm of cost accountants' } },
+  { key: 'cost.firmName', label: 'Name of the cost auditor / firm', input: { scope: 'client' } },
+  { key: 'cost.frn', label: 'Firm registration number (ICMAI)', input: { scope: 'client' }, optional: true },
+  { key: 'cost.partner', label: 'Name of the cost auditor signing (partner)', input: { scope: 'client' } },
+  { key: 'cost.membership', label: 'Membership number of the signing cost auditor', input: { scope: 'client' } },
+  { key: 'cost.pan', label: 'PAN of the cost auditor / firm', input: { scope: 'client' } },
+  { key: 'cost.address', label: 'Address of the cost auditor', input: { scope: 'client' } },
+  { key: 'cost.email', label: 'Email ID of the cost auditor', input: { scope: 'client' } },
+];
+/** Products / services covered by cost audit (CETA / CTH heading), on the client profile. */
+const costCoverage = (): FieldSpec[] => [
+  { key: 'cost.sector', label: 'Sector (Cost Records and Audit Rules r.3)', input: { scope: 'client', type: 'select', options: ['Regulated sector (Table A)', 'Non-regulated sector (Table B)'], default: 'Non-regulated sector (Table B)' } },
+  { key: 'cost.products', label: 'Products / services covered by cost audit, with CETA / CTH headings', input: { scope: 'client' }, help: 'e.g. “Cement — 2523; Electricity — 2716”.' },
+];
+
+const cra2: FormSpec = {
+  form: 'CRA-2', title: 'Appointment of cost auditor',
+  note: 'Appoint the cost auditor at a board meeting (on the audit committee’s recommendation, where there is one) within 180 days of the start of the year; members ratify the remuneration at the general meeting.',
+  parts: (c) => [
+    { title: 'Company', fields: [...company(), ...fyFields()] },
+    { title: 'Products and services', fields: costCoverage() },
+    { title: 'Cost auditor', fields: [
+      ...costAuditor(),
+      { key: 'craBoardDate', label: 'Date of the board meeting appointing the cost auditor', input: { scope: 'filing', type: 'date' } },
+      { key: 'craNature', label: 'Nature of appointment', input: { scope: 'filing', type: 'select', options: ['Original appointment', 'Casual vacancy'], default: 'Original appointment' } },
+      { key: 'craRemuneration', label: 'Remuneration (₹)', input: { scope: 'filing', type: 'number' } },
+      { key: 'craIntimated', label: 'Date the cost auditor was told of the appointment', input: { scope: 'filing', type: 'date' }, optional: true, help: 'Within 30 days of the board meeting.' },
+    ] },
+  ],
+  attachments: () => [{ name: 'Copy of the board resolution appointing the cost auditor' }, { name: 'Cost auditor’s consent and eligibility certificate' }],
+};
+
+const cra4: FormSpec = {
+  form: 'CRA-4', title: 'Cost audit report (XBRL)',
+  note: 'File within 30 days of receiving the cost audit report (CRA-3) from the cost auditor. The report goes as an XBRL instance document in MCA’s Costing Taxonomy 2019, checked with MCA’s validation tool for costing.',
+  parts: (c) => [
+    { title: 'Company', fields: [...company(), ...fyFields()] },
+    { title: 'Products and services', fields: costCoverage() },
+    { title: 'Cost auditor', fields: costAuditor() },
+    { title: 'Cost audit report', fields: [
+      { key: 'craSrnCra2', label: 'SRN of CRA-2 (appointment of the cost auditor for this year)', input: { scope: 'filing' } },
+      { key: 'craReportDate', label: 'Date of the cost audit report (CRA-3)', input: { scope: 'filing', type: 'date' } },
+      { key: 'craReceivedOn', label: 'Date the board received the cost audit report', input: { scope: 'filing', type: 'date' }, help: 'CRA-4 is due within 30 days of this date.' },
+      { key: 'craBoardApproval', label: 'Date of the board meeting that considered the report', input: { scope: 'filing', type: 'date' } },
+      { key: 'craQualified', label: 'Whether the report has reservations or qualifications', input: { scope: 'filing', type: 'select', options: ['No', 'Yes'], default: 'No' } },
+      { key: 'craExplanations', label: 'The board’s explanation on each reservation or qualification', input: { scope: 'filing' }, optional: true, show: (c) => c.formData.craQualified === 'Yes' },
+    ] },
+  ],
+  attachments: () => [
+    { name: 'XBRL instance document of the cost audit report (validated with MCA’s validation tool for costing)' },
+    { name: 'Full information and explanation on every reservation or qualification', why: 'Only if the report has any' },
+  ],
+};
+
 // ---- DIR-12 -----------------------------------------------------------------------------------------------------
 const purposeOf = (c: FormCtx) => {
   const p = person(c); const ev = c.ob.eventDate;
@@ -541,7 +598,7 @@ const inc22: FormSpec = {
 /** Which pack a filing gets, by its rule code. */
 export const FORM_SPECS: Record<string, FormSpec> = {
   MGT7: annualReturn('MGT-7'), MGT7A: annualReturn('MGT-7A'), MGT7A_OPC: annualReturn('MGT-7A'),
-  AOC4: aoc4, AOC4_OPC: aoc4, AOC4_XBRL: aoc4Xbrl, AOC4_CFS: aoc4Cfs, DIR12: dir12, ADT1: adt1, PAS3: pas3,
+  AOC4: aoc4, AOC4_OPC: aoc4, AOC4_XBRL: aoc4Xbrl, AOC4_CFS: aoc4Cfs, CRA2: cra2, CRA4: cra4, DIR12: dir12, ADT1: adt1, PAS3: pas3,
   DPT3: dpt3, MSME1: msme1, CHG1: chg1, CHG4: chg4, MGT14: mgt14, SH7: sh7, INC22: inc22,
 };
 export const specFor = (ruleCode: string) => FORM_SPECS[ruleCode] ?? null;

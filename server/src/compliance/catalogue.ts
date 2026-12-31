@@ -10,6 +10,7 @@ import { TAX_RULES } from './taxCatalogue.js';
 
 const PER_DAY_100 = { kind: 'PER_DAY', amount: 100, note: 'Additional fee ₹100 per day of delay (Companies (Registration Offices and Fees) Rules).' } as const;
 const MULTIPLE = { kind: 'NOTE', note: 'Additional fee 2×–12× the normal fee depending on the delay.' } as const;
+const FEE_TABLE = { kind: 'NOTE', note: 'Additional fee for late filing as per the Companies (Registration Offices and Fees) Rules — check MCA’s fee table.' } as const;
 
 export const CATALOGUE: RuleDef[] = [
   // ---- Meetings -------------------------------------------------------------------------------------------
@@ -70,6 +71,21 @@ export const CATALOGUE: RuleDef[] = [
     due: { kind: 'AFTER_ANCHOR', anchor: 'AGM', days: 30, fallback: 'AGM_LAST_DATE' },
     lateFee: PER_DAY_100,
     notes: 'Companies with subsidiaries, associates or joint ventures. Companies filing in XBRL attach the consolidated XBRL document to AOC-4 XBRL instead of filing AOC-4 CFS.',
+  },
+  // ---- Cost audit (Companies (Cost Records and Audit) Rules, 2014) -------------------------------------------
+  {
+    code: 'CRA2', form: 'CRA-2', title: 'Appointment of cost auditor', law: 'Sec 148(3); Cost Records and Audit Rules r.6(1), 6(2)', frequency: 'ANNUAL',
+    applies: { flags: ['costAudit'] },
+    due: { kind: 'FIXED', date: { month: 9, day: 27, yearOffset: 0 } },
+    lateFee: FEE_TABLE,
+    notes: 'The cost auditor is appointed within 180 days of the start of the year; CRA-2 is due within 30 days of that board meeting, or 180 days from the start of the year, whichever is earlier — so earlier than this date if the board met before 28 August.',
+  },
+  {
+    code: 'CRA4', form: 'CRA-4', title: 'Cost audit report (XBRL)', law: 'Sec 148(6); Cost Records and Audit Rules r.6(6); XBRL Rules 2015', frequency: 'ANNUAL',
+    applies: { flags: ['costAudit'] },
+    due: { kind: 'FIXED', date: { month: 10, day: 27, yearOffset: 1 } },
+    lateFee: FEE_TABLE,
+    notes: 'Within 30 days of receiving the cost audit report (CRA-3). The cost auditor reports within 180 days of the year end, so this is the latest date; file earlier if the report comes earlier.',
   },
   {
     code: 'AOC4_OPC', form: 'AOC-4', title: 'Financial statements (OPC)', law: 'Sec 137 proviso', frequency: 'ANNUAL',
