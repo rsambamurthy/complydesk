@@ -365,6 +365,33 @@ function derive(part: TablePart, section: string, out: Fact[], has: Has, add: (f
       if (any) add({ section, concept: f.concept, period: f.period, value: round(sum), dims: rest.length ? rest : undefined, derived: true });
     }
   }
+  // Descriptions of a row ("description of other financial assets class …") go up to the row's parent members too:
+  // MCA's tool asks for them wherever the class's amounts are totalled (the parent-child rule covers every item).
+  const texts = new Set(part.items.filter((i) => /^Description/.test(i.el) && (i.type === 'string' || i.type === 'text')).map((i) => i.el));
+  for (let pass = 0; pass < 6 && texts.size; pass++) {
+    let added = 0;
+    for (const ax of part.axes.filter((a) => !a.typed)) {
+      const groups = new Map<string, { el: string; p: Period; dims: Dim[]; vals: string[] }>();
+      for (const f of out) {
+        if (!texts.has(f.concept) || typeof f.value !== 'string') continue;
+        const d = f.dims?.find((x) => x.axis === ax.axis);
+        const parent = d?.member ? memberParent(part.table, ax.axis, d.member) : null;
+        if (!parent) continue;
+        const rest = f.dims!.filter((x) => x.axis !== ax.axis);
+        if (AXIS_DEFAULT(ax.axis) === parent && !rest.length) continue;    // never up to a context with no dimensions
+        const dims = AXIS_DEFAULT(ax.axis) === parent ? rest : [...rest, { axis: ax.axis, member: parent }];
+        const k = `${f.concept}|${f.period}|${dimSig(dims)}`;
+        const g = groups.get(k) ?? { el: f.concept, p: f.period, dims, vals: [] };
+        if (!g.vals.includes(f.value)) g.vals.push(f.value);
+        groups.set(k, g);
+      }
+      for (const g of groups.values()) {
+        if (has.has(keyOf(g.el, g.p, g.dims)) || checkDims(g.el, g.dims)) continue;
+        if (add({ section, concept: g.el, period: g.p, value: g.vals.join('; '), dims: g.dims, derived: true })) added++;
+      }
+    }
+    if (!added) break;
+  }
   // Parent members along each explicit axis (generic rule 3), repeated until nothing new (tables with several axes).
   for (let pass = 0; pass < 6; pass++) {
     let added = 0;

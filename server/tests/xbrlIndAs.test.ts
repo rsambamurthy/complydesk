@@ -208,6 +208,7 @@ function typedFull(): Record<string, string> {
   const cat = { axis: 'CategoriesOfFinancialAssetsAxis', member: 'FinancialAssetsAtAmortisedCostCategoryMember' };
   both('FinancialAssets', 1100000, 950000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'TradeReceivablesMember' }, cat]);
   both('FinancialAssets', 700000, 600000, [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClass1Member' }, cat]);
+  both('DescriptionOfOtherFinancialAssetsAtAmortisedCostClass', 'Cash and cash equivalents', 'Cash and cash equivalents', [{ axis: 'ClassesOfFinancialAssetsAxis', member: 'OtherFinancialAssetsAtAmortisedCostClass1Member' }, cat]);
   both('FinancialLiabilities', 900000, 925000, [{ axis: 'ClassesOfFinancialLiabilitiesAxis', member: 'FinancialLiabilitiesAtAmortisedCostMember' }, { axis: 'CategoriesOfFinancialLiabilitiesAxis', member: 'FinancialLiabilitiesAtAmortisedCostCategoryMember' }]);
   // Trade receivables: current, unsecured, considered good.
   const tr = [{ axis: 'ClassificationBasedOnCurrentNoncurrentAxis', member: 'CurrentMember' }, { axis: 'ClassificationOfAssetsBasedOnSecurityAxis', member: 'UnsecuredConsideredGoodMember' }];
