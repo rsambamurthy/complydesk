@@ -6,6 +6,7 @@ import { noteDefaults, type DefaultsIn } from '../src/xbrl/noteDefaults.js';
 import { conditionalIn } from '../src/xbrl/taxonomy.js';
 import { pack, withPack } from '../src/xbrl/pack.js';
 import type { Figures } from '../src/financials/statements.js';
+import { withTbBreakups } from './fixtures/tbDemo.js';
 
 const ia = <T>(fn: () => T) => withPack('indas2017', fn);
 
@@ -240,6 +241,13 @@ describe('a complete Ind AS company', () => {
     const out = aoc4Instance(fullIndAs());
     if (process.env.XBRL_OUT_IA) writeFileSync(process.env.XBRL_OUT_IA, out.xml);
     expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
+  }));
+  it('passes with its P&L break-ups taken from its trial balance', () => ia(() => {
+    const s = fullIndAs();
+    const out = aoc4Instance({ ...s, notes: withTbBreakups(s.notes, 'indas2017') });
+    if (process.env.XBRL_OUT_IA_TB) writeFileSync(process.env.XBRL_OUT_IA_TB, out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix').map((i) => i.text)).toEqual([]);
+    expect(out.xml).toMatch(/<ind-as:MiscellaneousExpenses [^>]*>45000</);
   }));
 });
 

@@ -20,6 +20,7 @@ import { readNotes, toKeys, type ReadFact } from '../extract/notesReader.js';
 import { assertDailyLimit } from './extract.js';
 import { inPack, notesSources, xbrlData } from './xbrl.js';
 import { adoptsIndAsFirstTime } from '../xbrl/noteFacts.js';
+import { replaceUnder } from '../financials/tbNotes.js';
 import { isConsolidated, nature, pack } from '../xbrl/pack.js';
 import { extensionOf, FileError, kindOf, refusal, storedType } from '../extract/fileText.js';
 
@@ -143,6 +144,27 @@ async function applyNoteValuesIn(tenantId: string, obligationId: string, keys: R
   await db.update(o).set({ [isConsolidated() ? 'xbrlNotesCfs' : 'xbrlNotes']: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
   return { applied };
 }
+
+/**
+ * Replaces the break-up of statement totals (e.g. OtherExpenses) with new values: every non-dimensional value under those
+ * totals in the calculation linkbase is cleared for the periods written, then `values` are set (checked like any note).
+ * Used by the trial balance (services/trialBalance.ts) so parts from an earlier AI read can't leave the totals unequal.
+ */
+export const replaceBreakups = (tenantId: string, obligationId: string, values: Record<string, string>, totals: string[], periods: string[]) =>
+  inPack(tenantId, obligationId, async () => {
+    const src = await notesSources(tenantId, obligationId);
+    // Values are checked like any note value before they go in.
+    const ok: Record<string, string> = {};
+    for (const [k, v] of Object.entries(values)) {
+      const note = notes().find((n) => belongsTo(n, k));
+      const enc = note && encode(note, decode(note, { [k]: v }));
+      if (enc && k in enc.keys) ok[k] = enc.keys[k];
+    }
+    const { next, cleared } = replaceUnder(src.saved, ok, totals, periods);
+    const written = Object.keys(ok).length;
+    await db.update(o).set({ xbrlNotes: next, updatedAt: new Date() }).where(eq(o.id, src.ob.id));
+    return { written, cleared };
+  });
 
 /** Demo / test answers for EXTRACT_DRIVER=mock, CRA-4: the complete demo cost audit report (xbrl/costDemo.ts) as read facts. */
 function notesFixtureCost(): ReadFact[] {

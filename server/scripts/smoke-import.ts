@@ -59,8 +59,16 @@ const t2 = await call(`/obligations/${xb.id}/tb`);
 const line = (k: string) => t2.lines.find((l: any) => l.key === k);
 ok(line('pat').cy === 225000 && line('reserves').cy === 1200000 && line('totalAssets').cy === 3000000 && line('totalEqLiab').cy === 3000000, 'figures: profit ₹2,25,000 closed into reserves; balance sheet ₹30,00,000 both sides');
 ok(!t2.checks.some((c: any) => c.level === 'fix'), 'no fixes in the statements from the trial balance');
+// Note items (AOC-4 XBRL): suggested from the ledger names on the note lines, kept per client like the lines.
+const led = (v: any, n: string) => v.years[0].ledgers.find((l: any) => l.name === n);
+ok(t2.noteItems?.employee?.some((i: any) => i.key === 'salaries'), 'note items offered for the XBRL break-ups');
+ok(led(t2, 'Wages').noteItem === 'salaries' && led(t2, 'Interest on FD').noteItem === 'interestFd' && led(t2, 'Interest on Term Loan').noteItem === 'interestTermLoanBank', 'note items suggested: wages, FD interest, term loan interest');
+await call(`/obligations/${xb.id}/tb/map`, { method: 'PUT', body: { notes: { Wages: 'rent' } }, expect: 400 });
+const t3 = await call(`/obligations/${xb.id}/tb/map`, { method: 'PUT', body: { notes: { 'Mystery adjustment': 'legal' } } });
+ok(led(t3, 'Mystery adjustment').noteItem === 'legal' && led(t3, 'Mystery adjustment').noteSaved, 'note item chosen and kept for the client');
 const ap = await call(`/obligations/${xb.id}/tb/apply`, { body: {} });
 ok(ap.applied.includes('cy'), 'used as the financial statements');
+ok(ap.notes && ['employee', 'finance', 'otherExpenses', 'otherIncome'].every((l) => ap.notes.lines.includes(l)) && ap.notes.written === 4, `notes' break-ups from the ledgers: ${ap.notes?.written} values on ${ap.notes?.lines.length} lines`);
 const pack = await call(`/obligations/${xb.id}/form`);
 const fsv = (k: string) => pack.parts.flatMap((p: any) => p.fields).find((f: any) => f.key === k)?.value;
 ok(fsv('fs.revenue.cy') === '9000000' && fsv('fs.reserves.cy') === '1200000', 'AOC-4 form pack carries the figures');

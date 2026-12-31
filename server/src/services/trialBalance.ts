@@ -2,7 +2,8 @@
  * Trial balance on an AOC-4 filing: upload (Excel / CSV, e.g. a Tally export) for the current or previous year, map each
  * ledger to a Schedule III line (suggested; the firm's choices are kept per client and reused next year), then use the
  * figures as the filing's financial statements (the same form data the statements screen and AI reading fill).
- * Pure logic: financials/trialBalance.ts. Documented in docs/trial-balance.md.
+ * On AOC-4 XBRL a ledger can also go to a note item (Salaries and wages, Rent…) so the notes' break-ups come from the ledgers
+ * too (financials/tbNotes.ts). Pure logic: financials/trialBalance.ts, financials/tbNotes.ts. Documented in docs/trial-balance.md.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema, HttpError } from '../lib/core.js';
@@ -11,6 +12,10 @@ import { saveInputs } from './eforms.js';
 import { csvRows, FileError, kindOf, refusal, sheetRows } from '../extract/fileText.js';
 import { buildFigures, ledgerKey, parseTrialBalance, suggestLine, toFigures, TARGETS, type Built, type Ledger } from '../financials/trialBalance.js';
 import { checkStatements, figuresFromFormData, fsKey, LINE, linesOf, type Year } from '../financials/statements.js';
+import { isNoteLine, itemsFor, LINE_TOTAL, noteValues, suggestItem, validItem, type NotePack } from '../financials/tbNotes.js';
+import { inPack } from './xbrl.js';
+import { replaceBreakups } from './xbrlNotes.js';
+import { pack } from '../xbrl/pack.js';
 
 const { obligations: o, tbMappings: m } = schema;
 /** Filings whose statements a trial balance can fill: AOC-4 (standalone statements; not the consolidated AOC-4 CFS). */
@@ -26,15 +31,34 @@ async function filing(tenantId: string, obligationId: string) {
 }
 
 async function mappings(tenantId: string, clientId: string) {
-  const rows = await db.select({ ledger: m.ledger, line: m.line }).from(m).where(and(eq(m.tenantId, tenantId), eq(m.clientId, clientId)));
-  return new Map(rows.map((r) => [r.ledger, r.line]));
+  const rows = await db.select({ ledger: m.ledger, line: m.line, noteItem: m.noteItem }).from(m).where(and(eq(m.tenantId, tenantId), eq(m.clientId, clientId)));
+  return { lines: new Map(rows.map((r) => [r.ledger, r.line])), items: new Map(rows.filter((r) => r.noteItem).map((r) => [r.ledger, r.noteItem!])) };
+}
+
+/** The taxonomy whose note items apply (AOC-4 XBRL only; C&I 2016 or Ind AS), or null. */
+async function notePack(tenantId: string, ob: { id: string; ruleCode: string }): Promise<NotePack | null> {
+  if (ob.ruleCode !== 'AOC4_XBRL') return null;
+  const id = await inPack(tenantId, ob.id, async () => pack().id);
+  return id === 'ci2016' || id === 'indas2017' ? id : null;
+}
+
+/** How each ledger's line and note item are chosen: the firm's saved choice, else the suggestion. */
+function choosers(saved: Awaited<ReturnType<typeof mappings>>, np: NotePack | null) {
+  const lineOf = (l: Ledger) => saved.lines.get(ledgerKey(l.name)) ?? suggestLine(l);
+  const itemOf = (l: Ledger, line: string | null) => {
+    if (!np || !isNoteLine(line)) return null;
+    const s = saved.items.get(ledgerKey(l.name));
+    return s && validItem(s, line, np) ? s : suggestItem(l, line, np);
+  };
+  return { lineOf, itemOf };
 }
 
 /** The trial balances with each ledger's line (saved or suggested), the figures they give, and the checks. */
 export async function tbView(tenantId: string, obligationId: string) {
   const { ob, tb, formData } = await filing(tenantId, obligationId);
   const saved = await mappings(tenantId, ob.clientId);
-  const lineOf = (l: Ledger) => saved.get(ledgerKey(l.name)) ?? suggestLine(l);
+  const np = await notePack(tenantId, ob);
+  const { lineOf, itemOf } = choosers(saved, np);
   const built: Partial<Record<Year, Built>> = {};
   const years = YEARS.filter((y) => tb[y]).map((y) => {
     const t = tb[y];
@@ -42,7 +66,10 @@ export async function tbView(tenantId: string, obligationId: string) {
     built[y] = b;
     return {
       year: y, fileName: t.fileName, uploadedAt: t.uploadedAt, dr: t.dr, cr: t.cr, difference: b.difference,
-      ledgers: t.ledgers.map((l) => { const k = ledgerKey(l.name); return { ...l, key: k, line: saved.get(k) ?? suggestLine(l), saved: saved.has(k) }; }),
+      ledgers: t.ledgers.map((l) => {
+        const k = ledgerKey(l.name); const line = lineOf(l);
+        return { ...l, key: k, line, saved: saved.lines.has(k), noteItem: itemOf(l, line), noteSaved: saved.items.has(k) };
+      }),
       unmapped: b.unmapped.length,
     };
   });
@@ -54,8 +81,10 @@ export async function tbView(tenantId: string, obligationId: string) {
     nowCy: current[l.key]?.cy ?? null, nowPy: current[l.key]?.py ?? null,
   }));
   const checks = years.length ? checkStatements(figures) : [];
+  // Note items by line (AOC-4 XBRL): what a ledger on that line may go to; the rest of the line goes to its rest item.
+  const noteItems = np ? Object.fromEntries((Object.keys(LINE_TOTAL) as (keyof typeof LINE_TOTAL)[]).map((line) => [line, itemsFor(line, np).map((i) => ({ key: i.key, label: i.label }))])) : null;
   return {
-    obligationId: ob.id, years, lines, checks,
+    obligationId: ob.id, years, lines, checks, noteItems,
     targets: TARGETS.map((k) => ({ key: k, label: k === 'openingStock' ? 'Opening stock (for change in inventories)' : k === 'leaveOut' ? 'Leave out' : LINE[k]?.label ?? k })),
   };
 }
@@ -90,7 +119,7 @@ export async function removeTb(tenantId: string, obligationId: string, year: Yea
 }
 
 /** Saves the firm's choice of line for ledgers (by name) for this client; null goes back to the suggestion. */
-export async function mapLedgers(tenantId: string, obligationId: string, map: Record<string, string | null>) {
+export async function mapLedgers(tenantId: string, obligationId: string, map: Record<string, string | null>, notes: Record<string, string | null> = {}) {
   const { ob } = await filing(tenantId, obligationId);
   const set: { ledger: string; line: string }[] = []; const clear: string[] = [];
   for (const [name, line] of Object.entries(map)) {
@@ -102,10 +131,33 @@ export async function mapLedgers(tenantId: string, obligationId: string, map: Re
   }
   if (clear.length) await db.delete(m).where(and(eq(m.tenantId, tenantId), eq(m.clientId, ob.clientId), inArray(m.ledger, clear)));
   for (const s of set) {
+    // A new line clears the note item (it belonged to the old line's break-up).
     await db.insert(m).values({ tenantId, clientId: ob.clientId, ledger: s.ledger, line: s.line })
-      .onConflictDoUpdate({ target: [m.clientId, m.ledger], set: { line: s.line, updatedAt: new Date() } });
+      .onConflictDoUpdate({ target: [m.clientId, m.ledger], set: { line: s.line, noteItem: null, updatedAt: new Date() } });
   }
+  if (Object.keys(notes).length) await mapNoteItems(tenantId, ob, notes);
   return tbView(tenantId, obligationId);
+}
+
+/** Saves the note item for ledgers (by name); null goes back to the suggestion, "-" keeps the ledger in the line's rest. */
+async function mapNoteItems(tenantId: string, ob: { id: string; clientId: string; ruleCode: string }, notes: Record<string, string | null>) {
+  const np = await notePack(tenantId, ob);
+  if (!np) throw new HttpError(400, 'Note items are for AOC-4 XBRL filings');
+  const { tb } = await filing(tenantId, ob.id);
+  const saved = await mappings(tenantId, ob.clientId);
+  const byKey = new Map<string, Ledger>();
+  for (const y of YEARS) for (const l of tb[y]?.ledgers ?? []) byKey.set(ledgerKey(l.name), l);
+  for (const [name, item] of Object.entries(notes)) {
+    const k = ledgerKey(name);
+    const l = byKey.get(k);
+    if (!k || !l) continue;
+    const line = saved.lines.get(k) ?? suggestLine(l);
+    if (item !== null && item !== '' && !validItem(item, line, np)) throw new HttpError(400, `“${name}” is on ${line ? LINE[line]?.label ?? line : 'no line'} — choose one of that line’s note items`);
+    const noteItem = item === null || item === '' ? null : item;
+    if (!line) continue;
+    await db.insert(m).values({ tenantId, clientId: ob.clientId, ledger: k, line, noteItem })
+      .onConflictDoUpdate({ target: [m.clientId, m.ledger], set: { noteItem, updatedAt: new Date() } });
+  }
 }
 
 /** Uses the trial balance figures as the filing's statements (for the years uploaded). Every ledger must have a line. */
@@ -120,5 +172,20 @@ export async function applyTb(tenantId: string, obligationId: string) {
     values[fsKey(l.key, y.year)] = x === null || x === 0 && !l.total && !['pbt', 'pat', 'reserves'].includes(l.key) ? '' : String(x);
   }
   await saveInputs(tenantId, obligationId, values);
-  return { applied: v.years.map((y) => y.year), checks: v.checks };
+  // AOC-4 XBRL: the break-ups of the lines whose ledgers have note items.
+  type NotesApplied = { written: number; cleared: number; lines: string[] };
+  let notes = null as NotesApplied | null;
+  const { ob, tb } = await filing(tenantId, obligationId);
+  const np = await notePack(tenantId, ob);
+  if (np) {
+    const { lineOf, itemOf } = choosers(await mappings(tenantId, ob.clientId), np);
+    for (const y of v.years) {
+      const period = y.year === 'cy' ? 'CY' : 'PY';
+      const r = noteValues(tb[y.year].ledgers, lineOf, itemOf, np, period);
+      if (!r.lines.length) continue;
+      const done = await replaceBreakups(tenantId, obligationId, r.values, r.lines.map((l) => LINE_TOTAL[l]), [period]);
+      notes = { written: (notes?.written ?? 0) + done.written, cleared: (notes?.cleared ?? 0) + done.cleared, lines: [...new Set([...(notes?.lines ?? []), ...r.lines])] };
+    }
+  }
+  return { applied: v.years.map((y) => y.year), checks: v.checks, notes };
 }

@@ -187,10 +187,13 @@ obligationsRouter.delete('/:id/tb', requirePerm('compliance.work'), h(async (req
 }));
 obligationsRouter.put('/:id/tb/map', requirePerm('compliance.work'), h(async (req, res) => {
   const ob = await notesObligation(req); notesWriter(req);
-  const { map } = parse(z.object({ map: z.record(z.string().max(200), z.string().max(40).nullable()) }), req.body);
-  if (Object.keys(map).length > 5000) throw new HttpError(400, 'Too many ledgers at once');
-  const out = await mapLedgers(tid(req), ob.id, map);
-  await audit(req, 'filing.tb_map', 'obligation', ob.id, { ledgers: Object.keys(map).length });
+  const { map, notes } = parse(z.object({
+    map: z.record(z.string().max(200), z.string().max(40).nullable()).default({}),
+    notes: z.record(z.string().max(200), z.string().max(40).nullable()).optional(),
+  }), req.body);
+  if (Object.keys(map).length + Object.keys(notes ?? {}).length > 5000) throw new HttpError(400, 'Too many ledgers at once');
+  const out = await mapLedgers(tid(req), ob.id, map, notes);
+  await audit(req, 'filing.tb_map', 'obligation', ob.id, { ledgers: Object.keys(map).length, noteItems: Object.keys(notes ?? {}).length });
   res.json(out);
 }));
 obligationsRouter.post('/:id/tb/apply', requirePerm('compliance.work'), h(async (req, res) => {

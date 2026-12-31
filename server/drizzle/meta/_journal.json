@@ -176,6 +176,13 @@
       "when": 1798701836927,
       "tag": "0024_trial_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798746354266,
+      "tag": "0025_tb_note_items",
+      "breakpoints": true
     }
   ]
 }

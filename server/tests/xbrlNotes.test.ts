@@ -8,6 +8,7 @@ import { notes, noteByKey, decode, encode, factKey, parseKey, belongsTo } from '
 import { noteDefaults, type DefaultsIn } from '../src/xbrl/noteDefaults.js';
 import { catalogue, toKeys } from '../src/extract/notesReader.js';
 import type { Figures } from '../src/financials/statements.js';
+import { withTbBreakups } from './fixtures/tbDemo.js';
 
 const figures = (): Figures => {
   const f: Figures = {};
@@ -220,6 +221,13 @@ describe('AOC-4 XBRL with notes', () => {
     expect(out.issues.filter((i) => i.level === 'fix')).toEqual([]);
     expect(out.facts).toBeGreaterThan(450);
     expect(out.coverage.filter((c) => c.status !== 'done')).toEqual([]);
+  });
+  it('the same company with its P&L break-ups taken from its trial balance passes every rule checked here', () => {
+    const s = full();
+    const out = aoc4Instance({ ...s, notes: withTbBreakups(s.notes, 'ci2016') });
+    if (process.env.XBRL_OUT_TB) writeFileSync(process.env.XBRL_OUT_TB, out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix')).toEqual([]);
+    expect(out.xml).toMatch(/<in-gaap:MiscellaneousExpenses [^>]*>45000</);
   });
   it('the same company’s consolidated document (a wholly owned subsidiary) passes every rule checked here', () => withPack('ci2016', () => {
     const out = aoc4Instance(fullCfs());

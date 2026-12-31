@@ -868,5 +868,7 @@ export const tbMappings = pgTable('tb_mappings', {
   ledger: text('ledger').notNull(),
   /** A Schedule III line key, openingStock or leaveOut. */
   line: text('line').notNull(),
+  /** AOC-4 XBRL: the note item this ledger goes to (financials/tbNotes.ts key, or "-" for no break-up); null = suggested. */
+  noteItem: text('note_item'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tb_mappings_client_ledger_uq').on(t.clientId, t.ledger)]);

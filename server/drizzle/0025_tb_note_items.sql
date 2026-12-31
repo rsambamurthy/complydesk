@@ -1,0 +1,1 @@
+ALTER TABLE "tb_mappings" ADD COLUMN "note_item" text;

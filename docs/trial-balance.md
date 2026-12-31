@@ -40,8 +40,23 @@ difference is shown.
 `POST /api/obligations/:id/tb/apply` refuses while any ledger has no line. It writes every line for the years uploaded
 (blank where no ledger goes) through `services/eforms.ts` `saveInputs`; a year not uploaded is left as it is.
 
+## Note items (AOC-4 XBRL) — `financials/tbNotes.ts`
+On an AOC-4 XBRL filing, a ledger on **employee benefits, finance costs, other expenses or other income** can also go to a
+note item: Salaries and wages, Salary to directors, Contribution to PF, Gratuity, Interest on term loans from banks, Rent,
+Power and fuel, Legal and professional, Payment to auditor (audit / taxation / other), Interest on fixed deposits… (`NOTE_ITEMS`,
+the element per taxonomy where C&I 2016 and Ind AS differ). Items are suggested from the ledger name (`suggestItem`) and
+saved per client with the line (`tb_mappings.note_item`; `-` = no break-up). Changing a ledger's line clears its item.
+
+A line is all or nothing: once any of its ledgers has an item, its ledgers without one go to the line's **rest** item
+(Other employee related expenses, Other borrowing costs, Miscellaneous expenses, Miscellaneous other income), so the parts
+always add up to the statement figure (MCA's "Expected value" rule). On **Use as the financial statements**, for each year
+uploaded, every plain (non-dimensional) value under those lines' totals in the calculation linkbase is replaced
+(`replaceUnder`, via `services/xbrlNotes.ts` `replaceBreakups`) — an earlier AI read can't leave a total unequal. Lines
+with no item are left as they are. Every item is a leaf under its total on a notes screen in both packs (tested);
+the complete C&I and Ind AS demos with their P&L break-ups from a trial balance (`tests/fixtures/tbDemo.ts`) pass every rule.
+
 ## API (firm staff; writes need `compliance.work`, audited)
-`GET /api/obligations/:id/tb` · `POST …/tb?year=cy|py` (file) · `DELETE …/tb?year=` · `PUT …/tb/map {map: {ledger name: line | null}}` · `POST …/tb/apply`.
+`GET /api/obligations/:id/tb` · `POST …/tb?year=cy|py` (file) · `DELETE …/tb?year=` · `PUT …/tb/map {map?: {ledger name: line | null}, notes?: {ledger name: note item | "-" | null}}` · `POST …/tb/apply`.
 Stored: `obligations.tb` (per year: file name, ledgers, debits, credits). Web: `components/TrialBalance.tsx` on the form pack.
 
-Smoke `scripts/smoke-import.ts`; tests `tests/trialBalance.test.ts`; e2e `e2e/import.spec.ts`.
+Smoke `scripts/smoke-import.ts`; tests `tests/trialBalance.test.ts`, `tests/tbNotes.test.ts`; e2e `e2e/import.spec.ts`.

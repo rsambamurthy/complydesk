@@ -1,8 +1,9 @@
 /**
  * AOC-4 trial balance: upload the client's trial balance (Excel / CSV — a Tally export works) for this year and the
  * previous year, check the Schedule III line suggested for each ledger (choices are kept for the client and reused next
- * year), see the statements they make with the checks, and use them as the filing's financial statements.
- * Server: services/trialBalance.ts, financials/trialBalance.ts. Documented in docs/trial-balance.md.
+ * year), see the statements they make with the checks, and use them as the filing's financial statements. On AOC-4 XBRL a
+ * ledger on employee benefits, finance costs, other expenses or other income also picks a note item (Salaries and wages,
+ * Rent…) so the notes' break-ups come from the ledgers. Server: services/trialBalance.ts, financials/trialBalance.ts, financials/tbNotes.ts. Documented in docs/trial-balance.md.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../lib/api';
@@ -11,18 +12,22 @@ import { Alert, Badge, Button, Spinner } from './ui';
 import { DropZone } from './DropZone';
 
 type Year = 'cy' | 'py';
-interface LedgerRow { name: string; key: string; group: string | null; net: number; line: string | null; saved: boolean }
+interface LedgerRow { name: string; key: string; group: string | null; net: number; line: string | null; saved: boolean; noteItem?: string | null; noteSaved?: boolean }
 interface YearView { year: Year; fileName: string; uploadedAt: string; dr: number; cr: number; difference: number; ledgers: LedgerRow[]; unmapped: number }
 interface View {
   years: YearView[];
   lines: { key: string; label: string; total: boolean; cy: number | null; py: number | null; nowCy: number | null; nowPy: number | null }[];
   checks: { level: 'fix' | 'look'; text: string }[];
   targets: { key: string; label: string }[];
+  /** AOC-4 XBRL: note items a ledger on each line may go to (else null). */
+  noteItems: Record<string, { key: string; label: string }[]> | null;
   read?: { ledgers: number; headings: number; columns: { name: string; amount: string; group?: string } };
 }
 const YEAR: Record<Year, string> = { cy: 'This year', py: 'Previous year' };
 const amt = (n: number | null) => (n === null ? '—' : num(Math.abs(n)) + (n < 0 ? ' Cr' : n > 0 ? ' Dr' : ''));
 const rs = (n: number | null) => (n === null ? '—' : num(n));
+/** The line's other ledgers go to its rest item (shown as the "no break-up" choice). */
+const REST: Record<string, string> = { employee: 'Other employee related expenses', finance: 'Other borrowing costs', otherExpenses: 'Miscellaneous expenses', otherIncome: 'Miscellaneous other income' };
 
 export function TrialBalance({ obligationId, onApplied }: { obligationId: string; onApplied: () => void }) {
   const [v, setV] = useState<View | null>(null);
@@ -43,9 +48,17 @@ export function TrialBalance({ obligationId, onApplied }: { obligationId: string
 
   const upload = (files: File[]) => run('upload', async () => { const fd = new FormData(); fd.append('file', files[0]); return api<View>(`${url}?year=${year}`, { body: fd }); });
   const setLine = (l: LedgerRow, line: string) => run(`map:${l.key}`, () => api<View>(`${url}/map`, { method: 'PUT', body: { map: { [l.name]: line || null } } }));
-  const confirmAll = () => run('confirm', () => api<View>(`${url}/map`, { method: 'PUT', body: { map: Object.fromEntries((yv?.ledgers ?? []).filter((l) => l.line && !l.saved).map((l) => [l.name, l.line])) } }));
-  const apply = () => run('apply', async () => { await api(`${url}/apply`, { body: {} }); setDone('The figures are now the filing’s financial statements. Check them in the statements below.'); onApplied(); });
-  const unsaved = (yv?.ledgers ?? []).filter((l) => l.line && !l.saved).length;
+  const setItem = (l: LedgerRow, item: string) => run(`map:${l.key}`, () => api<View>(`${url}/map`, { method: 'PUT', body: { notes: { [l.name]: item || null } } }));
+  const confirmAll = () => run('confirm', () => api<View>(`${url}/map`, { method: 'PUT', body: {
+    map: Object.fromEntries((yv?.ledgers ?? []).filter((l) => l.line && !l.saved).map((l) => [l.name, l.line])),
+    ...(v?.noteItems ? { notes: Object.fromEntries((yv?.ledgers ?? []).filter((l) => l.noteItem && !l.noteSaved).map((l) => [l.name, l.noteItem])) } : {}),
+  } }));
+  const apply = () => run('apply', async () => {
+    const out = await api<{ notes: { written: number; lines: string[] } | null }>(`${url}/apply`, { body: {} });
+    setDone(`The figures are now the filing’s financial statements${out.notes ? `, and the notes’ break-ups of ${out.notes.lines.length} line${out.notes.lines.length === 1 ? '' : 's'} come from the ledgers` : ''}. Check them below.`);
+    onApplied();
+  });
+  const unsaved = (yv?.ledgers ?? []).filter((l) => (l.line && !l.saved) || (v?.noteItems && l.noteItem && !l.noteSaved)).length;
   const unmapped = v.years.reduce((s, y) => s + y.unmapped, 0);
   const changes = v.lines.filter((l) => (v.years.some((y) => y.year === 'cy') && l.cy !== l.nowCy) || (v.years.some((y) => y.year === 'py') && l.py !== l.nowPy)).length;
 
@@ -62,6 +75,8 @@ export function TrialBalance({ obligationId, onApplied }: { obligationId: string
       <p className="muted small" style={{ margin: '6px 0 10px' }}>
         Upload the client’s trial balance (Excel or CSV — from Tally: Display → Trial Balance, with ledgers, exported to Excel). Each ledger is matched to a line of the
         balance sheet or profit and loss; change any match, and it is remembered for this client next year. The year’s profit is added to reserves.
+        {v.noteItems && <> For the XBRL notes, ledgers on employee benefits, finance costs, other expenses and other income also go to a note item (Salaries and wages, Rent, Audit fee…);
+          once a line has one, its other ledgers go to that line’s “miscellaneous” item so the break-up always adds up.</>}
       </p>
       {err && <Alert kind="error">{err}</Alert>}
       {done && <Alert kind="success">{done}</Alert>}
@@ -83,7 +98,7 @@ export function TrialBalance({ obligationId, onApplied }: { obligationId: string
           </div>
           {v.read && <p className="small muted" style={{ margin: '0 0 6px' }}>Read {v.read.ledgers} ledgers from columns “{v.read.columns.name}” and “{v.read.columns.amount}”{v.read.headings ? `; ${v.read.headings} group rows were taken as headings over their ledgers` : ''}.</p>}
           <div className="table-wrap" style={{ maxHeight: 420, overflow: 'auto' }}><table className="table compact">
-            <thead><tr><th>Ledger</th><th>Group</th><th className="num">Balance</th><th style={{ width: '38%' }}>Line in the statements</th></tr></thead>
+            <thead><tr><th>Ledger</th><th>Group</th><th className="num">Balance</th><th style={{ width: '30%' }}>Line in the statements</th>{v.noteItems && <th style={{ width: '26%' }}>Note item (XBRL)</th>}</tr></thead>
             <tbody>{rows.map((l) => (
               <tr key={l.key + l.net}>
                 <td>{l.name}</td><td className="small muted">{l.group ?? ''}</td><td className="num nowrap">{amt(l.net)}</td>
@@ -96,6 +111,16 @@ export function TrialBalance({ obligationId, onApplied }: { obligationId: string
                     {l.line && !l.saved && <span className="small muted nowrap">suggested</span>}
                   </div>
                 </td>
+                {v.noteItems && <td>{l.line && v.noteItems[l.line] ? (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <select value={l.noteItem ?? ''} disabled={busy === `map:${l.key}`} onChange={(e) => setItem(l, e.target.value)}>
+                      <option value="">— none yet —</option>
+                      {v.noteItems[l.line].map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
+                      <option value="-">{REST[l.line]} (no break-up)</option>
+                    </select>
+                    {l.noteItem && !l.noteSaved && <span className="small muted nowrap">suggested</span>}
+                  </div>
+                ) : <span className="small muted">—</span>}</td>}
               </tr>
             ))}</tbody>
           </table></div>
