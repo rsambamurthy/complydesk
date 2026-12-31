@@ -141,3 +141,24 @@ the consolidated statements only).
 ## Updating the taxonomy
 Download MCA's package, unzip, run `python3 -I server/scripts/xbrl-taxonomy.py <dir> server/src/xbrl/ci2016.generated.ts`
 (or `--pack indas2017 <dir> server/src/xbrl/indas2017.generated.ts`), rerun the notes generator, run the tests.
+
+
+## Checked against MCA's validation tool v5.1 (31 Dec 2026)
+
+Complete demo documents pass MCA's XBRL validation tool v5.1 (02-12-2025) with 0 errors: C&I standalone and
+consolidated (C&I 2016 as revised 2024), Ind AS standalone, consolidated and first-time adoption (Ind AS 2017). What
+the tool asks for beyond the business-rule workbooks, and Statutra now checks:
+
+- every statement total needs at least one of its parts in each role (cash flow: only the method chosen; C&I: not the
+  discontinuing operations split), and parts add up — the notes' arithmetic includes the statement figures;
+- previous-year amounts and yes/no answers outside the current-year-only roles; movements entered for one year only get
+  0 for the other (flagged);
+- tables that must be given (generated from the tool's rule files): for each date a line is > 0 / ≠ 0, when a question
+  is Yes, or every year;
+- an amount at an axis's total needs a member under it (e.g. owned / leased assets); required items on table rows roll
+  up to the totals; row descriptions go up to the parent members;
+- items only valid inside a table are never written without their dimensions (statement lines and their calculation
+  break-ups may be); axes whose default member isn't usable need a member;
+- shareholder PAN / CIN for India, auditor firm FRN, employees in the consolidated document, subsidiaries and entities
+  consolidated, Ind AS tax on continuing operations, the first-time adoption reconciliations for the current year and
+  the opening balance sheet for every line given.
