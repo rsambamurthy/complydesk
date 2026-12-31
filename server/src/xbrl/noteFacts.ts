@@ -6,7 +6,7 @@
  * sheet, previous-year figures, non-negative amounts, countries, numbered rows in order. Tested in tests/xbrlNotes.test.ts.
  */
 import { costDerivedTotals } from './costToolRules.js';
-import { pack, perPack } from './pack.js';
+import { isConsolidated, pack, perPack } from './pack.js';
 import { checkCalculations, concept, dimSig, type Fact, type Issue, type Period } from './instance.js';
 import { notes, parseKey, type Note, type NoteCtx, type Status, type TablePart } from './notes.js';
 import { calcKey, checkDims, hasPlainHome, childrenOf, cubesOf, elrOf, conditionalIn, isCountry, mandatoryIn, members, mustBeNonNegative, parentExempt, type Dim } from './taxonomy.js';
@@ -214,6 +214,9 @@ export function buildNoteFacts(input: NotesIn): { facts: Fact[]; issues: Issue[]
     }
   }
 
+  // MCA's tool: a consolidated document gives its subsidiaries (C&I: details of subsidiaries table).
+  if (isConsolidated() && pack().id === 'ci2016' && !out.some((f) => f.concept === 'NameOfSubsidiaryConsolidated'))
+    issues.push({ level: 'fix', section: 'Notes', concept: 'NameOfSubsidiaryConsolidated', text: 'Consolidated financial statements: give the subsidiaries consolidated (name, country, ownership and voting power).' });
   // MCA's tool: "Yes" to shareholders holding more than 5% needs the shareholders for that year.
   for (const p of years) {
     const yes = has.get(keyOf('WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany', p))?.value === true;

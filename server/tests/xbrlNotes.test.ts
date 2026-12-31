@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { aoc4Instance, type XbrlData } from '../src/xbrl/aoc4.js';
 import { checkFact } from '../src/xbrl/instance.js';
+import { withPack } from '../src/xbrl/pack.js';
 import { checkDims, label, members, requiredItems } from '../src/xbrl/taxonomy.js';
 import { notes, noteByKey, decode, encode, factKey, parseKey, belongsTo } from '../src/xbrl/notes.js';
 import { noteDefaults, type DefaultsIn } from '../src/xbrl/noteDefaults.js';
@@ -120,6 +121,22 @@ const sample = (notes: Record<string, string>): XbrlData => ({
   auditor: { category: 'Auditors firm', firmName: 'R K & Co', signingName: 'Ramesh Kumar', frn: '012345S', membershipNo: '212345', address: 'Chennai', pan: 'AAAFR1234K', adt1Srn: 'A12345678', reportDate: '2026-08-20', bsSignDate: '2026-08-20' },
 });
 const full = () => sample({ ...noteDefaults(defaultsIn()), ...typed() });
+/** The group: the company and a wholly owned subsidiary with nothing of its own yet (same figures, no minority). */
+function typedCfs(): Record<string, string> {
+  const k = withPack('ci2016', () => typed());   // standalone notes as typed; the consolidated document keeps what applies
+  const put = (el: string, v: string | number | boolean, dims: { axis: string; typed?: string }[] = []) => { k[factKey(el, 'CY', dims)] = String(v); };
+  put('WhetherConsolidatedFinancialStatementsIsApplicableOnCompany', true);
+  put('DescriptionOfReasonForNotConsolidatingSubsidiary', 'Not applicable: every subsidiary is consolidated.');
+  put('DescriptionOfFactThatUniformAccountingPoliciesAreNotAdoptedForConsolidatedFinancialStatements', 'Not applicable: uniform accounting policies are followed.');
+  const sub = [{ axis: 'SubsidiariesAxis', typed: '1' }];
+  put('NameOfSubsidiaryConsolidated', 'Kaveri Cloud Services Private Limited', sub); put('CountryOfIncorporationOrResidenceOfSubsidiaryConsolidated', 'INDIA', sub);
+  put('ProportionOfOwnershipInterestInSubsidiaryConsolidated', 1, sub); put('ProportionOfVotingPowerHeldInSubsidiaryConsolidated', 1, sub);
+  put('DescriptionOfNatureOfRelationshipWithSubsidiaryWhereParentHasDirectlyOrIndirectlyLessThanHalfOfVotingPower', 'Not applicable', sub);
+  put('EffectOnFinancialPositionOnAcquisitionOrDisposal', 0, sub); put('EffectOnResultsForReportingPeriodOnAcquisitionOrDisposal', 0, sub); put('EffectOnResultsForCorrespondingPreviousPeriodOnAcquisitionOrDisposal', 0, sub);
+  put('EndOfReportingPeriodOfFinancialStatementsOfSubsidiaryWhenDifferentFromParent', '2026-03-31', sub);
+  return k;
+}
+const fullCfs = () => withPack('ci2016', () => { const s = sample({ ...noteDefaults(defaultsIn()), ...typedCfs() }); s.figures.minorityInterest = { cy: 0, py: 0 }; s.figures.minorityProfit = { cy: 0, py: 0 }; return s; }, 'consolidated');
 
 describe('taxonomy tables (definition linkbase)', () => {
   it('knows which axes and members each element may carry', () => {
@@ -197,6 +214,11 @@ describe('AOC-4 XBRL with notes', () => {
     expect(out.facts).toBeGreaterThan(450);
     expect(out.coverage.filter((c) => c.status !== 'done')).toEqual([]);
   });
+  it('the same company’s consolidated document (a wholly owned subsidiary) passes every rule checked here', () => withPack('ci2016', () => {
+    const out = aoc4Instance(fullCfs());
+    if (process.env.XBRL_OUT_CFS) writeFileSync(process.env.XBRL_OUT_CFS, out.xml);
+    expect(out.issues.filter((i) => i.level === 'fix')).toEqual([]);
+  }, 'consolidated'));
   it('works out carrying amounts, parent members and calculation totals', () => {
     const { xml } = aoc4Instance(full());
     // Carrying amount (the axis default) = gross − accumulated; depreciation reduces it.
