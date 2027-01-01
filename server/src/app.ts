@@ -86,6 +86,8 @@ export function createApp() {
   const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
   if (existsSync(webDist)) {
     app.use(express.static(webDist, { index: false }));
+    // Public sample XBRL files for MCA's software vendor list (web/public/samples).
+    app.get(['/samples', '/samples/'], (_req, res) => res.sendFile(path.join(webDist, 'samples', 'index.html')));
     app.get('*', (_req, res) => res.sendFile(path.join(webDist, 'index.html')));
   }
 

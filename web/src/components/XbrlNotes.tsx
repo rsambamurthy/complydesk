@@ -14,6 +14,8 @@ import { DropZone } from './DropZone';
 type P = 'CY' | 'PY' | 'PY0';
 type Cell = Partial<Record<P, string>>;
 interface Item { el: string; label: string; type: string; periods: P[]; mandatory?: boolean; enum?: string[]; depth?: number; heading?: boolean; transition?: boolean }
+/** The XBRL tag behind a line, shown on hover: element name, data type, periods, whether MCA requires it. */
+const tagDetails = (it: Item) => `Tag: ${it.el}\nType: ${it.type}\nPeriods: ${it.periods.join(', ')}${it.mandatory ? '\nRequired by MCA' : ''}`;
 interface RowAxis { axis: string; label: string; typed?: boolean; sequence?: boolean; members: { member: string; label: string; depth: number }[] }
 interface FieldsPart { kind: 'fields'; key: string; title: string; items: Item[] }
 interface TablePart {
@@ -147,7 +149,7 @@ function FieldsEditor({ part, value, defaults, fixed, firstYear, onChange }: { p
           ? <tr key={it.el}><td colSpan={periods.length + 1} className="small" style={{ paddingInlineStart: 8 + (it.depth ?? 0) * 10, fontWeight: 600 }}>{it.label}</td></tr>
           : (
             <tr key={it.el}>
-              <td style={{ paddingInlineStart: 8 + (it.depth ?? 0) * 10 }}>{it.label}{it.mandatory && <span className="overdue" title="MCA requires this"> *</span>}{hint(it)}</td>
+              <td style={{ paddingInlineStart: 8 + (it.depth ?? 0) * 10 }} title={tagDetails(it)}>{it.label}{it.mandatory && <span className="overdue" title="MCA requires this"> *</span>}{hint(it)}</td>
               {periods.map((p) => (
                 <td key={p}>{!periodsFor(it, firstYear).includes(p) ? null
                   : fixed[it.el]?.[p] !== undefined ? <span className="small muted" title="From the financial statements">{fmtFixed(fixed[it.el][p]!)} · statements</span>
