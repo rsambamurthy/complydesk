@@ -2,7 +2,7 @@
 
 ## 1. About Statutra
 
-Statutra keeps every client company's Companies Act / MCA compliance on one calendar and moves each filing from "to do" to "approved by MCA" with a reviewer's check on the way. It is built for practices that look after private limited companies and OPCs: company secretary (CS) firms, chartered accountant (CA) firms that handle their clients' company-law work, cost accountant firms, and in-house secretarial teams.
+Statutra keeps every client company's Companies Act / MCA compliance on one calendar and moves each filing from "to do" to "approved by MCA" with a reviewer's check on the way. It is built for practices that look after private limited companies, OPCs, public companies and LLPs: company secretary (CS) firms, chartered accountant (CA) firms that handle their clients' company-law work, cost accountant firms, and in-house secretarial teams.
 
 What it does for a firm:
 
