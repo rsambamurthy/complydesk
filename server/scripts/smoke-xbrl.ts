@@ -45,6 +45,10 @@ const values: Record<string, string> = {
   'xbrl.auditReportDate': `${xb.fy + 1}-08-20`, 'xbrl.adt1Srn': 'A12345678',
 };
 await call(`/obligations/${xb.id}/form`, { method: 'PUT', body: { values } });
+// The audit firm's registration number lives on the auditor record (MCA's tool requires it for a firm).
+const aud = detail.auditors.find((a: any) => a.current);
+const { id: _audId, tenantId: _t, clientId: _c, createdAt: _ca, updatedAt: _ua, ...audRest } = aud;
+await call(`/clients/auditors/${aud.id}`, { method: 'PATCH', body: { ...audRest, frn: '012345S' } });
 r = await call(`/obligations/${xb.id}/xbrl`);
 console.log('  remaining:', r.issues.map((i: any) => `${i.level}: ${i.text}`).join('\n             '));
 ok(!r.issues.some((i: any) => /Split revenue|employees|earnings per share|Auditor:/.test(i.text)), 'details typed → those issues are gone');
@@ -141,7 +145,13 @@ const openingVals = Object.fromEntries(Object.entries(pyVals).filter(([k]) => ia
 await call(`/obligations/${xb.id}/form`, { method: 'PUT', body: { values: openingVals } });
 const fta = await call(`/obligations/${xb.id}/xbrl/notes/610900`);
 const ftaPart = fta.parts.find((p: any) => p.kind === 'fields');
-await call(`/obligations/${xb.id}/xbrl/notes/610900`, { method: 'PUT', body: { value: { [ftaPart.key]: { WhetherCompanyHasAdoptedIndAsFirstTime: { CY: 'true' }, EquityAsPerIndianGaap: { PY: '1500000' } } } } });
+await call(`/obligations/${xb.id}/xbrl/notes/610900`, { method: 'PUT', body: { value: { [ftaPart.key]: {
+  WhetherCompanyHasAdoptedIndAsFirstTime: { CY: 'true' },
+  // The reconciliation from Indian GAAP (MCA requires the nine items for the current year).
+  EquityAsPerIndianGaap: { CY: '1650000', PY: '1500000' }, IndAsAdjustmentForEquity: { CY: '0' }, EquityAsPerIndAs: { CY: '1650000' },
+  ComprehensiveIncomeAsPerIndianGaap: { CY: '200000' }, IndAsAdjustmentForComprehensiveIncome: { CY: '0' }, ComprehensiveIncomeAsPerIndAs: { CY: '200000' },
+  ProfitLossForThePeriodAsPerIndianGaap: { CY: '200000' }, IndAsAdjustmentForProfitLossForThePeriod: { CY: '0' }, ProfitLossForThePeriodAsPerIndAs: { CY: '200000' },
+} } } });
 const bs2 = await call(`/obligations/${xb.id}/xbrl/notes/110000`);
 ok(bs2.openingBalanceSheet === true, 'first-time adopter: the balance sheet note shows the opening column');
 const iaRep = await call(`/obligations/${xb.id}/xbrl`);
