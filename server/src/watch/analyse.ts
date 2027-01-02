@@ -90,7 +90,7 @@ export function toProposals(r: Reading, ruleCodes: Set<string>): Proposal[] {
         ...reg, issuedOn: date(reg.issuedOn ?? r.issuedOn), effectiveFrom: date(reg.effectiveFrom ?? r.effectiveFrom), source: reg.source || r.source || '',
         actions: (reg.actions ?? []).map(String).filter(Boolean).slice(0, 12), forms: (reg.forms ?? []).filter((f) => ruleCodes.has(f)),
         applies: applies.all ? { all: true } : {
-          ...(applies.types?.length ? { types: applies.types.filter((t: string) => t === 'PRIVATE' || t === 'OPC') } : {}),
+          ...(applies.types?.length ? { types: applies.types.filter((t: string) => ['PRIVATE', 'OPC', 'PUBLIC', 'LLP'].includes(t)) } : {}),
           ...(typeof applies.small === 'boolean' ? { small: applies.small } : {}),
           ...(applies.flags?.length ? { flags: applies.flags.filter((f: string) => f in FLAGS) } : {}),
         },

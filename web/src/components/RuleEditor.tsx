@@ -21,7 +21,7 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 const fd = (d: FixedDate) => `${d.day} ${MONTHS[d.month - 1]}${d.yearOffset ? ' (after FY)' : ''}`;
 const ANCHOR: Record<string, string> = { AGM: 'the AGM', FIRST_BM: 'the first board meeting of the FY', INCORPORATION: 'incorporation' };
 const CONDITION: Record<string, string> = { FIRST_FY: 'first financial year only', AUDITOR_TERM_ENDS: 'when the auditor’s term ends that year' };
-const TYPE: Record<string, string> = { PRIVATE: 'Private', OPC: 'OPC' };
+const TYPE: Record<string, string> = { PRIVATE: 'Private', OPC: 'OPC', PUBLIC: 'Public', LLP: 'LLP' };
 
 /** A rule's due date in words — the same wording everywhere. */
 export function dueText(d: any): string {

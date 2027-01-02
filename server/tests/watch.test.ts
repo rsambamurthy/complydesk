@@ -62,7 +62,7 @@ const RULES = [
 const reading = (over: Partial<Reading> = {}): Reading => ({
   relevant: true, why: 'Extends DPT-3', title: 'DPT-3 due date extended', source: 'General Circular 05/2026', issuedOn: '2026-06-20', effectiveFrom: null,
   summary: 'The due date for DPT-3 for FY 2025-26 is extended to 31 July 2026.', impact: 'HIGH',
-  regUpdate: { title: 'DPT-3 extended to 31 July', summary: 'MCA has extended the due date of DPT-3 for FY 2025-26 to 31 July 2026.', actions: ['File DPT-3 by 31 July'], applies: { types: ['PRIVATE', 'LLP'], flags: ['depositsOrLoans', 'madeUp'] }, forms: ['DPT3', 'XYZ'], impact: 'HIGH' },
+  regUpdate: { title: 'DPT-3 extended to 31 July', summary: 'MCA has extended the due date of DPT-3 for FY 2025-26 to 31 July 2026.', actions: ['File DPT-3 by 31 July'], applies: { types: ['PRIVATE', 'NIDHI'], flags: ['depositsOrLoans', 'madeUp'] }, forms: ['DPT3', 'XYZ'], impact: 'HIGH' },
   ruleChanges: [
     { code: 'DPT3', what: 'Due date 31 July', due: { kind: 'FIXED', date: { month: 7, day: 31, yearOffset: 1 } } },
     { code: 'NOPE', what: 'Unknown rule', due: { kind: 'FIXED', date: { month: 1, day: 1, yearOffset: 1 } } },

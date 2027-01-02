@@ -19,7 +19,7 @@ const CODES = new Set(CATALOGUE.map((r) => r.code));
 export const updateInput = z.object({
   title: z.string().trim().min(5, 'Give it a headline').max(200), source: z.string().trim().max(200).nullish(), url: z.string().trim().url('Enter a link').nullish().or(z.literal('')).transform((v) => v || null),
   issuedOn: dateStr, effectiveFrom: dateStr, summary: z.string().trim().min(20, 'Write a summary').max(4000), actions: z.string().trim().max(4000).nullish(),
-  applies: z.object({ all: z.boolean().optional(), types: z.array(z.enum(['PRIVATE', 'OPC'])).optional(), small: z.boolean().nullish().transform((v) => v ?? undefined).optional(), flags: z.array(z.enum(Object.keys(FLAGS) as [string, ...string[]])).optional() }).default({}),
+  applies: z.object({ all: z.boolean().optional(), types: z.array(z.enum(['PRIVATE', 'OPC', 'PUBLIC', 'LLP'])).optional(), small: z.boolean().nullish().transform((v) => v ?? undefined).optional(), flags: z.array(z.enum(Object.keys(FLAGS) as [string, ...string[]])).optional() }).default({}),
   forms: z.array(z.string()).max(20).default([]).transform((f) => f.filter((x) => CODES.has(x))),
   impact: z.enum(['HIGH', 'MEDIUM', 'LOW']).default('MEDIUM'),
 });

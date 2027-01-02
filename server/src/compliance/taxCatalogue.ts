@@ -121,17 +121,31 @@ export const TAX_RULES: RuleDef[] = [
   },
   {
     code: 'ITR_COMPANY', form: 'Income-tax return', title: 'Company’s return of income', law: 'Income-tax Act 2025 s.263', frequency: 'ANNUAL',
-    applies: { flags: ['incomeTax'], notFlags: ['transferPricing'] },
+    applies: { types: ['PRIVATE', 'OPC', 'PUBLIC'], flags: ['incomeTax'], notFlags: ['transferPricing'] },
     due: { kind: 'FIXED', date: { month: 10, day: 31, yearOffset: 1 } },
     lateFee: { kind: 'NOTE', note: 'Late fee ₹5,000 (section 446, earlier 234F) and interest; losses cannot be carried forward.' },
     notes: '31 October after the tax year for companies. Check for CBDT extensions each year (FY 2025-26: extended to 21 November 2026).',
   },
   {
-    code: 'ITR_COMPANY_TP', form: 'Income-tax return', title: 'Company’s return of income (transfer pricing case)', law: 'Income-tax Act 2025 s.263', frequency: 'ANNUAL',
+    code: 'ITR_COMPANY_TP', form: 'Income-tax return', title: 'Return of income (transfer pricing case)', law: 'Income-tax Act 2025 s.263', frequency: 'ANNUAL',
     applies: { flags: ['incomeTax', 'transferPricing'] },
     due: { kind: 'FIXED', date: { month: 11, day: 30, yearOffset: 1 } },
     lateFee: { kind: 'NOTE', note: 'Late fee ₹5,000 (section 446) and interest.' },
-    notes: '30 November after the tax year when a transfer pricing report is required.',
+    notes: '30 November after the tax year when a transfer pricing report is required (companies and LLPs).',
+  },
+  {
+    code: 'ITR_LLP', form: 'Income-tax return', title: 'LLP’s return of income (no tax audit)', law: 'Income-tax Act 2025 s.263', frequency: 'ANNUAL',
+    applies: { types: ['LLP'], flags: ['incomeTax'], notFlags: ['taxAudit', 'transferPricing'] },
+    due: { kind: 'FIXED', date: { month: 7, day: 31, yearOffset: 1 } },
+    lateFee: { kind: 'NOTE', note: 'Late fee ₹5,000 (section 446, earlier 234F) and interest.' },
+    notes: '31 July after the tax year for an LLP whose accounts need no tax audit. Check for CBDT extensions each year.',
+  },
+  {
+    code: 'ITR_LLP_AUDIT', form: 'Income-tax return', title: 'LLP’s return of income (tax audit case)', law: 'Income-tax Act 2025 s.263', frequency: 'ANNUAL',
+    applies: { types: ['LLP'], flags: ['incomeTax', 'taxAudit'], notFlags: ['transferPricing'] },
+    due: { kind: 'FIXED', date: { month: 10, day: 31, yearOffset: 1 } },
+    lateFee: { kind: 'NOTE', note: 'Late fee ₹5,000 (section 446) and interest.' },
+    notes: '31 October after the tax year when a tax audit applies. Check for CBDT extensions each year.',
   },
   // ---- TDS / TCS -------------------------------------------------------------------------------------------
   {

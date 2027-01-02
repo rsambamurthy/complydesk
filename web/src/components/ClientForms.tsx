@@ -4,8 +4,8 @@ import type { Meta } from '../lib/types';
 import { COMPANY_TYPE, DESIGNATION } from '../lib/format';
 
 export const clientFields = (meta: Meta): FieldDef[] => [
-  { key: 'name', label: 'Company name', required: true, wide: true },
-  { key: 'cin', label: 'CIN', required: true, placeholder: 'U72900TN2015PTC123456' },
+  { key: 'name', label: 'Company / LLP name', required: true, wide: true },
+  { key: 'cin', label: 'CIN / LLPIN', required: true, placeholder: 'U72900TN2015PTC123456 or AAB-1234' },
   { key: 'companyType', label: 'Type', type: 'select', required: true, options: Object.entries(COMPANY_TYPE).map(([value, label]) => ({ value, label })) },
   { key: 'incorporationDate', label: 'Incorporation date', type: 'date', help: 'Sets the first FY, first AGM (9 months) and INC-20A.' },
   { key: 'rocOffice', label: 'RoC', placeholder: 'RoC Chennai' },
@@ -14,7 +14,7 @@ export const clientFields = (meta: Meta): FieldDef[] => [
   { key: 'email', label: 'Company email', type: 'email' },
   { key: 'ownerId', label: 'Handled by', type: 'select', options: meta.staff.map((s) => ({ value: s.id, label: s.name })) },
   { key: 'registeredOffice', label: 'Registered office', type: 'textarea', wide: true },
-  { key: 'smallCompany', label: 'Small company (Sec 2(85))', type: 'checkbox', wide: true, help: 'Two board meetings a year and MGT-7A instead of four meetings and MGT-7.' },
+  { key: 'smallCompany', label: 'Small company (Sec 2(85))', type: 'checkbox', wide: true, help: 'Two board meetings a year and MGT-7A instead of four meetings and MGT-7.', show: (v: Record<string, any>) => v.companyType === 'PRIVATE' || v.companyType === 'OPC' },
   // Detail flags (e.g. GST monthly) show only once their parent (GST registered) is ticked.
   ...Object.entries(meta.flags).map(([k, label]) => {
     const parent = meta.flagParent?.[k];

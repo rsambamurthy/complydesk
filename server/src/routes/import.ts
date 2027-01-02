@@ -22,7 +22,7 @@ interface Col { header: string; key: string; type?: 'date' | 'bool' | 'number'; 
 const SHEETS: { name: string; cols: Col[]; example: (string | number)[] }[] = [
   { name: 'Clients', cols: [
     { header: 'CIN', key: 'cin', required: true, width: 26 }, { header: 'Company name', key: 'name', required: true, width: 34 },
-    { header: 'Type (PRIVATE/OPC)', key: 'companyType', required: true }, { header: 'Small company (Y/N)', key: 'smallCompany', type: 'bool' },
+    { header: 'Type (PRIVATE/OPC/PUBLIC/LLP)', key: 'companyType', required: true }, { header: 'Small company (Y/N)', key: 'smallCompany', type: 'bool' },
     { header: 'Incorporation date', key: 'incorporationDate', type: 'date' }, { header: 'RoC', key: 'rocOffice' },
     { header: 'Registered office', key: 'registeredOffice', width: 40 }, { header: 'Email', key: 'email', width: 26 },
     { header: 'Authorised capital', key: 'authorisedCapital', type: 'number' }, { header: 'Paid-up capital', key: 'paidUpCapital', type: 'number' },

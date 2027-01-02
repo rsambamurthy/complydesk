@@ -170,3 +170,47 @@ describe('GST, income tax and TDS (tracked, switched on per client)', () => {
     expect(byCode(l, 'TDS_RETURN_144')).toHaveLength(0);
   });
 });
+
+describe('public companies and LLPs', () => {
+  const codes = (l: ReturnType<typeof run>) => [...new Set(l.map((o) => o.ruleCode))].sort();
+  it('an unlisted public company with demat shares: quarterly meetings, MGT-7, AOC-4 and half-yearly PAS-6', () => {
+    const l = run({ client: { companyType: 'PUBLIC', smallCompany: false, incorporationDate: '2010-05-01', flags: { dematShares: true } } });
+    expect(byCode(l, 'BM_QUARTERLY')).toHaveLength(4);
+    expect(codes(l)).toEqual(expect.arrayContaining(['AGM', 'AOC4', 'MGT7', 'MBP1_DIR8', 'PAS6']));
+    expect(byCode(l, 'PAS6').map((o) => o.dueDate)).toEqual(['2025-11-29', '2026-05-30']);
+    expect(codes(l)).not.toContain('MGT7A');
+    expect(codes(l)).not.toContain('MGT15');
+  });
+  it('a listed public company files MGT-15 after its AGM and no PAS-6', () => {
+    const l = run({ client: { companyType: 'PUBLIC', smallCompany: false, incorporationDate: '2010-05-01', flags: { listed: true, dematShares: true } } });
+    expect(byCode(l, 'MGT15')[0]).toMatchObject({ dueDate: '2026-10-30', provisional: true }); // 30 days after the AGM (last date until held)
+    expect(byCode(l, 'PAS6')).toHaveLength(0);
+  });
+  it('PAS-6 for private companies only when not small', () => {
+    expect(byCode(run({ client: { ...pvt, flags: { dematShares: true } } }), 'PAS6')).toHaveLength(2);
+    expect(byCode(run({ client: { ...pvt, smallCompany: true, flags: { dematShares: true } } }), 'PAS6')).toHaveLength(0);
+  });
+  it('an LLP: Form 11 by 30 May, Form 8 by 30 October, KYC for designated partners — no company forms', () => {
+    const l = run({
+      fy: 2026,
+      client: { companyType: 'LLP', smallCompany: false, incorporationDate: '2018-04-10', flags: {} },
+      people: [{ id: 'p1', name: 'Asha', designation: 'DESIGNATED_PARTNER', dinAllottedOn: '2018-04-01', kycLastFiledFy: 2023, ceasedOn: null },
+        { id: 'p2', name: 'Ravi', designation: 'PARTNER', dinAllottedOn: null, kycLastFiledFy: null, ceasedOn: null }],
+    });
+    expect(byCode(l, 'LLP11')[0].dueDate).toBe('2027-05-30');
+    expect(byCode(l, 'LLP8')[0].dueDate).toBe('2027-10-30');
+    expect(byCode(l, 'DIR3KYC').map((o) => o.periodLabel)).toEqual(['Asha']);
+    for (const c of ['AGM', 'AOC4', 'MGT7', 'MGT7A', 'MBP1_DIR8', 'BM_QUARTERLY', 'BM_HALF_YEARLY', 'ADT1']) expect(byCode(l, c)).toHaveLength(0);
+  });
+  it('an LLP’s income-tax return: 31 July without a tax audit, 31 October with one', () => {
+    const llp = { companyType: 'LLP', smallCompany: false, incorporationDate: '2018-04-10' };
+    expect(byCode(run({ client: { ...llp, flags: { incomeTax: true } } }), 'ITR_LLP')[0].dueDate).toBe('2026-07-31');
+    expect(byCode(run({ client: { ...llp, flags: { incomeTax: true, taxAudit: true } } }), 'ITR_LLP_AUDIT')[0].dueDate).toBe('2026-10-31');
+    expect(byCode(run({ client: { ...llp, flags: { incomeTax: true } } }), 'ITR_COMPANY')).toHaveLength(0);
+  });
+  it('a director appointed in FY 2025-26 files the first DIR-3 KYC by 30 June 2029 (Rule 12A from 31 March 2026)', () => {
+    expect(nextKycFy({ dinAllottedOn: '2025-04-15', kycLastFiledFy: null }, 3, 2026)).toBe(2029);
+    const l = run({ fy: 2029, people: [{ id: 'd', name: 'New Director', designation: 'DIRECTOR', dinAllottedOn: '2025-04-15', kycLastFiledFy: null, ceasedOn: null }] });
+    expect(byCode(l, 'DIR3KYC')[0].dueDate).toBe('2029-06-30');
+  });
+});

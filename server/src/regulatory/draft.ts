@@ -21,7 +21,7 @@ export const REG_TOOL = {
       issuedOn: { type: ['string', 'null'], description: 'yyyy-mm-dd' },
       effectiveFrom: { type: ['string', 'null'], description: 'yyyy-mm-dd' },
       summary: { type: 'string' }, actions: { type: 'array', items: { type: 'string' } },
-      applies: { type: 'object', properties: { all: { type: 'boolean' }, types: { type: 'array', items: { type: 'string', enum: ['PRIVATE', 'OPC'] } }, small: { type: 'boolean' }, flags: { type: 'array', items: { type: 'string', enum: Object.keys(FLAGS) } } } },
+      applies: { type: 'object', properties: { all: { type: 'boolean' }, types: { type: 'array', items: { type: 'string', enum: ['PRIVATE', 'OPC', 'PUBLIC', 'LLP'] } }, small: { type: 'boolean' }, flags: { type: 'array', items: { type: 'string', enum: Object.keys(FLAGS) } } } },
       forms: { type: 'array', items: { type: 'string' } },
       impact: { type: 'string', enum: ['HIGH', 'MEDIUM', 'LOW'] },
     },

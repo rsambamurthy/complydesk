@@ -110,6 +110,12 @@ The same page shows today's reminder email and can send it to you now.
 
 Each client company's record drives its compliance calendar: change a record and the calendar is worked out again at once.
 
+A client can be a **private limited company**, a **One Person Company**, a **public limited company** or an **LLP**. Pick the type on the client form; the calendar follows it:
+
+- **Public company** (CIN with PLC): four board meetings a year, AGM, AOC-4, MGT-7 and ADT-1 as for a private company that isn't small. Tick *Listed* for a listed company — it gets MGT-15 (report on the AGM, within 30 days of it). Tick *Shares in demat* for the half-yearly PAS-6 (unlisted public companies, and private companies that aren't small).
+- **LLP** (enter the LLPIN, such as AAB-1234, in the CIN field): LLP Form 11 by 30 May and LLP Form 8 by 30 October; LLP Form 3, 4 and 15 when the agreement, partners or registered office change; DIR-3 KYC for each designated partner. Add partners on the Directors tab with the designation *Designated Partner* or *Partner*. With income tax tracked, the LLP's return is due 31 July (31 October with a tax audit).
+- **Directors appointed during the year**: enter the date the DIN was allotted; the first DIR-3 KYC then falls by 30 June of the third financial year after the one in which the DIN was allotted (for example, a DIN allotted in 2025-26 files first by 30 June 2029).
+
 ### Adding clients — three ways
 
 | Way                  | Where                                  | Best for                                                                                             |

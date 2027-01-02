@@ -21,10 +21,10 @@ export const isDone = (s: ObStatus) => s === 'FILED' || s === 'NOT_APPLICABLE';
 export const isMeeting = (form: string) => form === 'AGM' || form === 'Board meeting';
 export const doneWord = (form: string) => (isMeeting(form) ? 'Held' : 'Filed');
 
-export const COMPANY_TYPE: Record<string, string> = { PRIVATE: 'Private limited', OPC: 'One Person Company' };
+export const COMPANY_TYPE: Record<string, string> = { PRIVATE: 'Private limited', OPC: 'One Person Company', PUBLIC: 'Public limited', LLP: 'LLP' };
 export const DESIGNATION: Record<string, string> = {
   DIRECTOR: 'Director', MANAGING_DIRECTOR: 'Managing Director', WHOLE_TIME_DIRECTOR: 'Whole-time Director', NOMINEE_DIRECTOR: 'Nominee Director',
-  INDEPENDENT_DIRECTOR: 'Independent Director', CEO: 'CEO', CFO: 'CFO', CS: 'Company Secretary',
+  INDEPENDENT_DIRECTOR: 'Independent Director', CEO: 'CEO', CFO: 'CFO', CS: 'Company Secretary', DESIGNATED_PARTNER: 'Designated Partner', PARTNER: 'Partner',
 };
 
 

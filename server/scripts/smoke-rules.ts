@@ -111,5 +111,15 @@ ok(true, 'CS Executive (no rules.manage) cannot change rules');
 await other.call('/platform/rules', { expect: 403 });
 ok(true, 'a firm cannot open the built-in rules console');
 
+// 10. Public companies and LLPs
+const llp = await admin.call('/clients', { body: { cin: 'AAB-1234', name: 'Cauvery Advisors LLP', companyType: 'LLP', smallCompany: false, incorporationDate: '2018-04-10', flags: {} }, expect: 201 });
+const llpObs = await admin.call(`/obligations?clientId=${llp.id}&bucket=all`);
+ok(llpObs.some((o: any) => o.ruleCode === 'LLP11') && llpObs.some((o: any) => o.ruleCode === 'LLP8') && !llpObs.some((o: any) => ['AOC4', 'MGT7', 'AGM'].includes(o.ruleCode)), 'an LLP gets Form 11 and Form 8, no company forms');
+await admin.call('/clients', { body: { cin: 'AAB-1234', name: 'Wrong', companyType: 'PRIVATE', smallCompany: false, flags: {} }, expect: 400 });
+ok(true, 'an LLPIN on a company is refused');
+const plc = await admin.call('/clients', { body: { cin: 'U72900TN2010PLC123456', name: 'Cauvery Power Limited', companyType: 'PUBLIC', smallCompany: false, incorporationDate: '2010-05-01', flags: { dematShares: true } }, expect: 201 });
+const plcObs = await admin.call(`/obligations?clientId=${plc.id}&bucket=all`);
+ok(plcObs.filter((o: any) => o.ruleCode === 'BM_QUARTERLY').length >= 4 && plcObs.some((o: any) => o.ruleCode === 'PAS6') && plcObs.some((o: any) => o.ruleCode === 'MGT7'), 'an unlisted public company: quarterly board meetings, MGT-7, PAS-6');
+
 await pool.end();
 console.log('\nAll rule checks passed');

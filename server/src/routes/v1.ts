@@ -19,7 +19,7 @@ const tenantOf = (req: Request) => req.apiTenant!;
 
 // ---- Shapes (also the OpenAPI document) --------------------------------------------------------------------------
 const Client = z.object({
-  id: z.string(), cin: z.string(), name: z.string(), companyType: z.enum(['PRIVATE', 'OPC']), smallCompany: z.boolean(),
+  id: z.string(), cin: z.string(), name: z.string(), companyType: z.enum(['PRIVATE', 'OPC', 'PUBLIC', 'LLP']), smallCompany: z.boolean(),
   incorporationDate: z.string().nullable(), email: z.string().nullable(), status: z.string(), createdAt: z.string(), updatedAt: z.string(),
 });
 const Filing = z.object({
@@ -37,7 +37,7 @@ const FilingQuery = ListQuery.extend({
 });
 
 const clientOut = (x: typeof c.$inferSelect): z.infer<typeof Client> => ({
-  id: x.id, cin: x.cin, name: x.name, companyType: x.companyType as 'PRIVATE' | 'OPC', smallCompany: x.smallCompany,
+  id: x.id, cin: x.cin, name: x.name, companyType: x.companyType as 'PRIVATE' | 'OPC' | 'PUBLIC' | 'LLP', smallCompany: x.smallCompany,
   incorporationDate: x.incorporationDate, email: x.email, status: x.status, createdAt: x.createdAt.toISOString(), updatedAt: x.updatedAt.toISOString(),
 });
 const filingOut = (x: typeof o.$inferSelect): z.infer<typeof Filing> => ({

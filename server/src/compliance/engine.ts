@@ -22,7 +22,8 @@ export interface EngineInput {
   fy: number;
 }
 
-export const isDirector = (designation: string) => designation.includes('DIRECTOR');
+/** Directors, and an LLP's designated partners (they hold a DIN and file DIR-3 KYC too). */
+export const isDirector = (designation: string) => designation.includes('DIRECTOR') || designation === 'DESIGNATED_PARTNER';
 
 /** Why a rule does or doesn't apply to this client in this FY (also used to explain it on screen). */
 export function applies(rule: RuleDef, input: Omit<EngineInput, 'rules' | 'people' | 'year'>): boolean {

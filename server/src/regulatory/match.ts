@@ -17,7 +17,7 @@ export function affects(a: RegApplies, c: ClientFacts) {
 /** "Private companies (not small) with MSME dues" — for screens and emails. */
 export function describeApplies(a: RegApplies, flagLabel: (f: string) => string = (f) => f) {
   if (a.all || (!a.types?.length && a.small === undefined && !a.flags?.length)) return 'All companies';
-  const t = a.types?.length ? a.types.map((x) => (x === 'OPC' ? 'One Person Companies' : x === 'PRIVATE' ? 'Private companies' : x)).join(' and ') : 'Companies';
+  const t = a.types?.length ? a.types.map((x) => ({ OPC: 'One Person Companies', PRIVATE: 'Private companies', PUBLIC: 'Public companies', LLP: 'LLPs' } as Record<string, string>)[x] ?? x).join(' and ') : 'Companies';
   const s = a.small === true ? ' that are small companies' : a.small === false ? ' that are not small companies' : '';
   const f = a.flags?.length ? ` where: ${a.flags.map(flagLabel).join('; ')}` : '';
   return `${t}${s}${f}`;

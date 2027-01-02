@@ -11,12 +11,14 @@ const money = z.union([z.number(), z.string()]).nullish().transform((v) => (v ==
   .refine((v) => v === null || /^\d+(\.\d+)?$/.test(v), 'Enter an amount');
 
 export const CIN_RE = /^[LU]\d{5}[A-Z]{2}\d{4}(PTC|OPC|PLC|NPL|GOI|SGC|FLC|GAP|ULL|ULT)\d{6}$/;
+/** LLP identification number, e.g. AAB-1234. */
+export const LLPIN_RE = /^[A-Z]{3}-\d{4}$/;
 export const DIN_RE = /^\d{8}$/;
 export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 
-export const COMPANY_TYPES = ['PRIVATE', 'OPC'] as const;
-export const DESIGNATIONS = ['DIRECTOR', 'MANAGING_DIRECTOR', 'WHOLE_TIME_DIRECTOR', 'NOMINEE_DIRECTOR', 'INDEPENDENT_DIRECTOR', 'CEO', 'CFO', 'CS'] as const;
-export const DESIGNATION_LABEL: Record<string, string> = { DIRECTOR: 'Director', MANAGING_DIRECTOR: 'Managing Director', WHOLE_TIME_DIRECTOR: 'Whole-time Director', NOMINEE_DIRECTOR: 'Nominee Director', INDEPENDENT_DIRECTOR: 'Independent Director', CEO: 'CEO', CFO: 'CFO', CS: 'Company Secretary' };
+export const COMPANY_TYPES = ['PRIVATE', 'OPC', 'PUBLIC', 'LLP'] as const;
+export const DESIGNATIONS = ['DIRECTOR', 'MANAGING_DIRECTOR', 'WHOLE_TIME_DIRECTOR', 'NOMINEE_DIRECTOR', 'INDEPENDENT_DIRECTOR', 'CEO', 'CFO', 'CS', 'DESIGNATED_PARTNER', 'PARTNER'] as const;
+export const DESIGNATION_LABEL: Record<string, string> = { DIRECTOR: 'Director', MANAGING_DIRECTOR: 'Managing Director', WHOLE_TIME_DIRECTOR: 'Whole-time Director', NOMINEE_DIRECTOR: 'Nominee Director', INDEPENDENT_DIRECTOR: 'Independent Director', CEO: 'CEO', CFO: 'CFO', CS: 'Company Secretary', DESIGNATED_PARTNER: 'Designated Partner', PARTNER: 'Partner' };
 export const FLAGS = {
   msmeDues: 'Owes MSME suppliers for more than 45 days (MSME-1)',
   depositsOrLoans: 'Has outstanding loans / money received (DPT-3)',
@@ -25,13 +27,15 @@ export const FLAGS = {
   indAs: 'XBRL: follows Ind AS (Schedule III Division II) — AOC-4 XBRL in the Ind AS taxonomy',
   costRecords: 'Maintains cost records (CRA-1, Cost Records and Audit Rules r.3)',
   costAudit: 'Cost audit applies (r.4) — cost auditor appointment (CRA-2) and cost audit report (CRA-4)',
+  listed: 'Public company listed on a stock exchange (MGT-15 report on the AGM; no PAS-6)',
+  dematShares: 'Shares in demat, has an ISIN — half-yearly PAS-6 (unlisted public companies, and private companies that are not small)',
   // Tax dates (tracked, not filed) — compliance/taxCatalogue.ts
   gstRegistered: 'GST: registered — track GST return dates',
   gstMonthly: 'GST: files GSTR-1 and GSTR-3B monthly (turnover above ₹5 crore or not in QRMP)',
   gstComposition: 'GST: composition scheme (CMP-08, GSTR-4)',
   gstAnnual: 'GST: files the GSTR-9 annual return (turnover above ₹2 crore)',
   gst9c: 'GST: files GSTR-9C (turnover above ₹5 crore)',
-  incomeTax: 'Income tax: track advance tax and the company’s return',
+  incomeTax: 'Income tax: track advance tax and the return of income',
   taxAudit: 'Income tax: tax audit applies (Form 26)',
   transferPricing: 'Income tax: transfer pricing report needed (return due 30 November)',
   tdsDeductor: 'TDS: deducts tax at source — track deposits, returns and certificates',
@@ -49,7 +53,8 @@ export const FLAG_PARENT: Partial<Record<keyof typeof FLAGS, keyof typeof FLAGS>
 
 /** Client fields without the cross-field check (for partial updates: zod 4 can't make a refined object partial). */
 export const clientShape = z.object({
-  cin: z.string().trim().toUpperCase().regex(CIN_RE, 'CIN should look like U72900TN2015PTC123456'),
+  /** CIN for a company, LLPIN for an LLP. */
+  cin: z.string().trim().toUpperCase().refine((v) => CIN_RE.test(v) || LLPIN_RE.test(v), 'CIN should look like U72900TN2015PTC123456 (an LLPIN like AAB-1234)'),
   name: z.string().trim().min(2, 'Enter the company name'),
   companyType: z.enum(COMPANY_TYPES),
   smallCompany: z.boolean().default(false),
@@ -66,6 +71,10 @@ export const clientInput = clientShape.superRefine((c, ctx) => {
   // The CIN carries the company type: catch a mismatch early.
   if (c.companyType === 'OPC' && !c.cin.includes('OPC')) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'An OPC’s CIN contains “OPC”' });
   if (c.companyType === 'PRIVATE' && !c.cin.includes('PTC')) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'A private company’s CIN contains “PTC”' });
+  if (c.companyType === 'PUBLIC' && !c.cin.includes('PLC')) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'A public company’s CIN contains “PLC”' });
+  if (c.companyType === 'LLP' && !LLPIN_RE.test(c.cin)) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'An LLPIN looks like AAB-1234' });
+  if (c.companyType !== 'LLP' && LLPIN_RE.test(c.cin)) ctx.addIssue({ code: 'custom', path: ['cin'], message: 'This is an LLPIN — choose LLP as the type' });
+  if ((c.companyType === 'PUBLIC' || c.companyType === 'LLP') && c.smallCompany) ctx.addIssue({ code: 'custom', path: ['smallCompany'], message: c.companyType === 'LLP' ? 'Small company is for companies, not LLPs' : 'A public company can’t be a small company (Sec 2(85))' });
 });
 
 export const personShape = z.object({

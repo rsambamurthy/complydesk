@@ -50,7 +50,7 @@ const fyOf = (v: unknown) => { const x = Number(v); return Number.isInteger(x) &
 
 export function companyType(cin: string | null) {
   if (!cin) return null;
-  return cin.includes('OPC') ? 'OPC' : cin.includes('PTC') ? 'PRIVATE' : null;
+  return /^[A-Z]{3}-\d{4}$/.test(cin) ? 'LLP' : cin.includes('OPC') ? 'OPC' : cin.includes('PTC') ? 'PRIVATE' : cin.includes('PLC') ? 'PUBLIC' : null;
 }
 
 /** "Additional Director" → DIRECTOR, "Company Secretary" → CS … (the app's designation list). */

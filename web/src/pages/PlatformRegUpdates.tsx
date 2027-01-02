@@ -78,7 +78,7 @@ export function PlatformRegUpdates() {
             { key: 'actions', label: 'What firms should do (one per line)', type: 'textarea', wide: true },
             { key: 'impact', label: 'Impact', type: 'select', options: Object.entries(IMPACT).map(([value, label]) => ({ value, label })) },
             { key: 'all', label: 'Affects every company', type: 'checkbox', wide: true },
-            { key: 'types', label: 'Company types', type: 'checks', options: [{ value: 'PRIVATE', label: 'Private limited' }, { value: 'OPC', label: 'One Person Company' }], show: (v) => !v.all },
+            { key: 'types', label: 'Company types', type: 'checks', options: [{ value: 'PRIVATE', label: 'Private limited' }, { value: 'OPC', label: 'One Person Company' }, { value: 'PUBLIC', label: 'Public limited' }, { value: 'LLP', label: 'LLP' }], show: (v) => !v.all },
             { key: 'small', label: 'Small companies', type: 'select', options: [{ value: '', label: 'Either' }, { value: 'yes', label: 'Small companies only' }, { value: 'no', label: 'Not small companies' }], show: (v) => !v.all },
             { key: 'flags', label: 'Only companies that', type: 'checks', options: Object.entries(meta.flags).map(([value, label]) => ({ value, label })), show: (v) => !v.all },
             { key: 'forms', label: 'Forms / rules it touches', type: 'checks', wide: true, options: (rules ?? []).map((r) => ({ value: r.code, label: `${r.form} — ${r.title}` })) },

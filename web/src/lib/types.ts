@@ -22,7 +22,7 @@ export type Access =
 export type ObStatus = 'OPEN' | 'IN_PROGRESS' | 'FILED' | 'NOT_APPLICABLE';
 
 export interface Client {
-  id: string; cin: string; name: string; companyType: 'PRIVATE' | 'OPC'; smallCompany: boolean;
+  id: string; cin: string; name: string; companyType: 'PRIVATE' | 'OPC' | 'PUBLIC' | 'LLP'; smallCompany: boolean;
   incorporationDate: string | null; rocOffice: string | null; registeredOffice: string | null; email: string | null;
   authorisedCapital: string | null; paidUpCapital: string | null; flags: Record<string, boolean>;
   ownerId: string | null; status: string;
