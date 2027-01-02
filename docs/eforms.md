@@ -45,3 +45,21 @@ Code: specs as data in `server/src/eforms/forms.ts`; pure builder `eforms/build.
 | LLP Form 4 | The partner and the event date, like DIR-12: purpose from the person's dates, DIN / DPIN, individual or body corporate, obligation of contribution, designated partners after the change |
 
 Heads, checks and thresholds are pure in `server/src/financials/llpStatements.ts` (`LLP_BALANCE`, `LLP_INCOME`, `checkLlp`, `form8Certifier`, `form11Certifier`); tests `tests/llp.test.ts`; smoke `scripts/smoke-llp.ts`. Partner amounts: `people.contribution_agreed`, `contribution_received`, `body_corporate` (validators: a designated partner needs a DIN unless a body corporate; received ≤ obligation; amounts only for partners). Reading board papers for an LLP offers only the LLP's event filings, and a DIR-12 / INC-22 read from its papers becomes LLP Form 4 / Form 15 (`EQUIVALENT` in `extract/normalise.ts`).
+
+
+## MGT-8 and MR-3 (Jan 2027)
+Not MCA web forms but documents by a practising CS — the pack is the working paper and the print is the document.
+- Who needs them: `server/src/compliance/thresholds.ts` (`mgt8Reasons`, `secretarialAuditReasons`, `boardNeeds`), used by the engine
+  conditions `MGT8` / `SECRETARIAL_AUDIT` (catalogue rules `MGT8` — due with MGT-7; `MR3` — 31 Aug working target; `SEBI_SCR` — Reg 24A,
+  listed, 30 May), by the packs and by MGT-7's attachment list. Flags `mgt8` (turnover ≥ ₹50 crore) and `secretarialAudit` (turnover /
+  borrowings) cover what the client record doesn't hold.
+- Items as data: `certs/items.ts` — `MGT8_ITEMS` (the 18 matters of Form MGT-8 part B), `MR3_LAWS` (Form MR-3 paras (i)–(v); SEBI
+  regulations and LODR only for listed companies; SCRA / Depositories Act for listed or demat), `boardEvidence`, `specificEvents`,
+  `filingsOfYear`, `meetingsOfYear`, `directorChanges`. Each item: evidence text, a suggested finding (or none when the records can't
+  tell), an optional table. `FormCtx` carries `filings` (due or arising in the FY), `registerEntries` and `flags` for these packs.
+- Packs `MGT8` / `MR3` in `eforms/forms.ts`: per item `mgt8.<key>.records` / `.status` (default = suggestion, via a function default in
+  `build.ts`) / `.remark`; MR-3 `mr3.<law>.*`, `mr3.board.*`, `mr3.notice|majority|systems`, `mr3.otherLaws`, `mr3.observations`,
+  `mr3.events`; signatory `pcs.*` (name, firm, ACS/FCS, membership, C.P., peer review, UDIN, place, date).
+- Text: pure `certs/document.ts` `buildCertificate` (Form MGT-8 / Form MR-3 wording, "I" or "We" by whether a firm is named, Annexure A for
+  MR-3, `missing` = unanswered items and observations without a remark); `GET /api/obligations/:id/certificate`; web `pages/CertificatePrint.tsx`
+  (`/filings/:id/certificate`). Tests `tests/certs.test.ts`; smoke `scripts/smoke-certs.ts`.

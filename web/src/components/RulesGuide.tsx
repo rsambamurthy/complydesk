@@ -5,7 +5,7 @@ export function RulesGuide() {
       <h3 style={{ marginTop: 0 }}>How dates are worked out</h3>
       <ol style={{ paddingInlineStart: 20, margin: 0 }}>
         <li><strong>Which rules count.</strong> Every firm starts from the built-in rules (kept up to date by Integrata). A firm can change any of them or add its own; a firm’s version always wins for that firm.</li>
-        <li><strong>Which companies.</strong> A rule applies to a client when every condition holds: company type, small company or not, the client’s ticks (MSME dues, outstanding loans), first financial year, or the auditor’s term ending that year.</li>
+        <li><strong>Which companies.</strong> A rule applies to a client when every condition holds: company type, small company or not, the client’s ticks (MSME dues, outstanding loans), first financial year, the auditor’s term ending that year, or whether MGT-8 or a secretarial audit applies (worked out from listing, paid-up capital and the client’s ticks).</li>
         <li><strong>Which years.</strong> The calendar covers last financial year (its annual filings fall due this year) and the current one. Nothing is due before incorporation; a company incorporated between January and March has a first FY running to the following 31 March.</li>
         <li><strong>The due date</strong>, by kind:
           <ul>

@@ -64,9 +64,10 @@ export function FormPack() {
           <p className="muted"><Link to={`/clients/${ob.clientId}`}>{ob.clientName}</Link> · {ob.fyLabel}{ob.periodLabel && ` · ${ob.periodLabel}`} · due {fmtDate(ob.dueDate)}</p>
         </div>
         <div className="head-actions">
+          {(p.form === 'MGT-8' || p.form === 'MR-3') && <a className="btn btn-primary" href={`/filings/${ob.id}/certificate`} target="_blank" rel="noreferrer">{p.form === 'MGT-8' ? 'Print certificate' : 'Print report'}</a>}
           <a className="btn btn-secondary" href={`/api/obligations/${ob.id}/form.xlsx`}>Download Excel</a>
           <button className="btn btn-secondary" onClick={() => window.print()}>Print</button>
-          <Link className="btn btn-secondary" to="/extension" title="Fill the MCA portal form from this data">Fill on MCA with the extension</Link>
+          {p.form !== 'MGT-8' && p.form !== 'MR-3' && <Link className="btn btn-secondary" to="/extension" title="Fill the MCA portal form from this data">Fill on MCA with the extension</Link>}
           {editable && <button className="btn btn-primary" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : saved ? 'Saved' : 'Save values'}</button>}
         </div>
       </div>
@@ -100,6 +101,8 @@ export function FormPack() {
                     {f.input && editable ? (
                       f.input.type === 'select'
                         ? <select value={v} onChange={(e) => set(e.target.value)} className={f.missing && !v ? 'needs-check' : ''}><option value="">—</option>{f.input.options!.map((o) => <option key={o}>{o}</option>)}</select>
+                        : f.input.type === 'textarea'
+                        ? <textarea rows={3} value={v} onChange={(e) => set(e.target.value)} className={f.missing && !v ? 'needs-check' : ''} placeholder={f.missing ? 'Enter' : ''} />
                         : <input type={f.input.type === 'number' ? 'number' : f.input.type === 'date' ? 'date' : 'text'} value={v} onChange={(e) => set(e.target.value)} className={f.missing && !v ? 'needs-check' : ''} placeholder={f.missing ? 'Enter' : ''} />
                     ) : f.value ? <span className="mono">{f.value}</span> : f.missing ? <span className="overdue small">Not in the records{f.fixAt && <> — <Link to={`/clients/${ob.clientId}`}>{f.fixAt === "directors" && p.form.startsWith("LLP") ? "Partners" : FIX[f.fixAt]}</Link></>}</span> : <span className="muted">—</span>}
                   </td>

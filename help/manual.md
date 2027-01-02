@@ -113,6 +113,7 @@ Each client company's record drives its compliance calendar: change a record and
 A client can be a **private limited company**, a **One Person Company**, a **public limited company** or an **LLP**. Pick the type on the client form; the calendar follows it:
 
 - **Public company** (CIN with PLC): four board meetings a year, AGM, AOC-4, MGT-7 and ADT-1 as for a private company that isn't small. Tick *Listed* for a listed company — it gets MGT-15 (report on the AGM, within 30 days of it). Tick *Shares in demat* for the half-yearly PAS-6 (unlisted public companies, and private companies that aren't small).
+- **MGT-8 and secretarial audit (MR-3)**: MGT-8 (the practising CS's certificate on the annual return, attached to MGT-7) is added for listed companies and companies with paid-up capital of ₹10 crore or more — tick *Turnover ₹50 crore or more* for the turnover case. MR-3 (the secretarial audit report, annexed to the board's report) is added for listed companies and public companies with paid-up capital of ₹50 crore or more — tick *Secretarial audit* for a public company with turnover of ₹250 crore or more, or any company with bank / financial institution borrowings of ₹100 crore or more. Listed companies also get the annual secretarial compliance report to the stock exchanges (SEBI LODR Reg 24A, within 60 days of the year end).
 - **LLP** (enter the LLPIN, such as AAB-1234, in the CIN field): LLP Form 11 by 30 May and LLP Form 8 by 30 October; LLP Form 3, 4 and 15 when the agreement, partners or registered office change; DIR-3 KYC for each designated partner. Add partners on the **Partners** tab (it replaces Directors & KMP for an LLP) with the designation *Designated Partner* or *Partner*, their DIN / DPIN, and each partner's **obligation of contribution** and **contribution received** — Form 11 and Form 8 total them. Tick *Body corporate partner* for a company or LLP that is a partner. With income tax tracked, the LLP's return is due 31 July (31 October with a tax audit).
 - **Directors appointed during the year**: enter the date the DIN was allotted; the first DIR-3 KYC then falls by 30 June of the third financial year after the one in which the DIN was allotted (for example, a DIN allotted in 2025-26 files first by 30 June 2029).
 
@@ -385,6 +386,10 @@ Packs exist for MGT-7 / MGT-7A, AOC-4, DIR-12, ADT-1, PAS-3, DPT-3, MSME-1, CHG-
 ![MCA form data for MGT-7](/help/image14.png)
 
 *MCA form data for an MGT-7: every field in order, its source, and a Copy button.*
+
+### MGT-8 certificate and MR-3 secretarial audit report
+
+Open the MGT-8 or MR-3 filing → **Open … form data**. Each item the company secretary certifies (MGT-8) or each law audited (MR-3) shows **what Statutra's records show** — filings on time, late or not filed, board meetings and gaps over 120 days, changes in directors with their DIR-12, charges, allotments, contracts and loans from the registers, the board's composition against the independent director and KMP requirements — and a **suggested finding**. Check the papers, confirm or change each finding (*Complied*, *Complied, with observations* or *Not applicable*) and add a remark where there are observations. Items Statutra can't see (dividends, closure of the register, approvals, FEMA) are left for you. For MR-3, add other laws specifically applicable, the board-process answers, observations and the specific events (suggested from the registers). Enter your name, membership and C.P. numbers, UDIN, place and date, then **Print certificate** / **Print report** — the print shows anything still unanswered, and MR-3 includes Annexure A.
 
 ### LLP Form 11 and Form 8
 

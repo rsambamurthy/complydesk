@@ -20,7 +20,7 @@ interface Applies { types?: string[]; small?: boolean; flags?: string[]; notFlag
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const fd = (d: FixedDate) => `${d.day} ${MONTHS[d.month - 1]}${d.yearOffset ? ' (after FY)' : ''}`;
 const ANCHOR: Record<string, string> = { AGM: 'the AGM', FIRST_BM: 'the first board meeting of the FY', INCORPORATION: 'incorporation' };
-const CONDITION: Record<string, string> = { FIRST_FY: 'first financial year only', AUDITOR_TERM_ENDS: 'when the auditor’s term ends that year' };
+const CONDITION: Record<string, string> = { FIRST_FY: 'first financial year only', AUDITOR_TERM_ENDS: 'when the auditor’s term ends that year', MGT8: 'when MGT-8 applies (listed, paid-up ≥ ₹10 crore, or the MGT-8 turnover flag)', SECRETARIAL_AUDIT: 'when secretarial audit applies (listed, public with paid-up ≥ ₹50 crore, or the secretarial audit flag)' };
 const TYPE: Record<string, string> = { PRIVATE: 'Private', OPC: 'OPC', PUBLIC: 'Public', LLP: 'LLP' };
 
 /** A rule's due date in words — the same wording everywhere. */

@@ -29,6 +29,8 @@ export const FLAGS = {
   costAudit: 'Cost audit applies (r.4) — cost auditor appointment (CRA-2) and cost audit report (CRA-4)',
   listed: 'Public company listed on a stock exchange (MGT-15 report on the AGM; no PAS-6)',
   dematShares: 'Shares in demat, has an ISIN — half-yearly PAS-6 (unlisted public companies, and private companies that are not small)',
+  mgt8: 'Turnover ₹50 crore or more — annual return certified by a practising CS (MGT-8). Listed companies and paid-up ≥ ₹10 crore need no tick',
+  secretarialAudit: 'Secretarial audit (MR-3): public company with turnover ₹250 crore or more, or any company with bank / PFI borrowings ₹100 crore or more. Listed companies and public companies with paid-up ≥ ₹50 crore need no tick',
   // Tax dates (tracked, not filed) — compliance/taxCatalogue.ts
   gstRegistered: 'GST: registered — track GST return dates',
   gstMonthly: 'GST: files GSTR-1 and GSTR-3B monthly (turnover above ₹5 crore or not in QRMP)',

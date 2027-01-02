@@ -14,6 +14,7 @@ import { Meetings } from './pages/Meetings';
 import { MeetingDetail } from './pages/MeetingDetail';
 import { MeetingPrint } from './pages/MeetingPrint';
 import { RegisterPrint } from './pages/RegisterPrint';
+import { CertificatePrint } from './pages/CertificatePrint';
 import { Billing } from './pages/Billing';
 import { Regulatory } from './pages/Regulatory';
 import { Team } from './pages/Team';
@@ -52,6 +53,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/meetings/:id/print/:doc" element={<RequireStaff><MeetingPrint /></RequireStaff>} />
           <Route path="/clients/:id/registers/:code/print" element={<RequireStaff><RegisterPrint /></RequireStaff>} />
+          <Route path="/filings/:id/certificate" element={<RequireStaff><CertificatePrint /></RequireStaff>} />
           <Route path="/billing/invoices/:id/print" element={<RequireStaff><InvoicePrint /></RequireStaff>} />
           <Route path="/admin/subscription/invoice/:id" element={<RequireStaff><InvoicePrint source={(id) => `/subscription/invoices/${id}`} /></RequireStaff>} />
           <Route path="/platform/payments/:id/invoice" element={<RequireStaff><InvoicePrint source={(id) => `/platform/payments/${id}`} /></RequireStaff>} />

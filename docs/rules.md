@@ -13,7 +13,7 @@ Every change is recorded in `rule_history` (who, when, before, after) and shown 
 | Part | Meaning |
 |---|---|
 | Form / description / law | What it is (e.g. AOC-4, Financial statements, Sec 137) |
-| Applies to | All conditions must hold: company type (Private / OPC / Public / LLP), small company or not, client ticks (MSME dues, outstanding loans), first financial year only, auditor's term ends that year. Nothing ticked = all companies. |
+| Applies to | All conditions must hold: company type (Private / OPC / Public / LLP), small company or not, client ticks (MSME dues, outstanding loans), first financial year only, auditor's term ends that year, MGT-8 applies, secretarial audit applies (`compliance/thresholds.ts`: listed, paid-up capital from the client, or the `mgt8` / `secretarialAudit` ticks for turnover and borrowings). Nothing ticked = all companies. |
 | Kind of due date | See below. How often it recurs follows from the kind. |
 | Late fee | ₹ per day (shown as an estimate when late) or a note |
 | In force from / until | Due dates outside these are ignored — a change in law is a new rule from a date, the old one ending the day before |

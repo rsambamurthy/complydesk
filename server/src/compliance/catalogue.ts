@@ -162,6 +162,28 @@ export const CATALOGUE: RuleDef[] = [
   { code: 'CHG4', form: 'CHG-4', title: 'Satisfaction of charge', law: 'Sec 82', frequency: 'EVENT', event: 'Charge satisfied', applies: { types: COMPANIES }, due: { kind: 'AFTER_EVENT', days: 30 }, lateFee: MULTIPLE },
   { code: 'INC22', form: 'INC-22', title: 'Change of registered office', law: 'Sec 12(4)', frequency: 'EVENT', event: 'Registered office shifted', applies: { types: COMPANIES }, due: { kind: 'AFTER_EVENT', days: 30 }, lateFee: MULTIPLE },
   // ---- Public companies ------------------------------------------------------------------------------------
+  // Certificates and audit by a practising company secretary (compliance/thresholds.ts decides who needs them).
+  {
+    code: 'MGT8', form: 'MGT-8', title: 'Certification of the annual return by a practising CS', law: 'Sec 92(2), Rule 11(2)', frequency: 'ANNUAL',
+    applies: { types: ['PRIVATE', 'PUBLIC'], conditions: ['MGT8'] },
+    due: { kind: 'AFTER_ANCHOR', anchor: 'AGM', days: 60, fallback: 'AGM_LAST_DATE' },
+    lateFee: { kind: 'NOTE', note: 'Attached to MGT-7 — the annual return can’t be filed without it. Penalty on the company and officers under Sec 92(5).' },
+    notes: 'Listed companies, paid-up capital ₹10 crore or more, or turnover ₹50 crore or more. Issued by a practising CS after checking the records; attached to MGT-7.',
+  },
+  {
+    code: 'MR3', form: 'MR-3', title: 'Secretarial audit report', law: 'Sec 204(1), Rule 9 (Appointment and Remuneration of Managerial Personnel Rules)', frequency: 'ANNUAL',
+    applies: { types: ['PRIVATE', 'PUBLIC'], conditions: ['SECRETARIAL_AUDIT'] },
+    due: { kind: 'FIXED', date: { month: 8, day: 31, yearOffset: 1 } },
+    lateFee: { kind: 'NOTE', note: 'Penalty on the company, officers and the CS in default under Sec 204(4).' },
+    notes: 'Annexed to the board’s report, so it is needed before the board approves that report (the date here is a working target before the AGM notice). Listed companies; public companies with paid-up ₹50 crore or turnover ₹250 crore; any company with bank / PFI borrowings ₹100 crore. The secretarial auditor is appointed by the board (public companies file that resolution in MGT-14; listed companies appoint at the AGM under SEBI LODR Reg 24A).',
+  },
+  {
+    code: 'SEBI_SCR', form: 'Reg 24A report', title: 'Annual secretarial compliance report to the stock exchanges', law: 'SEBI LODR Reg 24A(2)', frequency: 'ANNUAL',
+    applies: { types: ['PUBLIC'], flags: ['listed'] },
+    due: { kind: 'FIXED', date: { month: 5, day: 30, yearOffset: 1 } },
+    lateFee: { kind: 'NOTE', note: 'Fines by the stock exchange under SEBI’s standard operating procedure.' },
+    notes: 'Within 60 days of the end of the financial year, by a peer-reviewed practising CS.',
+  },
   {
     code: 'MGT15', form: 'MGT-15', title: 'Report on the annual general meeting (listed company)', law: 'Sec 121, Rule 31(2)', frequency: 'ANNUAL',
     applies: { types: ['PUBLIC'], flags: ['listed'] },

@@ -37,7 +37,7 @@ export async function syncClient(tenantId: string, clientId: string, ruleList?: 
   const generated: Generated[] = client.status === 'ACTIVE' ? activeFys().flatMap((fy) => {
     const y = years.find((x) => x.fy === fy);
     return obligationsFor({
-      client: { companyType: client.companyType, smallCompany: client.smallCompany, incorporationDate: client.incorporationDate, flags: client.flags },
+      client: { companyType: client.companyType, smallCompany: client.smallCompany, incorporationDate: client.incorporationDate, flags: client.flags, paidUpCapital: client.paidUpCapital },
       people: ppl, auditorTermToFy: aud?.termToFy ?? null,
       year: { agmDate: y?.agmDate, firstBoardMeetingDate: y?.firstBoardMeetingDate },
       rules: rs, fy,

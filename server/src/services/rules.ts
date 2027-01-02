@@ -39,7 +39,7 @@ export const ruleInput = z.object({
     small: z.boolean().optional(),
     flags: z.array(z.enum(Object.keys(FLAGS) as [string, ...string[]])).optional(),
     notFlags: z.array(z.enum(Object.keys(FLAGS) as [string, ...string[]])).optional(),
-    conditions: z.array(z.enum(['AUDITOR_TERM_ENDS', 'FIRST_FY'])).optional(),
+    conditions: z.array(z.enum(['AUDITOR_TERM_ENDS', 'FIRST_FY', 'MGT8', 'SECRETARIAL_AUDIT'])).optional(),
   }).default({}),
   due: dueInput,
   lateFee: z.union([

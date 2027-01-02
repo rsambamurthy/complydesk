@@ -22,8 +22,14 @@ export interface FormCtx {
   /** Charges from the register of charges (CHG-1 / CHG-4). */
   charges?: ChargeLite[];
   /** The meeting and passed resolution(s) that created this filing (MGT-14, SH-7, INC-22), if it came from a meeting. */
+  /** The client's filings with a due date in the FY (MGT-8 / MR-3 check them), and statutory register entries. */
+  filings?: FilingLite[];
+  registerEntries?: { register: string; data: Record<string, any> }[];
+  /** Client flags (listed, demat…). */
+  flags?: Record<string, boolean>;
   fromMeeting?: { type: 'BOARD' | 'AGM' | 'EGM'; title: string; date: string; items: { title: string; resolutionType: string; text: string | null; explanatory: string | null }[] } | null;
 }
+export interface FilingLite { ruleCode: string; form: string; title: string; dueDate: string; filedOn: string | null; status: string; eventDate: string | null; srn: string | null }
 export interface ChargeLite { chargeId: string | null; createdOn: string; modifiedOn: string | null; satisfiedOn: string | null; holder: string; holderAddress: string | null; amount: number | null; nature: string | null; property: string | null; instrument: string | null; terms: string | null; modification: string | null }
 
 export type Scope = 'client' | 'filing';
@@ -34,7 +40,7 @@ export interface FieldSpec {
   /** Computed from the records; return null when the records don't have it. */
   value?: (c: FormCtx) => string | number | null | undefined;
   /** Typed by the user: kept on the client (reused every year) or on this filing. */
-  input?: { scope: Scope; type?: 'text' | 'number' | 'date' | 'select'; options?: string[]; default?: string };
+  input?: { scope: Scope; type?: 'text' | 'number' | 'date' | 'select' | 'textarea'; options?: string[]; default?: string | ((c: FormCtx) => string | null | undefined) };
   /** Where to fix it in the records when missing. */
   fixAt?: 'details' | 'directors' | 'shareholders' | 'auditor' | 'year';
   show?: (c: FormCtx) => boolean;
@@ -43,7 +49,7 @@ export interface TableSpec { key: string; title: string; columns: string[]; rows
 export interface PartSpec { title: string; fields?: FieldSpec[]; tables?: TableSpec[] }
 export interface FormSpec { form: string; title: string; note?: string; parts: (c: FormCtx) => PartSpec[]; attachments: (c: FormCtx) => { name: string; why?: string }[] }
 
-export interface BuiltField { key: string; label: string; aliases?: string[]; value: string | null; source: 'records' | 'client' | 'filing'; missing: boolean; optional: boolean; help?: string; fixAt?: string; input?: FieldSpec['input'] }
+export interface BuiltField { key: string; label: string; aliases?: string[]; value: string | null; source: 'records' | 'client' | 'filing'; missing: boolean; optional: boolean; help?: string; fixAt?: string; input?: { scope: Scope; type?: string; options?: string[]; default?: string } }
 export interface Built {
   form: string; title: string; note?: string;
   parts: { title: string; fields: BuiltField[]; tables: { key: string; title: string; columns: string[]; rows: (string | number | null)[][]; empty: string }[] }[];
@@ -60,10 +66,11 @@ export function buildForm(spec: FormSpec, c: FormCtx): Built {
     title: p.title,
     fields: (p.fields ?? []).filter((f) => !f.show || f.show(c)).map((f): BuiltField => {
       const store = f.input?.scope === 'client' ? c.profile : c.formData;
-      const value = f.input ? str(store[f.key]) ?? str(f.input.default) : str(f.value?.(c));
+      const value = f.input ? str(store[f.key]) ?? str(typeof f.input.default === 'function' ? f.input.default(c) : f.input.default) : str(f.value?.(c));
       const isMissing = value === null && !f.optional;
       if (!f.optional) { total++; if (isMissing) missing.push(f.label); else filled++; }
-      return { key: f.key, label: f.label, aliases: f.aliases, value, source: f.input ? f.input.scope : 'records', missing: isMissing, optional: !!f.optional, help: f.help, fixAt: f.fixAt, input: f.input };
+      const input = f.input && typeof f.input.default === 'function' ? { ...f.input, default: undefined } : f.input as BuiltField['input'];
+      return { key: f.key, label: f.label, aliases: f.aliases, value, source: f.input ? f.input.scope : 'records', missing: isMissing, optional: !!f.optional, help: f.help, fixAt: f.fixAt, input };
     }),
     tables: (p.tables ?? []).map((t) => ({ key: t.key, title: t.title, columns: t.columns, rows: t.rows(c), empty: t.empty })),
   }));

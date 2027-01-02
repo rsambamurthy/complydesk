@@ -5,11 +5,12 @@
 import { byDueDate, eventObligation as kitEventObligation, inForce, ruleApplies, type Generated } from '@integrata/compliance-kit';
 import type { RuleDef } from './types.js';
 import { addDays, agmLastDate, firstFy, fixed, fyOf, iso } from './dates.js';
+import { mgt8Applies, secretarialAuditApplies } from './thresholds.js';
 
 export { lateFeeEstimate } from '@integrata/compliance-kit';
 export type { Generated };
 
-export interface EngineClient { companyType: string; smallCompany: boolean; incorporationDate: string | null; flags: Record<string, boolean> }
+export interface EngineClient { companyType: string; smallCompany: boolean; incorporationDate: string | null; flags: Record<string, boolean>; paidUpCapital?: string | number | null }
 export interface EnginePerson { id: string; name: string; designation: string; dinAllottedOn: string | null; kycLastFiledFy: number | null; ceasedOn: string | null }
 export interface YearFacts { agmDate?: string | null; firstBoardMeetingDate?: string | null }
 export interface EngineInput {
@@ -30,7 +31,8 @@ export function applies(rule: RuleDef, input: Omit<EngineInput, 'rules' | 'peopl
   const { client, fy } = input;
   return ruleApplies(rule, { type: client.companyType, flags: client.flags }, {
     extra: (a) => a.small === undefined || a.small === client.smallCompany,
-    condition: (c) => (c === 'FIRST_FY' ? firstFy(client.incorporationDate) === fy : c === 'AUDITOR_TERM_ENDS' ? input.auditorTermToFy === fy : false),
+    condition: (c) => (c === 'FIRST_FY' ? firstFy(client.incorporationDate) === fy : c === 'AUDITOR_TERM_ENDS' ? input.auditorTermToFy === fy
+      : c === 'MGT8' ? mgt8Applies(client) : c === 'SECRETARIAL_AUDIT' ? secretarialAuditApplies(client) : false),
   });
 }
 

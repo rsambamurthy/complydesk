@@ -5,6 +5,8 @@
  */
 import type { FieldSpec, FormCtx, FormSpec, PartSpec, Person } from './build.js';
 import { agmLastDate, firstFy, fyLabel } from '../compliance/dates.js';
+import { mgt8Applies } from '../compliance/thresholds.js';
+import { MGT8_ITEMS, MR3_LAWS, STATUS_LABEL, STATUS_OPTIONS, applicability, boardEvidence, specificEvents, type CertItem, type Evidence } from '../certs/items.js';
 import { LLP_BALANCE, LLP_INCOME, llpFromFormData, llpKey, form8Certifier, form11Certifier } from '../financials/llpStatements.js';
 import { BALANCE_SHEET, PROFIT_LOSS, ALL_LINES, fsKey, figuresFromFormData, netWorth, type Col, type StatementsKind } from '../financials/statements.js';
 
@@ -61,9 +63,9 @@ const annualReturn = (form: 'MGT-7' | 'MGT-7A'): FormSpec => ({
           { key: 'website', label: 'Website', input: { scope: 'client' }, optional: true },
         ]),
         { key: 'incDate', label: 'Date of incorporation', value: (c) => fmt(c.client.incorporationDate), fixAt: 'details' },
-        { key: 'type', label: 'Type of the company', value: (c) => (c.client.companyType === 'OPC' ? 'One Person Company' : 'Private company') },
+        { key: 'type', label: 'Type of the company', value: (c) => (c.client.companyType === 'OPC' ? 'One Person Company' : c.client.companyType === 'PUBLIC' ? 'Public company' : 'Private company') },
         { key: 'category', label: 'Category / sub-category', value: () => 'Company limited by shares / Indian Non-Government company', help: 'Change on the form if different.' },
-        { key: 'listed', label: 'Whether shares listed on a stock exchange', value: () => 'No' },
+        { key: 'listed', label: 'Whether shares listed on a stock exchange', value: (c) => (c.flags?.listed ? 'Yes' : 'No') },
         ...fyFields(),
         { key: 'agmHeld', label: 'Whether AGM held', aliases: ['Whether annual general meeting (AGM) held'], value: (c) => (agmOf(c, c.ob.fy) ? 'Yes' : null), fixAt: 'year', show: () => form === 'MGT-7' || c.client.companyType !== 'OPC' },
         { key: 'agmDate', label: 'Date of AGM', aliases: ['Date of annual general meeting', 'AGM date'], value: (c) => fmt(agmOf(c, c.ob.fy)), fixAt: 'year', show: () => c.client.companyType !== 'OPC' },
@@ -114,11 +116,11 @@ const annualReturn = (form: 'MGT-7' | 'MGT-7A'): FormSpec => ({
     ];
   },
   attachments: (c) => {
-    const big = Number(c.client.paidUpCapital ?? 0) >= 10_00_00_000 || Number(c.formData.turnover ?? 0) >= 50_00_00_000;
+    const big = mgt8Applies({ ...c.client, flags: c.flags }) || Number(c.formData.turnover ?? 0) >= 50_00_00_000;
     return [
       { name: 'List of shareholders (MCA Excel template)', why: 'Table in part V–VI' },
       { name: 'Meeting details (MCA Excel template)', why: 'Tables in part VIII' },
-      ...(form === 'MGT-7' && big ? [{ name: 'MGT-8 certificate by a practising CS', why: 'Paid-up ≥ ₹10 crore or turnover ≥ ₹50 crore' }] : []),
+      ...(form === 'MGT-7' && big ? [{ name: 'MGT-8 certificate by a practising CS', why: 'Listed, paid-up ≥ ₹10 crore or turnover ≥ ₹50 crore — prepare it on the MGT-8 filing' }] : []),
       ...(c.formData.agmExtension === 'Yes' ? [{ name: 'Approval letter for extension of AGM' }] : []),
     ];
   },
@@ -600,6 +602,74 @@ const inc22: FormSpec = {
 };
 
 
+// ---- MGT-8 / MR-3: certificate and secretarial audit by a practising CS (certs/items.ts; text: certs/document.ts) ------
+const pcsFields = (): FieldSpec[] => [
+  { key: 'pcs.name', label: 'Name of the company secretary in practice', input: { scope: 'filing' } },
+  { key: 'pcs.firm', label: 'Name of the firm (if any)', input: { scope: 'filing' }, optional: true },
+  { key: 'pcs.category', label: 'ACS / FCS', input: { scope: 'filing', type: 'select', options: ['ACS', 'FCS'] } },
+  { key: 'pcs.membership', label: 'Membership number', input: { scope: 'filing' } },
+  { key: 'pcs.cop', label: 'Certificate of practice (C.P.) number', input: { scope: 'filing' } },
+  { key: 'pcs.peerReview', label: 'Peer review certificate number', input: { scope: 'filing' }, optional: true, help: 'ICSI requires peer review for these certificates; listed companies’ secretarial auditors must be peer reviewed (Reg 24A).' },
+  { key: 'pcs.udin', label: 'UDIN', input: { scope: 'filing' }, help: 'Generate it on ICSI’s UDIN portal for this document.' },
+  { key: 'pcs.place', label: 'Place', input: { scope: 'filing' } },
+  { key: 'pcs.date', label: 'Date of signing', input: { scope: 'filing', type: 'date' } },
+];
+/** One item checked by the CS: what the records show, the answer (suggested from them), and a remark; `withTable` adds the records' table. */
+const itemPart = (prefix: string, no: string, key: string, text: string, ev: (c: FormCtx) => Evidence | undefined, remarkLabel = 'Remarks / observations'): PartSpec => ({
+  title: `${no} ${text.length > 110 ? `${text.slice(0, 107)}…` : text}`,
+  fields: [
+    { key: `${prefix}.${key}.records`, label: 'What Statutra’s records show', value: (c) => ev(c)?.text ?? 'Not in the records — check the company’s papers.', optional: true },
+    { key: `${prefix}.${key}.status`, label: 'Finding', input: { scope: 'filing', type: 'select', options: STATUS_OPTIONS, default: (c) => { const s = ev(c)?.suggest; return s ? STATUS_LABEL[s] : null; } }, help: 'Suggested from the records — confirm it after checking the papers.' },
+    { key: `${prefix}.${key}.remark`, label: remarkLabel, input: { scope: 'filing', type: 'textarea' }, optional: true, help: 'Printed against the item. Needed when the finding is “with observations”.' },
+  ],
+});
+const withTable = (part: PartSpec, ev: (c: FormCtx) => Evidence | undefined, key: string, c: FormCtx): PartSpec => {
+  const t = ev(c)?.table;
+  return t ? { ...part, tables: [{ key, title: t.title, columns: t.columns, rows: () => t.rows, empty: 'Nothing recorded.' }] } : part;
+};
+const certCompany = (kind: 'MGT8' | 'MR3'): FieldSpec[] => [
+  ...company().filter((f) => f.key !== 'pan'), ...fyFields(),
+  { key: 'applies', label: kind === 'MGT8' ? 'Why MGT-8 applies' : 'Why secretarial audit applies', value: (c) => applicability(c, kind).join('; ') || null, fixAt: 'details', help: kind === 'MGT8' ? 'Listed, paid-up capital ₹10 crore or more (from Details), or the “turnover ₹50 crore” flag.' : 'Listed, public company with paid-up capital ₹50 crore or more (from Details), or the secretarial audit flag (turnover / borrowings).' },
+];
+
+const mgt8: FormSpec = {
+  form: 'MGT-8', title: 'Certificate by a company secretary in practice (annual return)',
+  note: 'Check each item against the company’s registers, minutes and filings; the suggestions come from Statutra’s records. Print the certificate with “Print certificate” — it is attached to MGT-7.',
+  parts: (c) => [
+    { title: 'Company', fields: [...certCompany('MGT8'),
+      { key: 'cert.returnCorrect', label: 'A. The annual return states the facts as at the close of the financial year correctly and adequately', input: { scope: 'filing', type: 'select', options: ['Yes', 'Subject to the observations below'] } }] },
+    ...MGT8_ITEMS.map((it: CertItem, i) => withTable(itemPart('mgt8', `B${i + 1}.`, it.key, it.text, it.evidence), it.evidence, `mgt8.${it.key}.table`, c)),
+    { title: 'Other observations', fields: [{ key: 'cert.observations', label: 'Observations (printed after the items)', input: { scope: 'filing', type: 'textarea' }, optional: true }] },
+    { title: 'Company secretary in practice', fields: pcsFields() },
+  ],
+  attachments: () => [{ name: 'Signed MGT-8 certificate (PDF, with UDIN)', why: 'Attached to MGT-7' }],
+};
+
+const mr3: FormSpec = {
+  form: 'MR-3', title: 'Secretarial audit report',
+  note: 'Record a finding for every law that applies; the suggestions come from Statutra’s records. “Print report” gives Form MR-3 with Annexure A (the auditor’s letter) to annex to the board’s report.',
+  parts: (c) => [
+    { title: 'Company', fields: certCompany('MR3') },
+    ...MR3_LAWS.filter((l) => l.applies(c)).map((l, i) => withTable(itemPart('mr3', `(${i + 1})`, l.key, l.text, (cc) => l.evidence?.(cc)), (cc) => l.evidence?.(cc), `mr3.${l.key}.table`, c)),
+    { title: 'Other laws specifically applicable to the company', fields: [
+      { key: 'mr3.otherLaws', label: 'Laws specifically applicable (one per line), with the finding', input: { scope: 'filing', type: 'textarea' }, optional: true, help: 'e.g. industry laws the management has identified. Printed as para (vi).' },
+    ] },
+    withTable({ title: 'Board of directors and processes', fields: [
+      { key: 'mr3.board.records', label: 'What Statutra’s records show', value: (c) => boardEvidence(c).text, optional: true },
+      { key: 'mr3.board.status', label: 'Board duly constituted, with proper balance of executive, non-executive and independent directors', input: { scope: 'filing', type: 'select', options: ['Yes', 'No — see observations'], default: (c) => (boardEvidence(c).suggest === 'COMPLIED' ? 'Yes' : null) } },
+      { key: 'mr3.notice', label: 'Adequate notice of board meetings; agenda and detailed notes sent at least seven days in advance', input: { scope: 'filing', type: 'select', options: ['Yes', 'No — see observations'] } },
+      { key: 'mr3.majority', label: 'Decisions carried by majority; dissenting views recorded in the minutes', input: { scope: 'filing', type: 'select', options: ['Yes', 'No — see observations'] } },
+      { key: 'mr3.systems', label: 'Adequate systems and processes to monitor and ensure compliance with applicable laws', input: { scope: 'filing', type: 'select', options: ['Yes', 'No — see observations'] } },
+    ] }, boardEvidence, 'mr3.board.table', c),
+    { title: 'Observations and specific events', fields: [
+      { key: 'mr3.observations', label: 'Observations (non-compliances; printed as “subject to the following observations”)', input: { scope: 'filing', type: 'textarea' }, optional: true },
+      { key: 'mr3.events', label: 'Specific events with a major bearing on the company’s affairs (one per line)', input: { scope: 'filing', type: 'textarea', default: (c) => specificEvents(c).join('\n') || null }, optional: true, help: 'Suggested from the registers and filings — edit as needed.' },
+    ] },
+    { title: 'Company secretary in practice', fields: pcsFields() },
+  ],
+  attachments: () => [{ name: 'Signed Form MR-3 with Annexure A (with UDIN)', why: 'Annexed to the board’s report; AOC-4 carries it' }],
+};
+
 // ---- LLPs: Form 11 (annual return), Form 8 (statement of account and solvency), Form 4 (partner changes) -------
 const isPartnerP = (p: Person) => p.designation === 'DESIGNATED_PARTNER' || p.designation === 'PARTNER';
 const amt = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -769,6 +839,6 @@ export const FORM_SPECS: Record<string, FormSpec> = {
   MGT7: annualReturn('MGT-7'), MGT7A: annualReturn('MGT-7A'), MGT7A_OPC: annualReturn('MGT-7A'),
   AOC4: aoc4, AOC4_OPC: aoc4, AOC4_XBRL: aoc4Xbrl, AOC4_CFS: aoc4Cfs, CRA2: cra2, CRA4: cra4, DIR12: dir12, ADT1: adt1, PAS3: pas3,
   DPT3: dpt3, MSME1: msme1, CHG1: chg1, CHG4: chg4, MGT14: mgt14, SH7: sh7, INC22: inc22,
-  LLP11: llp11, LLP8: llp8, LLP4: llp4,
+  LLP11: llp11, LLP8: llp8, LLP4: llp4, MGT8: mgt8, MR3: mr3,
 };
 export const specFor = (ruleCode: string) => FORM_SPECS[ruleCode] ?? null;

@@ -2,12 +2,13 @@
  * MCA form data packs for a filing: gather the records, build the pack (eforms/build.ts + forms.ts),
  * save the values the records don't hold, and export the pack to Excel for the team.
  */
-import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import { db, schema, HttpError, notFound } from '../lib/core.js';
 import { todayIso, fyLabel } from '../compliance/dates.js';
 import { buildForm, inputKeys, type FormCtx, type MeetingLite } from '../eforms/build.js';
 import { specFor } from '../eforms/forms.js';
+import { buildCertificate } from '../certs/document.js';
 import { clientDetail } from './clients.js';
 import { getObligation } from './obligations.js';
 
@@ -47,11 +48,17 @@ async function contextFor(tenantId: string, obligationId: string) {
     items: (await db.select().from(schema.meetingItems).where(and(eq(schema.meetingItems.meetingId, src.m.id), eq(schema.meetingItems.outcome, 'PASSED'))))
       .filter((i) => i.filings.includes(ob.ruleCode)).map((i) => ({ title: i.title, resolutionType: i.resolutionType, text: i.text, explanatory: i.explanatory })),
   } : null;
+  // MGT-8 / MR-3 check the year's filings and the registers.
+  const certs = ['MGT8', 'MR3'].includes(ob.ruleCode);
+  const filings = certs ? (await db.select({ ruleCode: o.ruleCode, form: o.form, title: o.title, dueDate: o.dueDate, filedOn: o.filedOn, status: o.status, eventDate: o.eventDate, srn: o.srn }).from(o)
+    .where(and(eq(o.clientId, ob.clientId), or(and(gte(o.dueDate, from), lte(o.dueDate, to)), and(gte(o.eventDate, from), lte(o.eventDate, to)))))) : undefined;
+  const registerEntries = certs ? (await db.select({ register: schema.registerEntries.register, data: schema.registerEntries.data }).from(schema.registerEntries).where(eq(schema.registerEntries.clientId, ob.clientId)))
+    .map((e) => ({ register: e.register, data: e.data as Record<string, any> })) : undefined;
   const ctx: FormCtx = {
     today: todayIso(),
     client: d.client, profile: (d.client as any).profile ?? {}, formData: ob.formData ?? {},
     ob: { ruleCode: ob.ruleCode, form: ob.form, fy: ob.fy, dueDate: ob.dueDate, eventDate: ob.eventDate, personId: ob.personId },
-    people: d.people, shareholders: d.shareholders, auditors: d.auditors, years: d.years, meetings, charges, fromMeeting,
+    people: d.people, shareholders: d.shareholders, auditors: d.auditors, years: d.years, meetings, charges, fromMeeting, filings, registerEntries, flags: (d.client as any).flags ?? {},
   };
   return { ob, spec, ctx, clientId: d.client.id };
 }
@@ -74,7 +81,7 @@ export async function saveInputs(tenantId: string, obligationId: string, values:
   for (const [k, v] of Object.entries(values ?? {})) {
     const scope = keys.get(k);
     if (!scope) continue;
-    const s = v === null || v === undefined ? '' : String(v).trim().slice(0, 500);
+    const s = v === null || v === undefined ? '' : String(v).trim().slice(0, 4000);
     (scope === 'client' ? client : filing)[k] = s;
   }
   const drop = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== ''));
@@ -107,4 +114,11 @@ export async function formWorkbook(tenantId: string, obligationId: string) {
     sh.columns.forEach((c) => { c.width = 22; });
   }
   return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), fileName: `${p.form} ${p.obligation.clientName} ${p.obligation.fyLabel}.xlsx`.replace(/[^\w .-]/g, '') };
+}
+
+/** MGT-8 certificate / MR-3 report text for printing, from the filing's answers (certs/document.ts). */
+export async function certificate(tenantId: string, obligationId: string) {
+  const { ob, ctx } = await contextFor(tenantId, obligationId);
+  if (ob.ruleCode !== 'MGT8' && ob.ruleCode !== 'MR3') throw new HttpError(400, 'Only MGT-8 and MR-3 filings print a certificate');
+  return buildCertificate(ob.ruleCode, ctx);
 }

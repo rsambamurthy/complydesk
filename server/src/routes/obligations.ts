@@ -7,7 +7,7 @@ import { xbrlReport, xbrlXml } from '../services/xbrl.js';
 import { tbView, uploadTb, removeTb, mapLedgers, applyTb } from '../services/trialBalance.js';
 import { listNotes, getNote, saveNote, readNotesDocument, applyNoteValues, notesWorkbook, importNotesWorkbook } from '../services/xbrlNotes.js';
 import { withNature, type Nature } from '../xbrl/pack.js';
-import { formPack, saveInputs, formWorkbook, hasPack } from '../services/eforms.js';
+import { formPack, saveInputs, formWorkbook, hasPack, certificate } from '../services/eforms.js';
 import { db, schema, h, audit } from '../lib/core.js';
 import { requirePerm, clientScope, assertClientVisible } from '../auth/session.js';
 import { parse } from '../lib/parse.js';
@@ -85,6 +85,12 @@ obligationsRouter.get('/:id/form', h(async (req, res) => {
   const ob = await getObligation(tid(req), req.params.id);
   assertClientVisible(req, ob.clientId);
   res.json(await formPack(tid(req), ob.id));
+}));
+obligationsRouter.get('/:id/certificate', h(async (req, res) => {
+  reviewer(req);
+  const ob = await getObligation(tid(req), req.params.id);
+  assertClientVisible(req, ob.clientId);
+  res.json(await certificate(tid(req), ob.id));
 }));
 obligationsRouter.put('/:id/form', requirePerm('compliance.work'), h(async (req, res) => {
   const ob = await getObligation(tid(req), req.params.id);

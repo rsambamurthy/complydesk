@@ -34,8 +34,8 @@ export interface Applies extends BaseApplies {
   flags?: string[];
   /** Client flags that must be off (e.g. xbrl: plain AOC-4 only when the company doesn't file in XBRL). */
   notFlags?: string[];
-  /** Facts the engine works out: AUDITOR_TERM_ENDS (current auditor's term ends at this FY's AGM), FIRST_FY (FY of incorporation). */
-  conditions?: ('AUDITOR_TERM_ENDS' | 'FIRST_FY')[];
+  /** Facts the engine works out: AUDITOR_TERM_ENDS (current auditor's term ends at this FY's AGM), FIRST_FY (FY of incorporation), MGT8 and SECRETARIAL_AUDIT (compliance/thresholds.ts). */
+  conditions?: ('AUDITOR_TERM_ENDS' | 'FIRST_FY' | 'MGT8' | 'SECRETARIAL_AUDIT')[];
 }
 
 export type { LateFee };
