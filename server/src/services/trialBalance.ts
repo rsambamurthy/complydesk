@@ -16,16 +16,40 @@ import { isNoteLine, itemsFor, LINE_TOTAL, noteValues, suggestItem, validItem, t
 import { inPack } from './xbrl.js';
 import { replaceBreakups } from './xbrlNotes.js';
 import { pack } from '../xbrl/pack.js';
+import { buildLlpFigures, checkLlp, LLP_LINE, LLP_LINES, LLP_TARGETS, llpFromFormData, llpKey, suggestLlpLine, toLlpFigures } from '../financials/llpStatements.js';
 
 const { obligations: o, tbMappings: m } = schema;
-/** Filings whose statements a trial balance can fill: AOC-4 (standalone statements; not the consolidated AOC-4 CFS). */
-const TB_FORMS = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL'];
+/** Filings whose statements a trial balance can fill: AOC-4 (standalone statements; not the consolidated AOC-4 CFS) and
+ * LLP Form 8 (Part B heads, financials/llpStatements.ts). */
+const TB_FORMS = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL', 'LLP8'];
+type Figs = Record<string, { cy: number | null; py: number | null }>;
+/** The statements a filing's trial balance fills: Schedule III lines (AOC-4) or Form 8 heads (LLP). */
+function kitFor(ruleCode: string) {
+  if (ruleCode === 'LLP8') return {
+    targets: LLP_TARGETS, suggest: suggestLlpLine, build: buildLlpFigures, toFigures: (b: Partial<Record<Year, any>>) => toLlpFigures(b) as Figs,
+    lines: LLP_LINES.map((l) => ({ key: l.key, label: l.label, total: !!l.total })), current: (fd: Record<string, string>) => llpFromFormData(fd) as Figs,
+    key: llpKey, keep: ['reserves', 'pbt', 'pat', 'toReserves'], label: (k: string) => LLP_LINE[k]?.label ?? k,
+  };
+  return {
+    targets: TARGETS, suggest: suggestLine, build: buildFigures, toFigures: (b: Partial<Record<Year, any>>) => toFigures(b) as Figs,
+    lines: linesOf('standalone').map((l) => ({ key: l.key, label: l.label, total: !!l.total })), current: (fd: Record<string, string>) => figuresFromFormData(fd) as Figs,
+    key: (line: string, y: Year) => fsKey(line, y), keep: ['pbt', 'pat', 'reserves'], label: (k: string) => LINE[k]?.label ?? k,
+  };
+}
+/** Partners' totals at the year end (LLP Form 8 checks the contribution against Form 11). */
+async function partnerTotals(tenantId: string, clientId: string, fy: number) {
+  const end = `${fy + 1}-03-31`;
+  const ps = (await db.select().from(schema.people).where(and(eq(schema.people.tenantId, tenantId), eq(schema.people.clientId, clientId))))
+    .filter((p) => (p.designation === 'DESIGNATED_PARTNER' || p.designation === 'PARTNER') && (!p.appointedOn || p.appointedOn <= end) && (!p.ceasedOn || p.ceasedOn > end));
+  const sum = (k: 'contributionAgreed' | 'contributionReceived') => (ps.length && ps.every((p) => p[k] !== null) ? ps.reduce((s, p) => s + Number(p[k]), 0) : null);
+  return { obligation: sum('contributionAgreed'), received: sum('contributionReceived') };
+}
 const YEARS: Year[] = ['cy', 'py'];
 type Stored = { fileName: string; uploadedAt: string; ledgers: Ledger[]; dr: number; cr: number };
 
 async function filing(tenantId: string, obligationId: string) {
   const ob = await getObligation(tenantId, obligationId);
-  if (!TB_FORMS.includes(ob.ruleCode)) throw new HttpError(400, 'A trial balance fills the financial statements of an AOC-4 filing');
+  if (!TB_FORMS.includes(ob.ruleCode)) throw new HttpError(400, 'A trial balance fills the financial statements of an AOC-4 or LLP Form 8 filing');
   const [row] = await db.select({ tb: o.tb, formData: o.formData }).from(o).where(and(eq(o.id, ob.id), eq(o.tenantId, tenantId)));
   return { ob, tb: (row?.tb ?? {}) as Record<string, Stored>, formData: (row?.formData ?? {}) as Record<string, string> };
 }
@@ -43,8 +67,9 @@ async function notePack(tenantId: string, ob: { id: string; ruleCode: string }):
 }
 
 /** How each ledger's line and note item are chosen: the firm's saved choice, else the suggestion. */
-function choosers(saved: Awaited<ReturnType<typeof mappings>>, np: NotePack | null) {
-  const lineOf = (l: Ledger) => saved.lines.get(ledgerKey(l.name)) ?? suggestLine(l);
+function choosers(saved: Awaited<ReturnType<typeof mappings>>, np: NotePack | null, kit: ReturnType<typeof kitFor>) {
+  // A saved choice that isn't one of these statements' lines (e.g. the client changed type) goes back to the suggestion.
+  const lineOf = (l: Ledger) => { const s = saved.lines.get(ledgerKey(l.name)); return s && kit.targets.includes(s) ? s : kit.suggest(l); };
   const itemOf = (l: Ledger, line: string | null) => {
     if (!np || !isNoteLine(line)) return null;
     const s = saved.items.get(ledgerKey(l.name));
@@ -58,11 +83,12 @@ export async function tbView(tenantId: string, obligationId: string) {
   const { ob, tb, formData } = await filing(tenantId, obligationId);
   const saved = await mappings(tenantId, ob.clientId);
   const np = await notePack(tenantId, ob);
-  const { lineOf, itemOf } = choosers(saved, np);
+  const kit = kitFor(ob.ruleCode);
+  const { lineOf, itemOf } = choosers(saved, np, kit);
   const built: Partial<Record<Year, Built>> = {};
   const years = YEARS.filter((y) => tb[y]).map((y) => {
     const t = tb[y];
-    const b = buildFigures(t.ledgers, lineOf);
+    const b = kit.build(t.ledgers, lineOf);
     built[y] = b;
     return {
       year: y, fileName: t.fileName, uploadedAt: t.uploadedAt, dr: t.dr, cr: t.cr, difference: b.difference,
@@ -73,19 +99,19 @@ export async function tbView(tenantId: string, obligationId: string) {
       unmapped: b.unmapped.length,
     };
   });
-  const figures = toFigures(built);
-  const current = figuresFromFormData(formData);
-  const lines = linesOf('standalone').map((l) => ({
-    key: l.key, label: l.label, total: !!l.total,
+  const figures = kit.toFigures(built);
+  const current = kit.current(formData);
+  const lines = kit.lines.map((l) => ({
+    key: l.key, label: l.label, total: l.total,
     cy: figures[l.key]?.cy ?? (built.cy ? 0 : null), py: figures[l.key]?.py ?? (built.py ? 0 : null),
     nowCy: current[l.key]?.cy ?? null, nowPy: current[l.key]?.py ?? null,
   }));
-  const checks = years.length ? checkStatements(figures) : [];
+  const checks = !years.length ? [] : ob.ruleCode === 'LLP8' ? checkLlp(figures, await partnerTotals(tenantId, ob.clientId, ob.fy)) : checkStatements(figures);
   // Note items by line (AOC-4 XBRL): what a ledger on that line may go to; the rest of the line goes to its rest item.
   const noteItems = np ? Object.fromEntries((Object.keys(LINE_TOTAL) as (keyof typeof LINE_TOTAL)[]).map((line) => [line, itemsFor(line, np).map((i) => ({ key: i.key, label: i.label }))])) : null;
   return {
     obligationId: ob.id, years, lines, checks, noteItems,
-    targets: TARGETS.map((k) => ({ key: k, label: k === 'openingStock' ? 'Opening stock (for change in inventories)' : k === 'leaveOut' ? 'Leave out' : LINE[k]?.label ?? k })),
+    targets: kit.targets.map((k) => ({ key: k, label: k === 'openingStock' ? (ob.ruleCode === 'LLP8' ? 'Opening stock (for increase / decrease in stocks)' : 'Opening stock (for change in inventories)') : k === 'leaveOut' ? 'Leave out' : kit.label(k) })),
   };
 }
 
@@ -121,12 +147,13 @@ export async function removeTb(tenantId: string, obligationId: string, year: Yea
 /** Saves the firm's choice of line for ledgers (by name) for this client; null goes back to the suggestion. */
 export async function mapLedgers(tenantId: string, obligationId: string, map: Record<string, string | null>, notes: Record<string, string | null> = {}) {
   const { ob } = await filing(tenantId, obligationId);
+  const kit = kitFor(ob.ruleCode);
   const set: { ledger: string; line: string }[] = []; const clear: string[] = [];
   for (const [name, line] of Object.entries(map)) {
     const k = ledgerKey(name);
     if (!k) continue;
     if (line === null || line === '') { clear.push(k); continue; }
-    if (!TARGETS.includes(line)) throw new HttpError(400, `“${line}” is not a line of the statements`);
+    if (!kit.targets.includes(line)) throw new HttpError(400, `“${line}” is not a line of the statements`);
     set.push({ ledger: k, line });
   }
   if (clear.length) await db.delete(m).where(and(eq(m.tenantId, tenantId), eq(m.clientId, ob.clientId), inArray(m.ledger, clear)));
@@ -166,19 +193,20 @@ export async function applyTb(tenantId: string, obligationId: string) {
   if (!v.years.length) throw new HttpError(400, 'Upload a trial balance first');
   const open = v.years.filter((y) => y.unmapped);
   if (open.length) throw new HttpError(400, `Choose a line for every ledger first (${open.map((y) => `${y.unmapped} in ${y.year === 'cy' ? 'this year' : 'the previous year'}`).join(', ')}) — or choose “Leave out”.`);
+  const { ob, tb } = await filing(tenantId, obligationId);
+  const kit = kitFor(ob.ruleCode);
   const values: Record<string, string> = {};
   for (const y of v.years) for (const l of v.lines) {
     const x = y.year === 'cy' ? l.cy : l.py;
-    values[fsKey(l.key, y.year)] = x === null || x === 0 && !l.total && !['pbt', 'pat', 'reserves'].includes(l.key) ? '' : String(x);
+    values[kit.key(l.key, y.year)] = x === null || x === 0 && !l.total && !kit.keep.includes(l.key) ? '' : String(x);
   }
   await saveInputs(tenantId, obligationId, values);
   // AOC-4 XBRL: the break-ups of the lines whose ledgers have note items.
   type NotesApplied = { written: number; cleared: number; lines: string[] };
   let notes = null as NotesApplied | null;
-  const { ob, tb } = await filing(tenantId, obligationId);
   const np = await notePack(tenantId, ob);
   if (np) {
-    const { lineOf, itemOf } = choosers(await mappings(tenantId, ob.clientId), np);
+    const { lineOf, itemOf } = choosers(await mappings(tenantId, ob.clientId), np, kit);
     for (const y of v.years) {
       const period = y.year === 'cy' ? 'CY' : 'PY';
       const r = noteValues(tb[y.year].ledgers, lineOf, itemOf, np, period);

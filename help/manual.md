@@ -113,7 +113,7 @@ Each client company's record drives its compliance calendar: change a record and
 A client can be a **private limited company**, a **One Person Company**, a **public limited company** or an **LLP**. Pick the type on the client form; the calendar follows it:
 
 - **Public company** (CIN with PLC): four board meetings a year, AGM, AOC-4, MGT-7 and ADT-1 as for a private company that isn't small. Tick *Listed* for a listed company — it gets MGT-15 (report on the AGM, within 30 days of it). Tick *Shares in demat* for the half-yearly PAS-6 (unlisted public companies, and private companies that aren't small).
-- **LLP** (enter the LLPIN, such as AAB-1234, in the CIN field): LLP Form 11 by 30 May and LLP Form 8 by 30 October; LLP Form 3, 4 and 15 when the agreement, partners or registered office change; DIR-3 KYC for each designated partner. Add partners on the Directors tab with the designation *Designated Partner* or *Partner*. With income tax tracked, the LLP's return is due 31 July (31 October with a tax audit).
+- **LLP** (enter the LLPIN, such as AAB-1234, in the CIN field): LLP Form 11 by 30 May and LLP Form 8 by 30 October; LLP Form 3, 4 and 15 when the agreement, partners or registered office change; DIR-3 KYC for each designated partner. Add partners on the **Partners** tab (it replaces Directors & KMP for an LLP) with the designation *Designated Partner* or *Partner*, their DIN / DPIN, and each partner's **obligation of contribution** and **contribution received** — Form 11 and Form 8 total them. Tick *Body corporate partner* for a company or LLP that is a partner. With income tax tracked, the LLP's return is due 31 July (31 October with a tax audit).
 - **Directors appointed during the year**: enter the date the DIN was allotted; the first DIR-3 KYC then falls by 30 June of the third financial year after the one in which the DIN was allotted (for example, a DIN allotted in 2025-26 files first by 30 June 2029).
 
 ### Adding clients — three ways
@@ -364,11 +364,11 @@ Good to know:
 
 ## 9. MCA form data and the form filler
 
-For MGT-7, MGT-7A, AOC-4, DIR-12, ADT-1 and PAS-3, Statutra lays out every field of the MCA V3 form in order, filled from the records, and a Chrome extension can type them into the portal for you.
+For MGT-7, MGT-7A, AOC-4, DIR-12, ADT-1, PAS-3, LLP Form 11, LLP Form 8 and more, Statutra lays out every field of the MCA V3 form in order, filled from the records, and a Chrome extension can type them into the portal for you.
 
 ### MCA form data
 
-Packs exist for MGT-7 / MGT-7A, AOC-4, DIR-12, ADT-1, PAS-3, DPT-3, MSME-1, CHG-1, CHG-4, MGT-14, SH-7 and INC-22. CHG-1 and CHG-4 take the charge from the client's register of charges; MGT-14, SH-7 and INC-22 take the meeting and resolution that created the filing.
+Packs exist for MGT-7 / MGT-7A, AOC-4, DIR-12, ADT-1, PAS-3, DPT-3, MSME-1, CHG-1, CHG-4, MGT-14, SH-7, INC-22 and, for LLPs, LLP Form 11, LLP Form 8 and LLP Form 4. CHG-1 and CHG-4 take the charge from the client's register of charges; MGT-14, SH-7 and INC-22 take the meeting and resolution that created the filing.
 
 1.  Open the filing → **Open … form data**.
 
@@ -385,6 +385,12 @@ Packs exist for MGT-7 / MGT-7A, AOC-4, DIR-12, ADT-1, PAS-3, DPT-3, MSME-1, CHG-
 ![MCA form data for MGT-7](/help/image14.png)
 
 *MCA form data for an MGT-7: every field in order, its source, and a Copy button.*
+
+### LLP Form 11 and Form 8
+
+- **LLP Form 11** (annual return, by 30 May): the partners in office on 31 March, their contribution and the totals come from the Partners tab; the changes during the year are listed. Type the turnover, and Statutra says who certifies — a practising company secretary when the obligation of contribution exceeds ₹50 lakh or the turnover exceeds ₹5 crore, otherwise a designated partner.
+- **LLP Form 8** (statement of account and solvency, by 30 October): Part B has every head of the statement of assets and liabilities and of income and expenditure, for this year and the previous year. Type them, or upload the LLP's **trial balance** below the form: each ledger gets a Form 8 head (partners' capital → contribution received, current accounts and drawings → reserves, rent → administrative expenses, audit fee → payment to auditors…), the figures add up and are checked — including that contribution received matches Form 11 — and **Use as the financial statements** fills Part B. The turnover and contribution declarations and who certifies (the auditor when turnover exceeds ₹40 lakh or the obligation of contribution exceeds ₹25 lakh) are worked out.
+- **LLP Form 4** (partner admitted or ceased): add the event from the calendar with the partner; the pack takes the partner's details and contribution. When Statutra reads an LLP's papers, a partner change is proposed as Form 4.
 
 ### MCA form filler (Chrome extension)
 

@@ -35,3 +35,13 @@ Code: specs as data in `server/src/eforms/forms.ts`; pure builder `eforms/build.
 | INC-22 | New address from Details, effective date, premises (NOC asked when not owned), police station, geo-location |
 
 `FormCtx` now carries `charges` (register of charges) and `fromMeeting` (the meeting item whose `createdObligationIds` holds the filing). Labels follow the forms as we know them — to be checked against MCA's current instruction kits by a practising CS.
+
+
+## LLP packs (Jan 2027)
+| Form | Comes from |
+|---|---|
+| LLP Form 11 | Partners in office on 31 March (designation, DIN / DPIN, individual or body corporate, obligation of contribution, contribution received — on the person record); counts of designated partners / partners; totals worked out (blank until every partner has both amounts); changes during the year (admitted / ceased); turnover, penalties and compounding typed; certification: a practising CS when the obligation of contribution exceeds ₹50 lakh or turnover exceeds ₹5 crore (rule 25(2)), else a designated partner other than the signatory |
+| LLP Form 8 | LLP details and the partners' total obligation; Part A solvency (books kept, able to pay debts); the turnover (> ₹40 lakh) and contribution (> ₹25 lakh) declarations worked out from Part B and the partners; Part B heads `llp.<head>.cy/py` (typed or from a trial balance — docs/trial-balance.md); contingent liabilities; certification by the auditor when either limit is crossed (MCA's instruction kit), with a note when only one is (rule 24(8)'s proviso reads "or") |
+| LLP Form 4 | The partner and the event date, like DIR-12: purpose from the person's dates, DIN / DPIN, individual or body corporate, obligation of contribution, designated partners after the change |
+
+Heads, checks and thresholds are pure in `server/src/financials/llpStatements.ts` (`LLP_BALANCE`, `LLP_INCOME`, `checkLlp`, `form8Certifier`, `form11Certifier`); tests `tests/llp.test.ts`; smoke `scripts/smoke-llp.ts`. Partner amounts: `people.contribution_agreed`, `contribution_received`, `body_corporate` (validators: a designated partner needs a DIN unless a body corporate; received ≤ obligation; amounts only for partners). Reading board papers for an LLP offers only the LLP's event filings, and a DIR-12 / INC-22 read from its papers becomes LLP Form 4 / Form 15 (`EQUIVALENT` in `extract/normalise.ts`).

@@ -3,7 +3,8 @@
  * buildForm turns a spec + the client's records into what the screen and the Excel show, with what's still missing.
  * MCA V3 forms are web forms filled on the portal; the pack is what the person copies in (CIN pre-fills the rest there).
  */
-export interface Person { id: string; name: string; din: string | null; pan: string | null; email: string | null; designation: string; appointedOn: string | null; ceasedOn: string | null }
+export interface Person { id: string; name: string; din: string | null; pan: string | null; email: string | null; designation: string; appointedOn: string | null; ceasedOn: string | null;
+  /** LLP partners (Form 11). */ contributionAgreed?: string | number | null; contributionReceived?: string | number | null; bodyCorporate?: boolean }
 export interface Holder { name: string; pan: string | null; folio: string | null; shareClass: string; shares: number; faceValue: string }
 export interface Auditor { firmName: string; frn: string | null; appointedOn: string | null; termFromFy: number | null; termToFy: number | null; current: boolean }
 export interface MeetingLite { type: 'BOARD' | 'AGM' | 'EGM'; date: string; present: number | null; entitled: number | null }

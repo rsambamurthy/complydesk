@@ -213,6 +213,11 @@ export const people = pgTable('people', {
   nationality: text('nationality'),
   occupation: text('occupation'),
   membershipNo: text('membership_no'),
+  /** LLP partners (Form 11): obligation of contribution and contribution received and accounted for, in rupees;
+   * a body corporate partner acts through a nominee. */
+  contributionAgreed: numeric('contribution_agreed'),
+  contributionReceived: numeric('contribution_received'),
+  bodyCorporate: boolean('body_corporate').notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [index('people_client_ix').on(t.clientId)]);
 

@@ -31,6 +31,7 @@ export interface Client {
 export interface Person {
   id: string; clientId: string; name: string; din: string | null; pan: string | null; email: string | null; designation: string;
   appointedOn: string | null; ceasedOn: string | null; dscExpiry: string | null; dinAllottedOn: string | null; kycLastFiledFy: number | null;
+  contributionAgreed?: string | null; contributionReceived?: string | null; bodyCorporate?: boolean;
 }
 export interface Shareholder { id: string; name: string; pan: string | null; folio: string | null; shareClass: string; shares: number; faceValue: string }
 export interface Auditor { id: string; firmName: string; frn: string | null; appointedOn: string | null; termFromFy: number | null; termToFy: number | null; current: boolean }

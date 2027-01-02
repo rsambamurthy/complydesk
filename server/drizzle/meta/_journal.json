@@ -190,6 +190,13 @@
       "when": 1798895319700,
       "tag": "0026_plan_features",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798903062471,
+      "tag": "0027_llp_partners",
+      "breakpoints": true
     }
   ]
 }

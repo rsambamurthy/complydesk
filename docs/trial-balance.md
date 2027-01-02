@@ -1,4 +1,4 @@
-# Trial balance → financial statements (AOC-4)
+# Trial balance → financial statements (AOC-4, LLP Form 8)
 
 On an AOC-4 or AOC-4 XBRL filing (standalone statements), the firm uploads the client's trial balance for this year and,
 if it wants, the previous year. Each ledger gets a Schedule III line; the ledgers add up into the statements, which are
@@ -60,3 +60,16 @@ the complete C&I and Ind AS demos with their P&L break-ups from a trial balance 
 Stored: `obligations.tb` (per year: file name, ledgers, debits, credits). Web: `components/TrialBalance.tsx` on the form pack.
 
 Smoke `scripts/smoke-import.ts`; tests `tests/trialBalance.test.ts`, `tests/tbNotes.test.ts`; e2e `e2e/import.spec.ts`.
+
+
+## LLP Form 8
+On an LLP Form 8 filing the same screen maps ledgers to the **Part B heads** (`financials/llpStatements.ts`: `LLP_TARGETS`,
+`suggestLlpLine`, `buildLlpFigures`) instead of Schedule III lines. The suggestion starts from the Schedule III suggestion and
+moves it to the Form 8 head (share capital → contribution received, borrowings → secured / unsecured loans by the ledger or
+group name, other expenses → administrative / selling / power and fuel / payment to auditors / insurance / stores by name);
+partners' capital accounts → contribution received, current accounts and drawings → reserves and surplus, accumulated
+depreciation → less: depreciation. Net fixed assets, net turnover, totals, profit before and after tax are worked out; the
+year's profit goes to reserves (profit transferred to reserves = profit after tax). Checks (`checkLlp`) include the contribution
+against the partners' total received on record (Form 11 must match Form 8). Using it writes `llp.<head>.cy/py`.
+Which statements a filing gets is `kitFor(ruleCode)` in `services/trialBalance.ts`; a saved ledger choice that isn't one of the
+filing's heads falls back to the suggestion. Note items are AOC-4 XBRL only.

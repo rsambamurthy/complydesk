@@ -60,6 +60,8 @@ export function toDesignation(v: unknown): (typeof DESIGNATIONS)[number] {
   if (/whole[\s-]*time/.test(t)) return 'WHOLE_TIME_DIRECTOR';
   if (/nominee/.test(t)) return 'NOMINEE_DIRECTOR';
   if (/independent/.test(t)) return 'INDEPENDENT_DIRECTOR';
+  if (/designated partner/.test(t)) return 'DESIGNATED_PARTNER';
+  if (/\bpartner\b/.test(t)) return 'PARTNER';
   if (/secretary|\bcs\b/.test(t)) return 'CS';
   if (/financial|\bcfo\b/.test(t)) return 'CFO';
   if (/executive officer|\bceo\b|manager/.test(t)) return 'CEO';
@@ -80,7 +82,7 @@ function readCompany(c: Any = {}, check: Record<string, string>) {
     email: clean(c.email)?.toLowerCase() ?? null, authorisedCapital: toMoney(c.authorisedCapital), paidUpCapital: toMoney(c.paidUpCapital),
   };
   if (cin && !CIN_RE.test(cin)) check['client.cin'] = 'Doesn’t look like a CIN — check it';
-  else if (cin && !out.companyType) check['client.companyType'] = 'Only private companies and OPCs are covered for now';
+  else if (cin && !out.companyType) check['client.companyType'] = 'Couldn’t tell the type from the CIN — choose it';
   if (c.incorporationDate && !out.incorporationDate) check['client.incorporationDate'] = `Couldn’t read the date “${c.incorporationDate}”`;
   if (out.cin && out.companyType) validate(clientInput, out, 'client', check);
   return out;
@@ -232,6 +234,8 @@ export interface ProposedEvent {
   personAction: 'ADD' | 'CEASE' | null; personId: string | null; onCalendar: boolean;
 }
 
+/** Company ↔ LLP forms for the same event. */
+const EQUIVALENT: Record<string, string> = { DIR12: 'LLP4', LLP4: 'DIR12', INC22: 'LLP15', LLP15: 'INC22' };
 const plusDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 /** Pure: events read from board papers → filings to propose, matched to the client's people and calendar. */
@@ -242,7 +246,9 @@ export function proposeEvents(raw: Any, rules: EventRuleLite[], people: PersonLi
   // Keep only events matched to a filing; move "check this" notes from the model's numbering to ours.
   const kept: { e: Any; rule: EventRuleLite; from: number }[] = [];
   list.forEach((e, i) => {
-    const rule = rules.find((r) => r.code === String(e?.ruleCode ?? '').toUpperCase().replace(/[^A-Z0-9_]/g, ''));
+    const code = String(e?.ruleCode ?? '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    // The company form named for an LLP (or the other way round): the matching filing for this client.
+    const rule = rules.find((r) => r.code === code) ?? rules.find((r) => r.code === EQUIVALENT[code]);
     if (rule) kept.push({ e, rule, from: i }); else if (e?.summary) warnings.push(`Not matched to a filing: “${clean(e.summary)}”.`);
   });
   const moved: Record<string, string> = {};
@@ -262,7 +268,7 @@ export function proposeEvents(raw: Any, rules: EventRuleLite[], people: PersonLi
     const who = name || din ? people.find((p) => (din && p.din === din) || (!!name && nameMatch(p.name, name) >= 0.99)) ?? null : null;
     const change = String(e.change ?? '').toUpperCase();
     const personAction = !name ? null : change === 'APPOINTED' && !who ? 'ADD' : change === 'RESIGNED' && who && !who.ceasedOn ? 'CEASE' : null;
-    if (name && !who && change !== 'APPOINTED') check[`events.${n}.person`] = `${name} isn’t on the Directors list — check`;
+    if (name && !who && change !== 'APPOINTED') check[`events.${n}.person`] = `${name} isn’t on the ${rule.code === 'LLP4' ? 'Partners' : 'Directors'} list — check`;
     const personId = who?.id ?? null;
     return {
       ruleCode: rule.code, form: rule.form, title: rule.title, days: rule.days, eventDate, dueDate: eventDate ? plusDays(eventDate, rule.days) : null,

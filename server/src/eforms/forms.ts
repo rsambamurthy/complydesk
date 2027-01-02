@@ -5,6 +5,7 @@
  */
 import type { FieldSpec, FormCtx, FormSpec, PartSpec, Person } from './build.js';
 import { agmLastDate, firstFy, fyLabel } from '../compliance/dates.js';
+import { LLP_BALANCE, LLP_INCOME, llpFromFormData, llpKey, form8Certifier, form11Certifier } from '../financials/llpStatements.js';
 import { BALANCE_SHEET, PROFIT_LOSS, ALL_LINES, fsKey, figuresFromFormData, netWorth, type Col, type StatementsKind } from '../financials/statements.js';
 
 const fmt = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }) : null);
@@ -598,10 +599,176 @@ const inc22: FormSpec = {
   ],
 };
 
+
+// ---- LLPs: Form 11 (annual return), Form 8 (statement of account and solvency), Form 4 (partner changes) -------
+const isPartnerP = (p: Person) => p.designation === 'DESIGNATED_PARTNER' || p.designation === 'PARTNER';
+const amt = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+const partnersOn = (c: FormCtx, on: string) => c.people.filter((p) => isPartnerP(p) && inOffice(p, on));
+/** Partners' totals as at a date; null when any partner's figure is missing. */
+const contributions = (c: FormCtx, on: string) => {
+  const ps = partnersOn(c, on);
+  const sum = (k: 'contributionAgreed' | 'contributionReceived') => (ps.length && ps.every((p) => amt(p[k]) !== null) ? ps.reduce((s, p) => s + (amt(p[k]) ?? 0), 0) : null);
+  return { obligation: sum('contributionAgreed'), received: sum('contributionReceived') };
+};
+const llpDetails = (extra: FieldSpec[] = []): FieldSpec[] => [
+  { key: 'llpin', label: 'LLPIN', aliases: ['LLPIN/FLLPIN', 'Limited Liability Partnership Identification Number'], value: (c) => c.client.cin, help: 'Enter it first — the portal pre-fills the LLP’s details from it.' },
+  { key: 'name', label: 'Name of the LLP', aliases: ['Name of LLP/FLLP', 'Name of LLP'], value: (c) => c.client.name },
+  { key: 'pan', label: 'PAN of the LLP', aliases: ['Income-tax PAN of the LLP'], input: { scope: 'client' } },
+  { key: 'regOffice', label: 'Address of the registered office', aliases: ['Address of registered office of LLP', 'Registered office address'], value: (c) => c.client.registeredOffice, fixAt: 'details' },
+  { key: 'email', label: 'Email ID of the LLP', aliases: ['Email ID'], value: (c) => c.client.email, fixAt: 'details' },
+  ...extra,
+];
+const fyEndField = (label: string, aliases: string[] = []): FieldSpec => ({ key: 'fyEnd', label, aliases, value: (c) => fmt(fyEnd(c.ob.fy)) });
+
+const llp11: FormSpec = {
+  form: 'LLP Form 11', title: 'Annual return of LLP',
+  note: 'Within 60 days of the close of the financial year (30 May). Signed by the designated partners with DSC. Total contribution received must match Form 8 for the same year.',
+  parts: (c) => {
+    const end = fyEnd(c.ob.fy);
+    const ps = partnersOn(c, end);
+    const tot = contributions(c, end);
+    const turnover = amt(c.formData.turnover);
+    const cert = form11Certifier({ turnover, obligation: tot.obligation });
+    const count = (dp: boolean, body: boolean) => ps.filter((p) => (p.designation === 'DESIGNATED_PARTNER') === dp && !!p.bodyCorporate === body).length;
+    const changes = c.people.filter(isPartnerP).flatMap((p) => [
+      ...(p.appointedOn && p.appointedOn >= fyStart(c.ob.fy) && p.appointedOn <= end ? [[p.name, p.din ?? p.pan, DESIG[p.designation] ?? p.designation, fmt(p.appointedOn), 'Admitted']] : []),
+      ...(p.ceasedOn && p.ceasedOn >= fyStart(c.ob.fy) && p.ceasedOn <= end ? [[p.name, p.din ?? p.pan, DESIG[p.designation] ?? p.designation, fmt(p.ceasedOn), 'Ceased']] : []),
+    ]);
+    return [
+      { title: 'LLP details', fields: [
+        ...llpDetails(),
+        fyEndField('Annual return for the financial year ending on', ['Financial year ending on']),
+        { key: 'businessClass', label: 'Business classification of the LLP', input: { scope: 'client', type: 'select', options: ['Business', 'Profession', 'Service', 'Occupation', 'Others'], default: 'Business' } },
+        { key: 'mainActivityCode', label: 'Principal business activity — code', aliases: ['Business activity code'], input: { scope: 'client' }, help: 'From the MCA activity code list.' },
+        { key: 'mainActivityDesc', label: 'Principal business activity — description', aliases: ['Description of business activity'], input: { scope: 'client' } },
+      ] },
+      { title: 'Partners and contribution', fields: [
+        { key: 'dpIndividual', label: 'Designated partners — individuals having DIN / DPIN', value: () => count(true, false), fixAt: 'directors' },
+        { key: 'dpBody', label: 'Designated partners — nominees of bodies corporate', value: () => count(true, true) },
+        { key: 'pIndividual', label: 'Partners — individuals', value: () => count(false, false) },
+        { key: 'pBody', label: 'Partners — bodies corporate', value: () => count(false, true) },
+        { key: 'totalPartners', label: 'Total number of partners (including designated partners)', value: () => ps.length || null, fixAt: 'directors', help: 'Add partners on the client’s Directors tab.' },
+        { key: 'totalObligation', label: 'Total obligation of contribution of partners of the LLP (₹)', aliases: ['Total obligation of contribution of partners of the LLP (in Rs.)'], value: () => num(tot.obligation), fixAt: 'directors', help: 'Enter each partner’s obligation of contribution on the Directors tab.' },
+        { key: 'totalReceived', label: 'Total contribution received from all the partners of the LLP (₹)', aliases: ['Total contribution received from all the partners of the LLP (in Rs.)'], value: () => num(tot.received), fixAt: 'directors' },
+      ], tables: [
+        { key: 'partners', title: 'Designated partners and partners as at the end of the year (for MCA’s Excel file)', columns: ['Name', 'Designation', 'DIN / DPIN / PAN', 'Individual / body corporate', 'Obligation of contribution (₹)', 'Contribution received and accounted for (₹)', 'Date of appointment'],
+          rows: () => ps.map((p) => [p.name, DESIG[p.designation] ?? p.designation, p.din ?? p.pan, p.bodyCorporate ? 'Body corporate' : 'Individual', amt(p.contributionAgreed), amt(p.contributionReceived), fmt(p.appointedOn)]), empty: 'No partners on file.' },
+        { key: 'changes', title: 'Changes in partners during the year (each filed in Form 4)', columns: ['Name', 'DIN / PAN', 'Designation', 'Date', 'Change'], rows: () => changes, empty: 'No changes during the year.' },
+      ] },
+      { title: 'Turnover, penalties and compounding', fields: [
+        { key: 'turnover', label: 'Turnover of the LLP for the financial year (₹)', input: { scope: 'filing', type: 'number' }, help: 'From the year’s accounts (the same figure goes into Form 8 later).' },
+        { key: 'turnoverExceeds', label: 'Whether turnover of the LLP exceeds ₹5 crore', value: () => (turnover === null ? null : turnover > 5_00_00_000 ? 'Yes' : 'No') },
+        { key: 'penalty', label: 'Details of penalty imposed on the LLP / partners, if any', input: { scope: 'filing', default: 'Nil' } },
+        { key: 'compounding', label: 'Details of compounding of offences, if any', input: { scope: 'filing', default: 'Nil' } },
+      ] },
+      { title: 'Certification', fields: [
+        { key: 'certifiedBy', label: 'Certificate by', value: () => (tot.obligation === null || turnover === null ? null : cert.by === 'CS' ? `Company secretary in whole-time practice (${cert.reasons.join('; ')})` : 'Designated partner (other than the signatory)'), help: 'A practising CS certifies when the obligation of contribution exceeds ₹50 lakh or turnover exceeds ₹5 crore (rule 25(2)).' },
+        { key: 'csCategory', label: 'Whether associate or fellow', input: { scope: 'filing', type: 'select', options: ['Associate', 'Fellow'] }, show: () => cert.by === 'CS' },
+        { key: 'csMembership', label: 'Membership number of the company secretary', input: { scope: 'filing' }, show: () => cert.by === 'CS' },
+        { key: 'csCop', label: 'Certificate of practice number', input: { scope: 'filing' }, show: () => cert.by === 'CS' },
+        { key: 'certDpin', label: 'DPIN of the certifying designated partner', input: { scope: 'filing' }, show: () => cert.by !== 'CS' },
+      ] },
+    ];
+  },
+  attachments: () => [
+    { name: 'Details of companies / LLPs in which partners are directors / partners (MCA Excel file)', why: 'Required when any partner is a director or partner elsewhere' },
+    { name: 'Optional attachment(s)', why: 'Only if needed' },
+  ],
+};
+
+const llpStatementParts = (): PartSpec[] => [...LLP_BALANCE, ...LLP_INCOME].map((g) => ({
+  title: `Part B — ${g.title.toLowerCase()} (₹, current year / previous year)`,
+  fields: g.lines.flatMap((l): FieldSpec[] => (['cy', 'py'] as const).map((y) => ({
+    key: llpKey(l.key, y), label: `${l.label} — ${y === 'cy' ? 'current year' : 'previous year'}`, aliases: [l.label],
+    input: { scope: 'filing', type: 'number' }, help: l.help,
+    optional: y === 'py' || (!l.total && !['contribution', 'reserves', 'grossTurnover', 'pbt', 'pat'].includes(l.key)),
+  }))),
+}));
+const llp8: FormSpec = {
+  form: 'LLP Form 8', title: 'Statement of account and solvency',
+  note: 'Within 30 days from the end of six months of the financial year (30 Oct). Signed by two designated partners. A trial balance can fill Part B (Trial balance, below).',
+  parts: (c) => {
+    const end = fyEnd(c.ob.fy);
+    const tot = contributions(c, end);
+    const f = llpFromFormData(c.formData);
+    const turnover = f.grossTurnover.cy ?? f.netTurnover.cy;
+    const cert = form8Certifier({ turnover, obligation: tot.obligation });
+    const aud = c.auditors.find((a) => a.current);
+    return [
+      { title: 'LLP details', fields: [
+        ...llpDetails(),
+        fyEndField('Statement of account and solvency as at', ['Statement of Account and Solvency as at']),
+        { key: 'totalObligation', label: 'Total monetary value of obligation of contribution (₹)', value: () => num(tot.obligation), fixAt: 'directors', help: 'Pre-filled by the portal from Form 11 / Form 4 — check it matches.' },
+      ] },
+      { title: 'Part A — statement of solvency', fields: [
+        { key: 'booksKept', label: 'Proper books of account have been maintained', input: { scope: 'filing', type: 'select', options: ['Yes', 'No'], default: 'Yes' } },
+        { key: 'solvent', label: 'The LLP is able / not able to pay its debts in full as they become due', input: { scope: 'filing', type: 'select', options: ['Able to pay its debts in full as they become due in the normal course of business', 'Not able to pay its debts'], default: 'Able to pay its debts in full as they become due in the normal course of business' } },
+        { key: 'turnoverDecl', label: 'We declare that the turnover', value: () => (turnover === null ? null : turnover > 40_00_000 ? 'exceeds 40 lakh rupees' : 'does not exceed 40 lakh rupees'), help: 'From gross turnover in Part B.' },
+        { key: 'contributionDecl', label: 'We declare that the obligation of contribution', value: () => (tot.obligation === null ? null : tot.obligation > 25_00_000 ? 'exceeds 25 lakh rupees' : 'does not exceed 25 lakh rupees'), fixAt: 'directors' },
+        { key: 'careDecl', label: 'Partners have taken proper care for maintenance of adequate accounting records', input: { scope: 'filing', type: 'select', options: ['Yes'], default: 'Yes' } },
+      ] },
+      ...llpStatementParts(),
+      { title: 'Contingent liabilities', fields: [
+        { key: 'contingent', label: 'Whether any contingent liability', input: { scope: 'filing', type: 'select', options: ['No', 'Yes'], default: 'No' } },
+        { key: 'contingentDetails', label: 'Each contingent liability: description and amount (one per line)', input: { scope: 'filing' }, show: () => c.formData.contingent === 'Yes' },
+      ] },
+      { title: 'Certification', fields: [
+        { key: 'certifiedBy', label: 'Certificate by', value: () => (turnover === null || tot.obligation === null ? null : cert.by === 'AUDITOR' ? `Auditor of the LLP (${cert.reasons.join('; ')})` : 'Designated partner'), help: cert.onlyOne ? 'Only one limit is crossed: rule 24(8)’s proviso reads “or”, while MCA’s form asks for the auditor’s certificate — record the position taken.' : 'The auditor certifies when turnover exceeds ₹40 lakh or the obligation of contribution exceeds ₹25 lakh.' },
+        { key: 'audCategory', label: 'Category of the certifying professional', input: { scope: 'filing', type: 'select', options: ['Chartered accountant', 'Cost accountant', 'Company secretary'], default: 'Chartered accountant' }, show: () => cert.by === 'AUDITOR' },
+        { key: 'audName', label: 'Name of the auditor / firm', value: () => aud?.firmName, fixAt: 'auditor', show: () => cert.by === 'AUDITOR' },
+        { key: 'audFrn', label: 'Firm registration number', value: () => aud?.frn, fixAt: 'auditor', show: () => cert.by === 'AUDITOR', optional: true },
+        { key: 'audFellow', label: 'Whether associate or fellow', input: { scope: 'filing', type: 'select', options: ['Associate', 'Fellow'] }, show: () => cert.by === 'AUDITOR' },
+        { key: 'audMembership', label: 'Membership number', input: { scope: 'filing' }, show: () => cert.by === 'AUDITOR' },
+      ] },
+    ];
+  },
+  attachments: (c) => {
+    const tot = contributions(c, fyEnd(c.ob.fy));
+    const f = llpFromFormData(c.formData);
+    const cert = form8Certifier({ turnover: f.grossTurnover.cy ?? f.netTurnover.cy, obligation: tot.obligation });
+    return [
+      ...(cert.by === 'AUDITOR' ? [{ name: 'Audited statement of accounts and auditor’s report', why: 'Accounts audited (turnover over ₹40 lakh or contribution over ₹25 lakh)' }] : []),
+      ...(c.formData.contingent === 'Yes' ? [{ name: 'Statement of contingent liabilities', why: 'Contingent liabilities declared' }] : []),
+      { name: 'Optional attachment(s) — up to five', why: 'Only if needed' },
+    ];
+  },
+};
+
+const llp4: FormSpec = {
+  form: 'LLP Form 4', title: 'Change in designated partner / partner',
+  note: 'Within 30 days of the change. Form 9 (consent) is part of the form for a new partner and is signed with their DSC.',
+  parts: (c) => {
+    const p = person(c);
+    const purpose = purposeOf(c) ?? c.formData.purpose ?? null;
+    return [
+      { title: 'LLP', fields: llpDetails() },
+      { title: 'Change', fields: [
+        purposeOf(c) ? { key: 'purpose', label: 'Purpose', value: () => (purposeOf(c) === 'Appointment' ? 'Appointment / admission' : 'Cessation') }
+          : { key: 'purpose', label: 'Purpose', input: { scope: 'filing', type: 'select', options: ['Appointment / admission', 'Cessation', 'Change in designation', 'Change in name / address / other particulars'] }, help: 'Couldn’t tell from the partner’s dates.' },
+        { key: 'din', label: 'DIN / DPIN (or PAN)', value: () => p?.din ?? p?.pan ?? null, fixAt: 'directors' },
+        { key: 'pname', label: 'Name', value: () => p?.name ?? null, fixAt: 'directors' },
+        { key: 'designation', label: 'Designation', value: () => (p ? DESIG[p.designation] ?? p.designation : null), fixAt: 'directors' },
+        { key: 'kind', label: 'Individual / body corporate', value: () => (p ? (p.bodyCorporate ? 'Body corporate' : 'Individual') : null) },
+        { key: 'eventDate', label: purpose === 'Cessation' ? 'Date of cessation' : 'Date of appointment / change', value: (c) => fmt(c.ob.eventDate) },
+        { key: 'obligation', label: 'Obligation of contribution (₹)', value: () => num(amt(p?.contributionAgreed)), fixAt: 'directors', show: () => purpose !== 'Cessation' },
+        { key: 'received', label: 'Contribution received (₹)', value: () => num(amt(p?.contributionReceived)), fixAt: 'directors', show: () => purpose !== 'Cessation', optional: true },
+        { key: 'pemail', label: 'Email ID of the partner', value: () => p?.email ?? null, fixAt: 'directors', show: () => purpose !== 'Cessation' },
+        { key: 'dpAfter', label: 'Number of designated partners after the change', value: (c) => (c.ob.eventDate ? c.people.filter((x) => x.designation === 'DESIGNATED_PARTNER' && inOffice(x, c.ob.eventDate!)).length : null), help: 'An LLP needs at least two designated partners, one resident in India (s.7).' },
+      ] },
+    ];
+  },
+  attachments: (c) => {
+    const purpose = purposeOf(c) ?? c.formData.purpose;
+    if (purpose === 'Cessation') return [{ name: 'Proof of cessation (resignation letter / consent of the partners)' }, { name: 'Supplementary LLP agreement, if the agreement changed', why: 'File Form 3 too' }];
+    return [{ name: 'Form 9 — consent to act as designated partner (in the form)', why: 'For a designated partner' }, { name: 'Supplementary LLP agreement admitting the partner', why: 'File Form 3 for the change in the agreement' }];
+  },
+};
+
 /** Which pack a filing gets, by its rule code. */
 export const FORM_SPECS: Record<string, FormSpec> = {
   MGT7: annualReturn('MGT-7'), MGT7A: annualReturn('MGT-7A'), MGT7A_OPC: annualReturn('MGT-7A'),
   AOC4: aoc4, AOC4_OPC: aoc4, AOC4_XBRL: aoc4Xbrl, AOC4_CFS: aoc4Cfs, CRA2: cra2, CRA4: cra4, DIR12: dir12, ADT1: adt1, PAS3: pas3,
   DPT3: dpt3, MSME1: msme1, CHG1: chg1, CHG4: chg4, MGT14: mgt14, SH7: sh7, INC22: inc22,
+  LLP11: llp11, LLP8: llp8, LLP4: llp4,
 };
 export const specFor = (ruleCode: string) => FORM_SPECS[ruleCode] ?? null;

@@ -32,23 +32,28 @@ export const formToClient = (v: Record<string, any>) => {
   return { ...out, flags };
 };
 
+const isPartner = (v: Record<string, unknown>) => v.designation === 'DESIGNATED_PARTNER' || v.designation === 'PARTNER';
 export const personFields = (meta: Meta): FieldDef[] => [
   { key: 'name', label: 'Name', required: true },
   { key: 'designation', label: 'Designation', type: 'select', required: true, options: meta.designations.map((d) => ({ value: d, label: DESIGNATION[d] ?? d })) },
   { key: 'din', label: 'DIN', placeholder: '8 digits', show: (v) => String(v.designation ?? '').includes('DIRECTOR') },
+  { key: 'din', label: 'DIN / DPIN', placeholder: '8 digits', show: (v) => isPartner(v) },
+  { key: 'bodyCorporate', label: 'Body corporate partner (acts through a nominee)', type: 'checkbox', show: (v) => isPartner(v) },
+  { key: 'contributionAgreed', label: 'Obligation of contribution (₹)', type: 'number', show: (v) => isPartner(v), help: 'As in the LLP agreement — Form 11 totals these.' },
+  { key: 'contributionReceived', label: 'Contribution received and accounted for (₹)', type: 'number', show: (v) => isPartner(v) },
   { key: 'pan', label: 'PAN' },
   { key: 'email', label: 'Email', type: 'email' },
   { key: 'appointedOn', label: 'Appointed on', type: 'date' },
   { key: 'ceasedOn', label: 'Ceased on', type: 'date', help: 'Leave empty while in office.' },
   { key: 'dscExpiry', label: 'DSC expiry', type: 'date' },
-  { key: 'dinAllottedOn', label: 'DIN allotted on', type: 'date', show: (v) => String(v.designation ?? '').includes('DIRECTOR') },
+  { key: 'dinAllottedOn', label: 'DIN allotted on', type: 'date', show: (v) => String(v.designation ?? '').includes('DIRECTOR') || v.designation === 'DESIGNATED_PARTNER' },
   { key: 'fatherName', label: 'Father’s / mother’s / spouse’s name', help: 'For the register of directors and KMP.' },
   { key: 'dob', label: 'Date of birth', type: 'date' },
   { key: 'address', label: 'Residential address', type: 'textarea', wide: true },
   { key: 'nationality', label: 'Nationality', placeholder: 'Indian' },
   { key: 'occupation', label: 'Occupation' },
   { key: 'membershipNo', label: 'ICSI membership no.', show: (v) => v.designation === 'CS' },
-  { key: 'kycLastFiledFy', label: 'Last DIR-3 KYC filed in FY', type: 'number', placeholder: 'e.g. 2025 for FY 2025-26', show: (v) => String(v.designation ?? '').includes('DIRECTOR'), help: 'KYC is due every 3 FYs (by 30 June), counted from this year or the DIN allotment.' },
+  { key: 'kycLastFiledFy', label: 'Last DIR-3 KYC filed in FY', type: 'number', placeholder: 'e.g. 2025 for FY 2025-26', show: (v) => String(v.designation ?? '').includes('DIRECTOR') || v.designation === 'DESIGNATED_PARTNER', help: 'KYC is due every 3 FYs (by 30 June), counted from this year or the DIN allotment.' },
 ];
 
 export const shareholderFields: FieldDef[] = [

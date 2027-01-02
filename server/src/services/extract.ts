@@ -87,7 +87,9 @@ export async function readUpload(staff: StaffCtx, input: { docType: DocType; fil
 
 /** What board papers are matched against: the firm's event filings, the client's people and its calendar. */
 async function eventContext(tenantId: string, clientId: string) {
-  const eventRules = (await rulesFor(tenantId)).filter((r) => r.due.kind === 'AFTER_EVENT' && r.active !== false)
+  const [client] = await db.select({ companyType: schema.clients.companyType }).from(schema.clients).where(eq(schema.clients.id, clientId));
+  // Only the filings for this kind of client (an LLP's partner change is Form 4, not DIR-12).
+  const eventRules = (await rulesFor(tenantId)).filter((r) => r.due.kind === 'AFTER_EVENT' && r.active !== false && (!r.applies?.types?.length || r.applies.types.includes(client?.companyType ?? 'PRIVATE')))
     .map((r) => ({ code: r.code, form: r.form, title: r.title, event: r.event ?? null, days: (r.due as { days: number }).days }));
   const ppl = await db.select({ id: people.id, name: people.name, din: people.din, designation: people.designation, ceasedOn: people.ceasedOn }).from(people).where(eq(people.clientId, clientId));
   const existing = await db.select({ ruleCode: obligations.ruleCode, eventDate: obligations.eventDate, personId: obligations.personId }).from(obligations).where(and(eq(obligations.clientId, clientId), isNotNull(obligations.eventDate)));

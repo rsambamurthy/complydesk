@@ -83,7 +83,7 @@ export function FormPack() {
         <TabStrip>{(['standalone', 'consolidated'] as const).map((d) => <button key={d} role="tab" className={doc === d ? 'active' : ''} aria-selected={doc === d} onClick={() => setDoc(d)}>{d === 'standalone' ? 'Standalone XBRL document' : 'Consolidated XBRL document'}</button>)}</TabStrip>
       )}
       {(p.form === 'AOC-4 XBRL' || p.form === 'CRA-4') && <XbrlPanel key={`p-${doc}`} obligationId={ob.id} version={version} doc={doc} form={p.form} />}
-      {(p.form === 'AOC-4' || p.form === 'AOC-4 XBRL') && doc === 'standalone' && editable && <TrialBalance obligationId={ob.id} onApplied={reload} />}
+      {(p.form === 'AOC-4' || p.form === 'AOC-4 XBRL' || p.form === 'LLP Form 8') && doc === 'standalone' && editable && <TrialBalance obligationId={ob.id} onApplied={reload} />}
       {(p.form === 'AOC-4 XBRL' || p.form === 'CRA-4') && editable && <XbrlNotes key={`n-${doc}`} obligationId={ob.id} doc={doc} form={p.form} onSaved={() => setVersion((x) => x + 1)} />}
 
       {p.parts.map((part) => (
@@ -101,7 +101,7 @@ export function FormPack() {
                       f.input.type === 'select'
                         ? <select value={v} onChange={(e) => set(e.target.value)} className={f.missing && !v ? 'needs-check' : ''}><option value="">—</option>{f.input.options!.map((o) => <option key={o}>{o}</option>)}</select>
                         : <input type={f.input.type === 'number' ? 'number' : f.input.type === 'date' ? 'date' : 'text'} value={v} onChange={(e) => set(e.target.value)} className={f.missing && !v ? 'needs-check' : ''} placeholder={f.missing ? 'Enter' : ''} />
-                    ) : f.value ? <span className="mono">{f.value}</span> : f.missing ? <span className="overdue small">Not in the records{f.fixAt && <> — <Link to={`/clients/${ob.clientId}`}>{FIX[f.fixAt]}</Link></>}</span> : <span className="muted">—</span>}
+                    ) : f.value ? <span className="mono">{f.value}</span> : f.missing ? <span className="overdue small">Not in the records{f.fixAt && <> — <Link to={`/clients/${ob.clientId}`}>{f.fixAt === "directors" && p.form.startsWith("LLP") ? "Partners" : FIX[f.fixAt]}</Link></>}</span> : <span className="muted">—</span>}
                   </td>
                   <td style={{ width: 120 }}><span className={`badge sm ${SOURCE[f.source][1]}`}>{SOURCE[f.source][0]}</span></td>
                   <td style={{ width: 86 }}><Copy text={v || null} /></td>

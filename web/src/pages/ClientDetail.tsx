@@ -38,6 +38,9 @@ export function ClientDetail() {
   if (!data || !meta) return <Spinner />;
   const { client: c } = data;
   const active = data.people.filter((p) => !p.ceasedOn);
+  const llp = c.companyType === 'LLP';
+  const partners = active.filter((p) => p.designation === 'DESIGNATED_PARTNER' || p.designation === 'PARTNER');
+  const tabLabel = (t: (typeof TABS)[number]) => (llp && t === 'Directors & KMP' ? 'Partners' : t);
   return (
     <div className="page">
       <div className="page-head">
@@ -54,23 +57,29 @@ export function ClientDetail() {
       <div className="tiles" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))' }}>
         <div className="card tile"><span className={`tile-n ${data.summary.overdue ? 'tile-bad' : ''}`}>{data.summary.overdue}</span><span className="tile-l">Overdue</span></div>
         <div className="card tile"><span className="tile-n">{data.summary.month}</span><span className="tile-l">Due in 30 days</span></div>
-        <div className="card tile"><span className="tile-n">{active.filter((p) => p.designation.includes('DIRECTOR')).length}</span><span className="tile-l">Directors</span></div>
-        <div className="card tile"><span className="tile-n">{num(data.shareholders.reduce((s, x) => s + x.shares, 0))}</span><span className="tile-l">Shares held ({data.shareholders.length} holders)</span></div>
+        {llp ? <>
+          <div className="card tile"><span className="tile-n">{partners.length}</span><span className="tile-l">Partners ({partners.filter((p) => p.designation === 'DESIGNATED_PARTNER').length} designated)</span></div>
+          <div className="card tile"><span className="tile-n">₹{num(partners.reduce((s, p) => s + Number(p.contributionReceived ?? 0), 0))}</span><span className="tile-l">Contribution received</span></div>
+        </> : <>
+          <div className="card tile"><span className="tile-n">{active.filter((p) => p.designation.includes('DIRECTOR')).length}</span><span className="tile-l">Directors</span></div>
+          <div className="card tile"><span className="tile-n">{num(data.shareholders.reduce((s, x) => s + x.shares, 0))}</span><span className="tile-l">Shares held ({data.shareholders.length} holders)</span></div>
+        </>}
       </div>
       <section className="card">
-        <TabStrip>{TABS.filter((t) => (t !== 'Client users' || can('users.manage')) && (t !== 'Billing' || can('billing.view'))).map((t) => <button key={t} role="tab" className={tab === t ? 'active' : ''} aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</TabStrip>
+        <TabStrip>{TABS.filter((t) => (t !== 'Client users' || can('users.manage')) && (t !== 'Billing' || can('billing.view')) && !(llp && t === 'Shareholders')).map((t) => <button key={t} role="tab" className={tab === t ? 'active' : ''} aria-selected={tab === t} onClick={() => setTab(t)}>{tabLabel(t)}</button>)}</TabStrip>
         <div className="tab-panel">
           {tab === 'Compliance' && <ComplianceTab key={docsKey} d={data} meta={meta} reload={reload} onPapers={docs?.enabled ? () => setReading('papers') : undefined} />}
           {tab === 'Directors & KMP' && (
-            <ChildList title="Directors & KMP" path="people" clientId={c.id} rows={data.people} fields={personFields(meta)} reload={reload}
-              initial={{ designation: 'DIRECTOR' }} extra={can('clients.manage') && active.length > 0 && <button className="btn btn-sm btn-secondary" onClick={() => setDsc(true)}>Read DSC files</button>}
+            <ChildList title={llp ? 'Partners' : 'Directors & KMP'} path="people" clientId={c.id} rows={data.people} fields={personFields(meta)} reload={reload}
+              initial={{ designation: llp ? 'DESIGNATED_PARTNER' : 'DIRECTOR' }} extra={can('clients.manage') && active.length > 0 && <button className="btn btn-sm btn-secondary" onClick={() => setDsc(true)}>Read DSC files</button>}
               cols={[
                 { label: 'Name', cell: (p) => <><strong>{p.name}</strong>{p.ceasedOn && <span className="badge sm">Ceased {fmtDate(p.ceasedOn)}</span>}<span className="muted small block">{p.email}</span></> },
                 { label: 'Designation', cell: (p) => DESIGNATION[p.designation] ?? p.designation },
                 { label: 'DIN / PAN', cell: (p) => <span className="mono small">{p.din ?? '—'}<span className="block">{p.pan ?? ''}</span></span> },
                 { label: 'Appointed', cell: (p) => fmtDate(p.appointedOn) },
+                ...(llp ? [{ label: 'Contribution (₹) agreed / received', cell: (p: (typeof data.people)[number]) => (p.contributionAgreed === null && p.contributionReceived === null ? '' : <span className="small">{num(Number(p.contributionAgreed ?? 0))}<span className="block muted">{num(Number(p.contributionReceived ?? 0))}</span></span>) }] : []),
                 { label: 'DSC expiry', cell: (p) => <DscExpiry date={p.dscExpiry} /> },
-                { label: 'Last KYC', cell: (p) => (p.kycLastFiledFy ? fyLabel(p.kycLastFiledFy) : p.designation.includes('DIRECTOR') ? <span className="muted">—</span> : '') },
+                { label: 'Last KYC', cell: (p) => (p.kycLastFiledFy ? fyLabel(p.kycLastFiledFy) : p.designation.includes('DIRECTOR') || p.designation === 'DESIGNATED_PARTNER' ? <span className="muted">—</span> : '') },
               ]} />
           )}
           {tab === 'Shareholders' && <Shareholders d={data} reload={reload} />}

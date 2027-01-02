@@ -1,5 +1,5 @@
 /**
- * AOC-4 trial balance: upload the client's trial balance (Excel / CSV — a Tally export works) for this year and the
+ * AOC-4 / LLP Form 8 trial balance (Form 8: the Part B heads instead of Schedule III lines): upload the client's trial balance (Excel / CSV — a Tally export works) for this year and the
  * previous year, check the Schedule III line suggested for each ledger (choices are kept for the client and reused next
  * year), see the statements they make with the checks, and use them as the filing's financial statements. On AOC-4 XBRL a
  * ledger on employee benefits, finance costs, other expenses or other income also picks a note item (Salaries and wages,

@@ -89,9 +89,19 @@ export const personShape = z.object({
   dinAllottedOn: optDate,
   kycLastFiledFy: z.coerce.number().int().min(2000).max(2100).nullish().or(z.literal('').transform(() => null)),
   fatherName: optText, address: optText, dob: optDate, nationality: optText, occupation: optText, membershipNo: optText,
+  contributionAgreed: money.refine((v) => v === null || Number(v) >= 0, 'Enter an amount in rupees'),
+  contributionReceived: money.refine((v) => v === null || Number(v) >= 0, 'Enter an amount in rupees'),
+  bodyCorporate: z.preprocess((v) => v === true || /^(true|yes|y|1)$/i.test(String(v ?? '').trim()), z.boolean()),
 });
+/** LLP partners (designated or not). */
+export const isPartner = (designation: string) => designation === 'DESIGNATED_PARTNER' || designation === 'PARTNER';
 export const personInput = personShape.superRefine((p, ctx) => {
   if (p.designation.includes('DIRECTOR') && !p.din) ctx.addIssue({ code: 'custom', path: ['din'], message: 'A director needs a DIN' });
+  if (p.designation === 'DESIGNATED_PARTNER' && !p.bodyCorporate && !p.din) ctx.addIssue({ code: 'custom', path: ['din'], message: 'A designated partner needs a DIN (DPIN)' });
+  if (p.contributionAgreed !== null && p.contributionReceived !== null && Number(p.contributionReceived) > Number(p.contributionAgreed))
+    ctx.addIssue({ code: 'custom', path: ['contributionReceived'], message: 'More than the obligation of contribution — check both amounts' });
+  if (!isPartner(p.designation) && (p.contributionAgreed !== null || p.contributionReceived !== null || p.bodyCorporate))
+    ctx.addIssue({ code: 'custom', path: ['contributionAgreed'], message: 'Contribution is for LLP partners' });
 });
 
 export const shareholderInput = z.object({
