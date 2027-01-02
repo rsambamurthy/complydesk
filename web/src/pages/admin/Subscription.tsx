@@ -1,6 +1,6 @@
 /**
  * Administration → Plan & payment: the firm's Statutra plan, usage against its limits, paying online (Razorpay
- * Checkout) and Integrata's tax invoices. Works while the workspace is read-only — that is how it gets renewed.
+ * Checkout), extra XBRL filings and Integrata's tax invoices. Works while the workspace is read-only — that is how it gets renewed.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,13 +12,14 @@ import { Alert, Modal, Spinner } from '../../components/ui';
 import { InlineForm } from '../../components/Billing';
 
 type Quote = { ok: true; kind: 'NEW' | 'RENEW' | 'UPGRADE'; from: string; to: string; amount: number; note: string; cgst: number; sgst: number; igst: number; total: number } | { ok: false; reason: string };
-interface PlanRow { code: string; name: string; clients: number | null; users: number | null; price: number; blurb?: string; current: boolean; quote: Quote }
+interface PlanRow { code: string; name: string; clients: number | null; users: number | null; price: number; blurb?: string; ai: boolean; whatsapp: boolean; xbrlIncluded: number | null; xbrlExtra: number; current: boolean; quote: Quote }
+interface Xbrl { metered: boolean; included: number | null; bought: number; used: number; left: number | null; extraPrice: number; period: { from: string; to: string } | null }
 interface Summary {
   workspace: { name: string; status: string; plan: string | null; planName: string | null; paidUntil: string | null; trialEndsAt: string | null };
   usage: { clients: number; users: number }; limits: { clients: number | null; users: number | null };
-  plans: PlanRow[]; gstRate: number; billing: { gstin: string | null; address: string | null; stateCode: string | null };
+  plans: PlanRow[]; xbrl: Xbrl; gstRate: number; billing: { gstin: string | null; address: string | null; stateCode: string | null };
   gateway: { enabled: boolean; mode: 'mock' | 'test' | 'live' | null };
-  payments: { id: string; plan: string; kind: string; periodFrom: string; periodTo: string; total: number; method: string; invoiceNo: string; invoiceDate: string }[];
+  payments: { id: string; plan: string; kind: string; quantity: number | null; periodFrom: string; periodTo: string; total: number; method: string; invoiceNo: string; invoiceDate: string }[];
   states: { code: string; name: string }[];
 }
 interface Checkout { key: string; mode: string; orderId: string; amount: number; currency: string; description: string; prefill: Record<string, string>; firm: string }
@@ -64,10 +65,14 @@ export function Subscription() {
     await Promise.all([reload(), refresh()]);
   }
 
-  async function pay(plan: PlanRow) {
-    setBusy(plan.code); setMsg(undefined);
+  const pay = (plan: PlanRow) => checkout(plan.code, () => api<Checkout>('/subscription/checkout', { body: { plan: plan.code } }));
+  const [extra, setExtra] = useState(1);
+  const buyXbrl = () => checkout('xbrl', () => api<Checkout>('/subscription/xbrl-checkout', { body: { quantity: extra } }));
+
+  async function checkout(key: string, start: () => Promise<Checkout>) {
+    setBusy(key); setMsg(undefined);
     try {
-      const c = await api<Checkout>('/subscription/checkout', { body: { plan: plan.code } });
+      const c = await start();
       if (c.mode === 'mock') { setMockPay(c); return; }
       const Razorpay = await loadCheckout();
       new Razorpay({
@@ -97,6 +102,20 @@ export function Subscription() {
           <Meter label="Team members" used={data.usage.users} limit={data.limits.users} />
         </div>
         <p className="muted small" style={{ margin: 0 }}>Client-portal users (your clients’ directors) are free and not counted.</p>
+        {data.xbrl.metered && data.xbrl.period && (
+          <div className="stack" style={{ gap: 8 }}>
+            <Meter label={`XBRL filings this year (to ${fmtDate(data.xbrl.period.to)})`} used={data.xbrl.used} limit={(data.xbrl.included ?? 0) + data.xbrl.bought} />
+            <div className="muted small">{data.xbrl.included ? `${num(data.xbrl.included)} included with your plan` : 'None included with your plan'}{data.xbrl.bought ? `, ${num(data.xbrl.bought)} bought` : ''}. A filing counts once, when its XBRL file is first downloaded this year.</div>
+            {can('tenant.settings') && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="small">Buy more:</span>
+                <input type="number" min={1} max={500} value={extra} onChange={(e) => setExtra(Math.max(1, Math.min(500, Number(e.target.value) || 1)))} style={{ width: 80 }} aria-label="Number of XBRL filings" />
+                <span className="small muted">× {money(data.xbrl.extraPrice)} = {money(extra * data.xbrl.extraPrice)} + GST</span>
+                <button className="btn btn-secondary btn-sm" disabled={!data.gateway.enabled || !billingReady || !!busy} onClick={buyXbrl}>{busy === 'xbrl' ? 'Opening…' : 'Pay'}</button>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {!data.gateway.enabled && <Alert kind="info">Online payment is being switched on. Until then write to <a href="mailto:info@integratatech.ai">info@integratatech.ai</a> — we’ll send bank details and record your payment here.</Alert>}
@@ -112,7 +131,10 @@ export function Subscription() {
             <ul className="small plan-limits">
               <li>{p.clients ? `Up to ${num(p.clients)} client companies` : 'Unlimited client companies'}</li>
               <li>{p.users ? `Up to ${num(p.users)} team members` : 'Unlimited team members'}</li>
-              <li>Every feature, AI reading and the MCA form filler</li>
+              <li>{p.xbrlIncluded === null ? 'Unlimited XBRL filings' : p.xbrlIncluded ? `${num(p.xbrlIncluded)} XBRL filings a year, then ${money(p.xbrlExtra)} each` : `XBRL filings at ${money(p.xbrlExtra)} each`}</li>
+              <li>Calendar, filings, registers, MCA forms and the form filler</li>
+              {p.ai && <li>AI reading of documents and AI drafting</li>}
+              {p.whatsapp && <li>WhatsApp approvals and reminders</li>}
             </ul>
             <div className="grow" />
             {p.quote.ok ? (
@@ -145,7 +167,7 @@ export function Subscription() {
           <table className="table compact"><thead><tr><th>Invoice</th><th>Date</th><th>Plan</th><th>Period</th><th style={{ textAlign: 'right' }}>Amount</th><th>Paid</th></tr></thead>
             <tbody>{data.payments.map((p) => <tr key={p.id} style={{ cursor: 'default' }}>
               <td><Link to={`/admin/subscription/invoice/${p.id}`} target="_blank">{p.invoiceNo}</Link></td><td>{fmtDate(p.invoiceDate)}</td>
-              <td>{data.plans.find((x) => x.code === p.plan)?.name ?? p.plan}{p.kind === 'UPGRADE' ? ' (upgrade)' : ''}</td>
+              <td>{p.kind === 'XBRL' ? `${p.quantity} extra XBRL filing${p.quantity === 1 ? '' : 's'}` : <>{data.plans.find((x) => x.code === p.plan)?.name ?? p.plan}{p.kind === 'UPGRADE' ? ' (upgrade)' : ''}</>}</td>
               <td className="small">{fmtDate(p.periodFrom)} – {fmtDate(p.periodTo)}</td><td style={{ textAlign: 'right' }}>{money(p.total)}</td>
               <td className="small">{p.method === 'ONLINE' ? 'Online' : 'Bank transfer'}</td></tr>)}</tbody></table>
         )}

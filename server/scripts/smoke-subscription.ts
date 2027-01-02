@@ -98,4 +98,47 @@ ok(err.error.includes('team members'), 'a user beyond the plan is refused');
 await admin.call('/platform/plans', { method: 'PUT', body: plans });
 await admin.call('/admin/users', { body: { name: 'One More', email: 'extra@demo.in', password: 'Extra@12345', roleIds: [staffRole.id], clientIds: [], status: 'ACTIVE' }, expect: 201 });
 ok(true, 'and allowed once the plan covers it');
+
+// Plan features and XBRL filings: make the Firm plan metered (1 filing included) and without AI for this check.
+await admin.call('/platform/plans', { method: 'PUT', body: plans.map((p: any) => (p.code === 'FIRM' ? { ...p, xbrlIncluded: 1, xbrlExtra: 999, ai: false, whatsapp: false } : p)) });
+s = await admin.call('/subscription');
+ok(plan(s, 'LITE')?.price === 4999 && plan(s, 'LITE').ai === false && plan(s, 'LITE').xbrlIncluded === 0, 'Lite plan offered: ₹4,999, no AI, XBRL filings bought one by one');
+ok(s.xbrl.metered && s.xbrl.used === 0 && s.xbrl.left === 1, 'XBRL filings this year: 1 included, none used');
+const xbrlFiling = async (name: string) => {
+  const [c] = await admin.call(`/clients?q=${encodeURIComponent(name)}`);
+  const d = await admin.call(`/clients/${c.id}`);
+  await admin.call(`/clients/${c.id}`, { method: 'PATCH', body: { ...d.client, flags: { ...d.client.flags, xbrl: true } } });
+  return (await admin.call(`/obligations?clientId=${c.id}&bucket=all`)).find((o: any) => o.form === 'AOC-4 XBRL');
+};
+const all = await admin.call('/clients');
+const [x1, x2] = [await xbrlFiling(all[0].name), await xbrlFiling(all[1].name)];
+ok(x1 && x2, 'two AOC-4 XBRL filings');
+const dl = async (id: string, expect?: number) => {
+  const r = await fetch(`${BASE}/obligations/${id}/xbrl.xml`, { headers: { cookie: admin.cookie, 'X-Requested-With': 'fetch' } });
+  if (expect ? r.status !== expect : !r.ok) throw new Error(`xbrl.xml → ${r.status} ${await r.text()}`);
+  return r;
+};
+await dl(x1.id); await dl(x1.id);
+s = await admin.call('/subscription');
+ok(s.xbrl.used === 1 && s.xbrl.left === 0, 'first download counts once; downloading it again is free');
+const over = await (await dl(x2.id, 402)).json();
+ok(/XBRL filings for this year are used/.test(over.error), 'a filing beyond the allowance is refused with how to buy more');
+const cx = await admin.call('/subscription/xbrl-checkout', { body: { quantity: 2 } });
+ok(cx.amount === Math.round(2 * 999 * 1.18 * 100), `2 extra filings: ₹${cx.amount / 100} with GST`);
+const px = await admin.call('/subscription/confirm', { body: await admin.call('/subscription/mock-pay', { body: { orderId: cx.orderId } }) });
+s = await admin.call('/subscription');
+ok(px.kind === 'XBRL' && px.quantity === 2 && s.xbrl.bought === 2 && s.xbrl.left === 2 && s.workspace.plan === 'FIRM', 'bought 2 → 2 left; plan and end date unchanged');
+const ix = await admin.call(`/subscription/invoices/${px.id}`);
+ok(ix.lines[0].description.includes('2 extra XBRL filings'), 'invoice line for the extra filings');
+await dl(x2.id);
+s = await admin.call('/subscription');
+ok(s.xbrl.used === 2 && s.xbrl.left === 1, 'second filing downloads and counts');
+const px2 = await admin.call(`/platform/tenants/${t.id}/payments`, { body: { plan: 'XBRL', xbrlFilings: 3, reference: 'UTR-XBRL-1', paidOn: today } });
+ok(px2.kind === 'XBRL' && (await admin.call('/subscription')).xbrl.left === 4, 'Integrata records 3 more paid by transfer');
+const types = await admin.call('/extract/types');
+ok(types.enabled === false, 'AI reading is off on a plan without AI');
+const me = await admin.call('/auth/me');
+ok(me.plan.ai === false && me.plan.whatsapp === false && me.plan.metered, 'the session carries what the plan includes');
+await admin.call('/platform/plans', { method: 'PUT', body: plans });
+ok((await admin.call('/subscription')).xbrl.metered === false, 'plans restored (Firm: unlimited XBRL)');
 console.log('\nsubscription smoke passed');

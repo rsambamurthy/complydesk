@@ -183,6 +183,13 @@
       "when": 1798746354266,
       "tag": "0025_tb_note_items",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798895319700,
+      "tag": "0026_plan_features",
+      "breakpoints": true
     }
   ]
 }

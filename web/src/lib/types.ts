@@ -6,6 +6,8 @@ export interface Me {
   roles: { id: string; key: string; name: string }[];
   permissions: Permission[];
   access: Access;
+  /** What the workspace's plan includes (trial: everything). */
+  plan?: { plan: string | null; ai: boolean; whatsapp: boolean; xbrlIncluded: number | null; xbrlExtra: number; metered: boolean };
   platformAdmin: boolean;
   emailVerified: boolean;
   /** Two-factor authentication: on for this person, required by the firm, must be set up now, can be used on this server. */

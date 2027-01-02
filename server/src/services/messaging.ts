@@ -3,6 +3,7 @@
  * (approvals waiting, documents not yet received). Only when the firm switched WhatsApp on and the person opted in
  * (with a mobile number). Every message is logged in message_log. Document requests also go by email.
  */
+import { entitlementsOf } from './subscription.js';
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
@@ -20,6 +21,7 @@ const fmt = (d?: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateS
 /** Sends one WhatsApp template if allowed; never throws (a failed message must not stop the work that caused it). */
 export async function whatsapp(t: Tenant, user: Pick<User, 'id' | 'mobile' | 'whatsappOptInAt'>, key: TemplateKey, params: string[], ref: string) {
   if (!settingsOf(t).whatsappEnabled || !user.whatsappOptInAt) return false;
+  if (!(await entitlementsOf(t.id)).whatsapp) return false; // not in the plan (Lite)
   const to = waNumber(user.mobile);
   if (!to) return false;
   try {

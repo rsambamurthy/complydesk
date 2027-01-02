@@ -9,6 +9,7 @@ import { db, schema, env, randomToken, sha256, HttpError } from '../lib/core.js'
 import type { Permission } from '../lib/permissions.js';
 import type { Tenant, User } from '../db/schema.js';
 import { accessState, getSettings, isPlatformAdmin, type AccessState } from '../services/platform.js';
+import { entitlements, normalisePlans, type Plan } from '../platform/plans.js';
 
 const { sessions, tenants, users, userRoles, roles, apiTokens } = schema;
 export const COOKIE = 'cd_s';
@@ -21,6 +22,8 @@ export interface StaffCtx {
   roles: { id: string; key: string; name: string }[];
   permissions: Set<Permission>;
   access: AccessState;
+  /** What the workspace's plan includes (platform/plans.ts entitlements). */
+  plan: ReturnType<typeof entitlements>;
   platformAdmin: boolean;
   /** The workspace requires two-factor authentication and this staff user hasn't turned it on yet. */
   mfaSetupRequired: boolean;
@@ -74,7 +77,7 @@ export async function staffFor(sessionId: string, tenant: Tenant, u: User): Prom
     user: { id: row.u.id, name: row.u.name, email: row.u.email, clientIds: row.u.clientIds },
     roles: rs.map(({ id, key, name }) => ({ id, key, name })),
     permissions: new Set(rs.flatMap((r) => r.permissions) as Permission[]),
-    access: accessState(row.t, (await getSettings()).trialClientLimit),
+    ...(await (async () => { const st = await getSettings(); return { access: accessState(row.t, st.trialClientLimit), plan: entitlements(row.t, normalisePlans(st.plans as Partial<Plan>[] | null)) }; })()),
     platformAdmin: isPlatformAdmin(row.u.email),
     mfaEnabled: row.u.mfaEnabled,
     mfaSetupRequired: !!row.t.settings.requireMfa && !row.u.mfaEnabled && !row.u.clientIds.length,

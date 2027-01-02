@@ -788,8 +788,10 @@ export const subscriptionPayments = pgTable('subscription_payments', {
   id: id(),
   tenantId: text('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   plan: text('plan').notNull(),
-  /** NEW | RENEW | UPGRADE */
+  /** NEW | RENEW | UPGRADE | XBRL (extra XBRL filings for the current subscription year) */
   kind: text('kind').notNull(),
+  /** XBRL: how many extra filings were bought. */
+  quantity: integer('quantity'),
   periodFrom: date('period_from').notNull(),
   periodTo: date('period_to').notNull(),
   amount: numeric('amount').notNull(),
@@ -813,6 +815,17 @@ export const subscriptionPayments = pgTable('subscription_payments', {
   createdAt: createdAt(),
 }, (t) => [index('sub_payments_tenant_ix').on(t.tenantId), uniqueIndex('sub_payments_order_uq').on(t.orderId), uniqueIndex('sub_payments_invoice_uq').on(t.invoiceNo)]);
 export type SubscriptionPayment = typeof subscriptionPayments.$inferSelect;
+
+/** XBRL filings counted against a plan's allowance: one per filing per subscription year (re-downloads are free). */
+export const xbrlUsage = pgTable('xbrl_usage', {
+  id: id(),
+  tenantId: tenantId(),
+  obligationId: text('obligation_id').notNull(),
+  /** First day of the subscription year it was counted in (platform/plans.ts periodOf). */
+  periodFrom: date('period_from').notNull(),
+  form: text('form').notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('xbrl_usage_uq').on(t.tenantId, t.obligationId, t.periodFrom)]);
 
 /** Public API keys (Administration → Integrations): `cd_…`, shown once, stored as SHA-256 (Integrata Standard §4.1). */
 export const apiKeys = pgTable('api_keys', {

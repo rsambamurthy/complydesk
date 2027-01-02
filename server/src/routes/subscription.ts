@@ -7,7 +7,7 @@ import { h, HttpError } from '../lib/core.js';
 import { requirePerm } from '../auth/session.js';
 import { parse } from '../lib/parse.js';
 import { webhookSignatureOk, gatewayMode, mockSign } from '../lib/razorpay.js';
-import { billingDetailsInput, confirmCheckout, confirmInput, handleWebhook, invoice, saveBillingDetails, startCheckout, summary } from '../services/subscription.js';
+import { billingDetailsInput, confirmCheckout, confirmInput, handleWebhook, invoice, saveBillingDetails, startCheckout, startXbrlCheckout, summary } from '../services/subscription.js';
 import { z } from 'zod';
 
 export const subscriptionRouter = Router();
@@ -17,6 +17,8 @@ subscriptionRouter.get('/', requirePerm('tenant.settings'), h(async (req, res) =
 subscriptionRouter.put('/billing-details', requirePerm('tenant.settings'), h(async (req, res) => { await saveBillingDetails(tid(req), parse(billingDetailsInput, req.body)); res.json(await summary(tid(req))); }));
 subscriptionRouter.post('/checkout', requirePerm('tenant.settings'), h(async (req, res) =>
   res.json(await startCheckout(tid(req), parse(z.object({ plan: z.string().min(2) }), req.body).plan, req.staff!.user))));
+subscriptionRouter.post('/xbrl-checkout', requirePerm('tenant.settings'), h(async (req, res) =>
+  res.json(await startXbrlCheckout(tid(req), parse(z.object({ quantity: z.coerce.number().int().min(1).max(500) }), req.body).quantity, req.staff!.user))));
 subscriptionRouter.post('/confirm', requirePerm('tenant.settings'), h(async (req, res) => res.json(await confirmCheckout(tid(req), parse(confirmInput, req.body)))));
 /** Mock driver only: stands in for Razorpay's checkout window (tests, smokes, local dev). */
 subscriptionRouter.post('/mock-pay', requirePerm('tenant.settings'), h(async (req, res) => {

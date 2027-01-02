@@ -5,16 +5,43 @@
  */
 import { invoiceTotals } from '../billing/calc.js';
 
-export interface Plan { code: string; name: string; clients: number | null; users: number | null; price: number; active: boolean; blurb?: string }
+export interface Plan {
+  code: string; name: string; clients: number | null; users: number | null; price: number; active: boolean; blurb?: string;
+  /** AI reading of documents and AI drafting (meetings, XBRL notes). */
+  ai: boolean;
+  /** WhatsApp approvals, document requests and reminders. */
+  whatsapp: boolean;
+  /** XBRL filings (AOC-4 XBRL, CRA-4 XBRL) included per subscription year; null = unlimited. */
+  xbrlIncluded: number | null;
+  /** Price of each extra XBRL filing (excluding GST). */
+  xbrlExtra: number;
+}
+export type Feature = 'ai' | 'whatsapp';
 export interface Seller { legalName: string; gstin: string; address: string; stateCode: string; pan?: string; sac?: string; invoicePrefix?: string; email?: string }
 
-/** Suggested launch pricing (per workspace per year, excluding GST). Client-portal users are free and not counted. */
+/**
+ * Launch pricing (per workspace per year, excluding GST). Client-portal users are free and not counted. Lite matches the
+ * cheapest competitors without the features that cost money to run (AI, WhatsApp); XBRL filings are bought one by one.
+ */
 export const DEFAULT_PLANS: Plan[] = [
-  { code: 'STARTER', name: 'Starter', clients: 25, users: 5, price: 12000, active: true, blurb: 'A small practice' },
-  { code: 'GROWTH', name: 'Growth', clients: 50, users: 10, price: 20000, active: true, blurb: 'A growing practice' },
-  { code: 'PRACTICE', name: 'Practice', clients: 100, users: 20, price: 30000, active: true, blurb: 'Most practices' },
-  { code: 'FIRM', name: 'Firm', clients: 300, users: 40, price: 75000, active: true, blurb: 'Larger firms' },
+  { code: 'LITE', name: 'Lite', clients: 10, users: 2, price: 4999, active: true, blurb: 'Calendar, registers and forms', ai: false, whatsapp: false, xbrlIncluded: 0, xbrlExtra: 1999 },
+  { code: 'STARTER', name: 'Starter', clients: 25, users: 5, price: 12000, active: true, blurb: 'A small practice', ai: true, whatsapp: true, xbrlIncluded: 5, xbrlExtra: 999 },
+  { code: 'GROWTH', name: 'Growth', clients: 50, users: 10, price: 20000, active: true, blurb: 'A growing practice', ai: true, whatsapp: true, xbrlIncluded: 15, xbrlExtra: 999 },
+  { code: 'PRACTICE', name: 'Practice', clients: 100, users: 20, price: 30000, active: true, blurb: 'Most practices', ai: true, whatsapp: true, xbrlIncluded: 40, xbrlExtra: 999 },
+  { code: 'FIRM', name: 'Firm', clients: 300, users: 40, price: 75000, active: true, blurb: 'Larger firms', ai: true, whatsapp: true, xbrlIncluded: null, xbrlExtra: 999 },
 ];
+
+/**
+ * Plans as stored (the platform console) with the fields added later filled in: the default plan of the same code
+ * gives them, else everything is included (plans saved before features existed keep working as before).
+ */
+export function normalisePlans(stored: Partial<Plan>[] | null | undefined): Plan[] {
+  if (!stored?.length) return DEFAULT_PLANS;
+  return stored.map((p) => {
+    const d = DEFAULT_PLANS.find((x) => x.code === p.code);
+    return { ai: d?.ai ?? true, whatsapp: d?.whatsapp ?? true, xbrlIncluded: d ? d.xbrlIncluded : null, xbrlExtra: d?.xbrlExtra ?? 999, ...p } as Plan;
+  });
+}
 export const DEFAULT_SELLER: Seller = { legalName: 'Integratatech.ai Pvt Ltd', gstin: '', address: '', stateCode: '', invoicePrefix: 'CDX', email: 'info@integratatech.ai' };
 export const GST_RATE = 18;
 
@@ -62,6 +89,38 @@ export function quote(plan: Plan, cur: Current, plans: Plan[], today: string): Q
 export function withGst(amount: number, sellerState?: string | null, buyerState?: string | null) {
   const t = invoiceTotals([{ amount, taxable: true }], GST_RATE, sellerState || null, buyerState || null);
   return { amount: t.taxable, cgst: t.cgst, sgst: t.sgst, igst: t.igst, total: t.total };
+}
+
+/**
+ * What a workspace may use. Trial and workspaces activated before plans: everything, XBRL unlimited (the trial's own
+ * client limit keeps it small). A subscribed workspace: its plan's switches and included XBRL filings.
+ */
+export function entitlements(t: { status: string; plan: string | null }, plans: Plan[]) {
+  const p = t.status === 'TRIAL' ? null : plans.find((x) => x.code === t.plan) ?? null;
+  if (!p) return { plan: null as string | null, ai: true, whatsapp: true, xbrlIncluded: null as number | null, xbrlExtra: 0, metered: false };
+  return { plan: p.code, ai: p.ai, whatsapp: p.whatsapp, xbrlIncluded: p.xbrlIncluded, xbrlExtra: p.xbrlExtra, metered: p.xbrlIncluded !== null };
+}
+
+/**
+ * The subscription year running on `today`, counted back in whole years from the paid-until date (a renewal paid early
+ * moves paid-until a year ahead without starting the new year): 2027-11-25 → 2026-11-26 .. 2027-11-25.
+ */
+export function periodOf(paidUntil: string, today?: string) {
+  const back = (end: string) => {
+    const d = new Date(`${end}T00:00:00Z`);
+    d.setUTCFullYear(d.getUTCFullYear() - 1);
+    return { from: iso(new Date(d.getTime() + DAY)), to: end };
+  };
+  let p = back(paidUntil);
+  for (let i = 0; today && p.from > today && i < 10; i++) p = back(addDays(p.from, -1));
+  return p;
+}
+
+/** Whether one more XBRL filing fits: included + bought this year, less used. */
+export function xbrlRoom(included: number | null, bought: number, used: number) {
+  if (included === null) return { unlimited: true, left: null as number | null, ok: true };
+  const left = included + bought - used;
+  return { unlimited: false, left, ok: left > 0 };
 }
 
 /** Limits of a workspace: its plan's, the trial limit while on trial, none for workspaces activated before plans. */

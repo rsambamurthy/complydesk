@@ -13,7 +13,7 @@ const GROUP: Record<string, string> = { overdue: 'Overdue', review: 'Waiting for
 
 export function Settings() {
   const { data, error, reload } = useLoad<S>('/admin/settings');
-  const { can } = useSession();
+  const { can, me } = useSession();
   if (error) return <div className="page"><Alert kind="error">{error}</Alert></div>;
   if (!data) return <Spinner />;
   return (
@@ -21,13 +21,16 @@ export function Settings() {
       <div className="page-head"><div><h1>Settings</h1><p className="muted">How filings move through your firm, and the daily reminder email.</p></div></div>
       <SettingsForm s={data} edit={can('tenant.settings')} onSaved={reload} />
       <Preview />
-      {can("tenant.settings") && <WhatsAppLog />}
+      {can("tenant.settings") && me?.plan?.whatsapp !== false && <WhatsAppLog />}
     </div>
   );
 }
 
 function SettingsForm({ s, edit, onSaved }: { s: S; edit: boolean; onSaved: () => void }) {
   const form = useRecordForm({ ...s, reminderDays: s.reminderDays.join(', ') });
+  // Features the plan doesn't include are hidden (Integrata Standard); a trial has everything.
+  const { me } = useSession();
+  const planAi = me?.plan?.ai !== false, planWhatsapp = me?.plan?.whatsapp !== false;
   const [ok, setOk] = useState(false);
   return (
     <section className="card pad stack">
@@ -53,14 +56,15 @@ function SettingsForm({ s, edit, onSaved }: { s: S; edit: boolean; onSaved: () =
         <Fields form={form} fields={[
           { key: 'requireMfa', label: 'Every team member must use two-factor authentication', type: 'checkbox', wide: true, help: 'Each person sets it up in My account (an authenticator app such as Google or Microsoft Authenticator) the next time they sign in. Client users are not affected.' },
         ]} />
-        <h3 style={{ margin: '10px 0 0' }}>AI</h3>
+        {planAi && <><h3 style={{ margin: '10px 0 0' }}>AI</h3>
         <Fields form={form} fields={[
           { key: 'aiEnabled', label: 'Use AI to read documents, draft minutes and resolutions, and answer help questions', type: 'checkbox', wide: true, help: 'Names, CINs and DINs are replaced with placeholders before meeting facts go to the AI, and put back in the draft. Switched off, everything still works by hand: you type the details, draft from the agenda, and Help searches the manual.' },
         ]} />
-        <h3 style={{ margin: '10px 0 0' }}>WhatsApp</h3>
+        </>}
+        {planWhatsapp && <><h3 style={{ margin: '10px 0 0' }}>WhatsApp</h3>
         <Fields form={form} fields={[
           { key: 'whatsappEnabled', label: 'Send WhatsApp messages to client users who agreed to them', type: 'checkbox', wide: true, help: 'Approval requests when a filing reaches the client, document requests, and reminders (approvals waiting 2+ days, documents due). Add mobiles and consent under Users.' },
-        ]} />
+        ]} /></>}
       </fieldset>
       {form.error && <Alert kind="error">{form.error}</Alert>}
       {ok && <Alert kind="success">Saved.</Alert>}

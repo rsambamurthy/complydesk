@@ -102,7 +102,7 @@ authRouter.get('/me', h(async (req, res) => {
     mfa: { enabled: s.mfaEnabled, required: !!s.tenant.settings.requireMfa && !s.user.clientIds.length, setupRequired: s.mfaSetupRequired, available: twoFactorAvailable() },
     tenant: { id: s.tenant.id, name: s.tenant.name, slug: s.tenant.slug },
     user: s.user, roles: s.roles, permissions: [...s.permissions], permissionLabels: PERMISSIONS,
-    access: s.access, platformAdmin: s.platformAdmin,
+    access: s.access, plan: s.plan, platformAdmin: s.platformAdmin,
     emailVerified: !!(await db.select({ v: users.emailVerifiedAt }).from(users).where(eq(users.id, s.user.id)))[0]?.v,
   });
 }));

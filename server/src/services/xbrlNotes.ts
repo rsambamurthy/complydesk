@@ -42,7 +42,7 @@ async function listNotesIn(staff: StaffCtx, obligationId: string) {
   const { out, data } = await built(staff.tenant.id, obligationId);
   const saved = Object.keys(data.notes).length;
   return {
-    aiEnabled: !!aiModeFor(staff.tenant), taxonomy: pack().title, nature: nature(),
+    aiEnabled: !!aiModeFor(staff.tenant) && staff.plan.ai !== false, taxonomy: pack().title, nature: nature(),
     notes: out.statuses.map((s) => {
       const note = noteByKey(s.key)!;
       const is = issuesFor(out.issues, note.role);

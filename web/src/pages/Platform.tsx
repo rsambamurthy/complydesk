@@ -93,7 +93,7 @@ function TenantModal({ t, onClose, onDone }: { t: T; onClose: () => void; onDone
   const [months, setMonths] = useState(12);
   const [notes, setNotes] = useState(t.platformNotes ?? '');
   const plans = useLoad<{ plans: { code: string; name: string; price: number; active: boolean }[] }>('/platform/plans').data?.plans.filter((p) => p.active) ?? [];
-  const [pay, setPay] = useState({ plan: t.plan ?? '', reference: '', paidOn: today(), amount: '' });
+  const [pay, setPay] = useState({ xbrl: '1', plan: t.plan ?? '', reference: '', paidOn: today(), amount: '' });
   const act = async (body: Record<string, unknown>, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(true); setErr(undefined);
@@ -119,13 +119,14 @@ function TenantModal({ t, onClose, onDone }: { t: T; onClose: () => void; onDone
           <b>Record a payment by bank transfer or cheque</b>
           <span className="muted small">Numbers Integrata’s tax invoice, extends the subscription as for an online payment and emails the receipt. Amount empty = the plan’s price (pro-rata for an upgrade).</span>
           <div className="btn-row" style={{ flexWrap: 'wrap' }}>
-            <select value={pay.plan} onChange={(e) => setPay({ ...pay, plan: e.target.value })} aria-label="Plan"><option value="">Plan…</option>{plans.map((p) => <option key={p.code} value={p.code}>{p.name} · {money(p.price)}</option>)}</select>
+            <select value={pay.plan} onChange={(e) => setPay({ ...pay, plan: e.target.value })} aria-label="Plan"><option value="">Plan…</option>{plans.map((p) => <option key={p.code} value={p.code}>{p.name} · {money(p.price)}</option>)}<option value="XBRL">Extra XBRL filings</option></select>
+            {pay.plan === 'XBRL' && <input type="number" min={1} max={500} value={pay.xbrl} onChange={(e) => setPay({ ...pay, xbrl: e.target.value })} style={{ width: 80 }} aria-label="Number of XBRL filings" />}
             <input placeholder="UTR / cheque no." value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} style={{ width: 170 }} aria-label="Reference" />
             <input type="date" value={pay.paidOn} onChange={(e) => setPay({ ...pay, paidOn: e.target.value })} style={{ width: 150 }} aria-label="Paid on" />
             <input type="number" placeholder="Amount excl. GST" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} style={{ width: 150 }} aria-label="Amount" />
             <button className="btn btn-primary" disabled={busy || !pay.plan || !pay.reference} onClick={async () => {
               setBusy(true); setErr(undefined);
-              try { await api(`/platform/tenants/${t.id}/payments`, { body: { plan: pay.plan, reference: pay.reference, paidOn: pay.paidOn, ...(pay.amount ? { amount: Number(pay.amount) } : {}) } }); onDone(); }
+              try { await api(`/platform/tenants/${t.id}/payments`, { body: { plan: pay.plan, reference: pay.reference, paidOn: pay.paidOn, ...(pay.plan === 'XBRL' ? { xbrlFilings: Number(pay.xbrl) || 1 } : {}), ...(pay.amount ? { amount: Number(pay.amount) } : {}) } }); onDone(); }
               catch (e: any) { setErr(e.message); setBusy(false); }
             }}>Record payment</button>
           </div>

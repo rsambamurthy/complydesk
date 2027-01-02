@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { chargeXbrl } from '../services/subscription.js';
 import { z } from 'zod';
 import { reviewFor, checkDraft } from '../services/review.js';
 import multer from 'multer';
@@ -107,6 +108,8 @@ obligationsRouter.get('/:id/xbrl.xml', h(async (req, res) => {
   const ob = await getObligation(tid(req), req.params.id);
   assertClientVisible(req, ob.clientId);
   const { xml, fileName } = await withNature(docOf(req), () => xbrlXml(tid(req), ob.id));
+  // Counts against the plan's XBRL filings (the first download of this filing in the subscription year).
+  await chargeXbrl(tid(req), ob.id, ob.form);
   await audit(req, 'filing.xbrl', 'obligation', ob.id, { fileName, doc: docOf(req) });
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);

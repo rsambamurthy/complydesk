@@ -574,6 +574,16 @@ Too many wrong passwords or codes for one account make it wait 15 minutes.
 
 **Administration → Plan & payment** (Firm Admins). Each plan is a yearly price per workspace (plus 18% GST) with a limit on client companies and team members; client-portal users are free.
 
+| Plan | Client companies | Team members | XBRL filings a year | What's included |
+|---|---|---|---|---|
+| Lite | 10 | 2 | None (₹1,999 each) | Calendar, filings, registers, MCA forms, the form filler, invoices, trial balance |
+| Starter | 25 | 5 | 5 (then ₹999 each) | Everything in Lite, plus AI reading and drafting, and WhatsApp |
+| Growth | 50 | 10 | 15 (then ₹999 each) | As Starter |
+| Practice | 100 | 20 | 40 (then ₹999 each) | As Starter |
+| Firm | 300 | 40 | Unlimited | As Starter |
+
+An XBRL filing (AOC-4 XBRL or CRA-4 XBRL) counts once a year, when its XBRL file is first downloaded; downloading it again is free. The meter on this page shows how many are used. To buy more, enter how many next to **Buy more** and press **Pay** — they can be used until your plan's end date. The free trial includes everything.
+
 1.  Under **Details for our invoice**, enter your billing address and state, and your GSTIN if you have one (to claim input tax credit). Save.
 
 2.  Each plan shows what paying today buys: a year from today (first time or after a lapse), a year from your current end date (renewal), or — for a bigger plan — just the difference for the days left, ending on the same date.

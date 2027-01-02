@@ -13,6 +13,7 @@ import { auditorInput, clientInput, clientShape, personInput, personShape, share
 import { DOC_TYPES, type DocType } from '../extract/doctypes.js';
 import { normalise, nameMatch, type Context } from '../extract/normalise.js';
 import { readDocument, readCertificate, readerName } from '../extract/reader.js';
+import { assertFeature } from './subscription.js';
 import { extensionOf, FileError, kindOf, refusal, storedType } from '../extract/fileText.js';
 import { getClient, createClient, updateClient, peopleSvc, shareholdersSvc, auditorsSvc, setYear } from './clients.js';
 import { syncClient, rulesFor } from '../compliance/sync.js';
@@ -26,11 +27,13 @@ export const AOC4_CODES = ['AOC4', 'AOC4_OPC', 'AOC4_XBRL', 'AOC4_CFS'];
 const { extractions: x, attachments, obligations, people, shareholders, auditors } = schema;
 export const dailyLimit = () => Number(process.env.EXTRACT_DAILY_LIMIT) || 200;
 /** Reading documents is on when the AI key is set and the firm hasn't switched AI off (Administration → Settings). */
-export const extractEnabled = (t: { settings: { aiEnabled?: boolean } }) => readerName() !== null && t.settings.aiEnabled !== false;
+/** AI reading is on: the key is set, the firm hasn't switched it off, and (when known) the plan includes it. */
+export const extractEnabled = (t: { settings: { aiEnabled?: boolean } }, plan?: { ai: boolean }) => readerName() !== null && t.settings.aiEnabled !== false && plan?.ai !== false;
 export const AI_OFF = 'Reading documents with AI is off (switched off for your firm, or the AI key isn’t set up) — enter the details by hand.';
 
 /** Documents read per workspace per day (AI calls cost money). Shared by reading and the reviewer check. Pages read from the MCA portal by the extension don't count. */
 export async function assertDailyLimit(tenantId: string) {
+  await assertFeature(tenantId, 'ai');
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(x).where(and(eq(x.tenantId, tenantId), gte(x.createdAt, today), sql`coalesce(${x.model}, '') <> 'mca-portal'`));
   if (n >= dailyLimit()) throw new HttpError(429, `Your workspace has read ${n} documents today — the daily limit. Try again tomorrow.`);

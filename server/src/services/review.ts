@@ -2,6 +2,7 @@
  * Reviewer check of a filing: live checks against the client's records, and (on request) the draft form read by AI
  * and compared with the records in code. Results of draft checks are kept; the latest is shown on the filing.
  */
+import { entitlementsOf } from './subscription.js';
 import { and, count, desc, eq, lt, isNotNull, notInArray } from 'drizzle-orm';
 import { db, schema, HttpError, notFound, logger } from '../lib/core.js';
 import type { StaffCtx } from '../auth/session.js';
@@ -48,7 +49,7 @@ export async function reviewFor(tenantId: string, obligationId: string) {
       ? { level: 'warn', source: 'records', text: `MCA form data: ${p.missing.length} of ${p.total} fields still empty (${p.missing.slice(0, 3).join(', ')}${p.missing.length > 3 ? '…' : ''}).` }
       : { level: 'ok', source: 'records', text: `MCA form data complete (${p.total} fields).` });
   }
-  return { records, latest: latest ?? null, checkable: files.filter((f) => READABLE[f.contentType]), aiEnabled: extractEnabled((await db.select({ settings: schema.tenants.settings }).from(schema.tenants).where(eq(schema.tenants.id, tenantId)))[0]) };
+  return { records, latest: latest ?? null, checkable: files.filter((f) => READABLE[f.contentType]), aiEnabled: extractEnabled((await db.select({ settings: schema.tenants.settings }).from(schema.tenants).where(eq(schema.tenants.id, tenantId)))[0], await entitlementsOf(tenantId)) };
 }
 
 export async function checkDraft(staff: StaffCtx, obligationId: string, attachmentId: string) {

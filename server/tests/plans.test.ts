@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { DEFAULT_PLANS, quote, withGst, yearEnd, limitsFor, daysBetween } from '../src/platform/plans.js';
+import { DEFAULT_PLANS, quote, withGst, yearEnd, limitsFor, daysBetween, normalisePlans, entitlements, periodOf, xbrlRoom } from '../src/platform/plans.js';
 
-const [starter, growth, practice, firm] = DEFAULT_PLANS;
+const [lite, starter, growth, practice, firm] = DEFAULT_PLANS;
 const none = { plan: null, paidUntil: null, clients: 10, users: 3 };
 
 describe('plans: quote', () => {
@@ -76,5 +76,33 @@ describe('razorpay signatures', () => {
     expect(rz.webhookSignatureOk(body, rz.hmac('hooksecret', body))).toBe(true);
     expect(rz.webhookSignatureOk(body + ' ', rz.hmac('hooksecret', body))).toBe(false);
     expect(rz.gatewayMode()).toBe('test');
+  });
+});
+
+describe('plans: features and XBRL filings', () => {
+  it('Lite matches the cheapest competitors without AI, WhatsApp or included XBRL filings', () => {
+    expect(lite).toMatchObject({ code: 'LITE', price: 4999, clients: 10, users: 2, ai: false, whatsapp: false, xbrlIncluded: 0, xbrlExtra: 1999 });
+    expect(DEFAULT_PLANS.map((p) => p.xbrlIncluded)).toEqual([0, 5, 15, 40, null]);
+  });
+  it('plans saved before features existed get the defaults of their code, or everything', () => {
+    const [s, custom] = normalisePlans([{ code: 'STARTER', name: 'Starter', clients: 25, users: 5, price: 15000, active: true }, { code: 'OLD', name: 'Old', clients: 5, users: 1, price: 100, active: true }]);
+    expect(s).toMatchObject({ price: 15000, ai: true, xbrlIncluded: 5, xbrlExtra: 999 });
+    expect(custom).toMatchObject({ ai: true, whatsapp: true, xbrlIncluded: null });
+    expect(normalisePlans(null)).toBe(DEFAULT_PLANS);
+  });
+  it('a trial, or a workspace with no plan, gets everything and unlimited XBRL; a plan gets its own', () => {
+    expect(entitlements({ status: 'TRIAL', plan: null }, DEFAULT_PLANS)).toMatchObject({ ai: true, whatsapp: true, metered: false });
+    expect(entitlements({ status: 'ACTIVE', plan: null }, DEFAULT_PLANS)).toMatchObject({ ai: true, metered: false });
+    expect(entitlements({ status: 'ACTIVE', plan: 'LITE' }, DEFAULT_PLANS)).toMatchObject({ ai: false, whatsapp: false, xbrlIncluded: 0, xbrlExtra: 1999, metered: true });
+    expect(entitlements({ status: 'ACTIVE', plan: 'FIRM' }, DEFAULT_PLANS)).toMatchObject({ ai: true, metered: false });
+  });
+  it('the subscription year and the room left', () => {
+    expect(periodOf('2027-11-25')).toEqual({ from: '2026-11-26', to: '2027-11-25' });
+    expect(periodOf('2028-11-25', '2027-01-10')).toEqual({ from: '2026-11-26', to: '2027-11-25' }); // renewed early
+    expect(periodOf('2028-11-25', '2027-12-01')).toEqual({ from: '2027-11-26', to: '2028-11-25' });
+    expect(xbrlRoom(5, 0, 4)).toEqual({ unlimited: false, left: 1, ok: true });
+    expect(xbrlRoom(5, 2, 7)).toMatchObject({ left: 0, ok: false });
+    expect(xbrlRoom(0, 1, 0)).toMatchObject({ left: 1, ok: true });
+    expect(xbrlRoom(null, 0, 99)).toMatchObject({ unlimited: true, ok: true });
   });
 });

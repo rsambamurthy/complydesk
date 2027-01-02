@@ -3,6 +3,7 @@
  * plain description, and an explanatory statement for an existing item. Every answer is checked in code
  * (meetings/drafting.ts) and comes back as a draft — nothing is saved until the CS saves it.
  */
+import { assertFeature } from './subscription.js';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db, schema, HttpError } from '../lib/core.js';
 import type { Tenant } from '../db/schema.js';
@@ -31,6 +32,7 @@ export const draftDailyLimit = () => Number(process.env.AI_DRAFT_DAILY_LIMIT) ||
 
 async function assertLimit(tenantId: string) {
   if (!draftingEnabled(await tenantOf(tenantId))) throw new HttpError(400, 'AI drafting is off (switched off for your firm, or the AI key isn’t set up). You can still draft from the agenda.');
+  await assertFeature(tenantId, 'ai');
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(ad).where(and(eq(ad.tenantId, tenantId), gte(ad.createdAt, today)));
   if (n >= draftDailyLimit()) throw new HttpError(429, `Your workspace has used today's ${draftDailyLimit()} AI drafts. Try again tomorrow.`);
